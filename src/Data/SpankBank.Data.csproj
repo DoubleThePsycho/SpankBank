@@ -14,6 +14,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Some environments skip a folder named Bin through the SDK's default excludes (and others do not), so add
+         it explicitly without duplicating what the default globs already picked up. -->
+    <Compile Include="Bin\**\*.cs" Exclude="@(Compile)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Core\SpankBank.Core.csproj" />
   </ItemGroup>
 
