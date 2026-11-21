@@ -18,14 +18,36 @@ public class ShowModel : PageModel
     private readonly LocalTagCounts _localCounts;
     private IReadOnlyDictionary<string, int> _localCountsOfPost = new Dictionary<string, int>();
 
-    public ShowModel(DownloadedPostsRepository downloaded, PostsRepository catalog, TagsRepository tags, DownloadedPostSearch search, FavoritesRepository favorites, LocalTagCounts localCounts)
+    public ShowModel(DownloadedPostsRepository downloaded, PostsRepository catalog, TagsRepository tags, DownloadedPostSearch search, FavoritesRepository favorites, LocalTagCounts localCounts, DownloadStore downloads)
     {
+        _downloads = downloads;
         _localCounts = localCounts;
         _favorites = favorites;
         _search = search;
         _downloaded = downloaded;
         _catalog = catalog;
         _tags = tags;
+    }
+
+    private readonly DownloadStore _downloads;
+
+    /// <summary>Why the site deleted the post, as looked up by the worker (null when unknown); markup of the site's text removed.</summary>
+    public string? DeletionReason { get; private set; }
+
+    /// <summary>The post was deleted on the site, or what is shown here is a restored copy.</summary>
+    public bool ShowDeletedNotice => Extras?.IsDeleted == true || Post.Status is LocalPostStatus.Recovered or LocalPostStatus.SampleOnly;
+
+    /// <summary>"Restored original from Wayback Machine." (shown after "Post deleted:"), or null when nothing was restored.</summary>
+    public string? RestoredNotice
+    {
+        get
+        {
+            var version = Post.Status == LocalPostStatus.SampleOnly || ShowingSample ? "sample" : Post.Status == LocalPostStatus.Recovered ? "original" : null;
+            if (version is null) return null;
+            // Earlier versions stored "the Wayback Machine"; the article is left out here to keep the line short.
+            var from = Post.RestoredFrom is { Length: > 0 } stored ? (stored.StartsWith("the ", StringComparison.OrdinalIgnoreCase) ? stored[4..] : stored) : null;
+            return from is null ? $"Restored {version}." : $"Restored {version} from {from}.";
+        }
     }
 
     public DownloadedPostDetail Post { get; private set; } = null!;
@@ -59,6 +81,7 @@ public class ShowModel : PageModel
 
         Post = post;
         Extras = _catalog.GetExtras(id);
+        DeletionReason = Extras?.IsDeleted == true && _downloads.GetDeletionReason(id) is { Length: > 0 } reason ? DeletionReasons.PlainText(reason) : null;
         ChildIds = _downloaded.GetChildIds(id);
         ParentIsLocal = post.ParentId is { } parent && _downloaded.Exists(parent);
         PoolNav = _search.GetPoolNavigation(id, long.TryParse(Request.Query.ContainsKey("pool_id") ? Request.Query["pool_id"] : Request.Query["pool"], out var poolId) ? poolId : null);
