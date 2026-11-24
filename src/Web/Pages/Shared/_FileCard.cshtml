@@ -14,15 +14,23 @@
       @if (card.Thumb is not null) { <img src="@card.Thumb" alt="" loading="lazy"> } else { <span class="thm-blank">@card.Ext.ToUpperInvariant()</span> }
     </picture>
   </a>
+  @* The icon pills of the post listing (the favorites move handle): top left the main file (badge-check) or a button to make it the main one
+     (badge), top right a star on the file the site has now (dimmed on the downloaded original once the site replaced it). *@
   <div class="thm-pills">
-    @if (card.Md5OnSite is { } onSite) { <span class="thm-pill thm-pill-site" title="What @SpankBank.Core.SiteConfig.Name has for this post now">@onSite</span> } 
-    @if (card.IsMain) { <span class="thm-pill thm-pill-main" title="The post page shows this file first">Main</span> }
+    @if (card.IsMain)
+    {
+      <span class="thm-pill thm-pill-main" title="Main file: the post page and the listing show it first" aria-label="Main file"><svg-icon name="badge_check" width="16" height="16" /></span>
+    }
     else
     {
       <form method="post" asp-page-handler="SetMain" asp-route-id="@card.PostId" class="thm-pill-form">
         <input type="hidden" name="md5" value="@(card.IsOwn ? "" : card.Md5)">
-        <button type="submit" class="thm-pill thm-pill-set" title="Show this file first on the post page">Set as main</button>
+        <button type="submit" class="thm-pill thm-pill-set" title="Make this the main file" aria-label="Make this the main file"><svg-icon name="badge" width="16" height="16" /></button>
       </form>
+    }
+    @if (card.Md5OnSite is { } onSite)
+    {
+      <span class="thm-pill thm-pill-site@(onSite.Contains("replaced") ? " is-replaced" : "")" title="@onSite: @(onSite.Contains("replaced") ? "the site has another file now" : "the file " + SpankBank.Core.SiteConfig.Name + " has for this post")" aria-label="@onSite"><svg-icon name="circle_star" width="16" height="16" /></span>
     }
   </div>
   <div class="thm-desc thm-rating-@ratingLetter">

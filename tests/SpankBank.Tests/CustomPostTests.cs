@@ -368,4 +368,26 @@ public class CustomPostTests : IDisposable
         extras.Detach(123, Md5(first)); // a detached file cannot stay the main one
         Assert.Null(extras.GetMain(123));
     }
+
+    [Fact]
+    public void The_listing_draws_a_post_from_its_main_file()
+    {
+        LocalPost(123, "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee");
+        var data = Png(6, 4, 42);
+        QueueAttach(data, [123]);
+        _store.Process(_media);
+        var search = new DownloadedPostSearch(_db.Paths);
+
+        var before = search.GetPosts([123]).Single();
+        Assert.Equal("eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", before.Md5);
+
+        new ExtraFilesStore(_db.Paths).SetMain(123, Md5(data));
+        var after = search.GetPosts([123]).Single();
+        Assert.Equal((Md5(data), "png"), (after.Md5, after.FileExt));
+        Assert.Equal(123, after.Id); // still the same post
+        Assert.Equal([123L], search.Search("", 1, 50).Items.Select(i => i.Id).ToArray());
+
+        new ExtraFilesStore(_db.Paths).SetMain(123, null);
+        Assert.Equal("eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", search.GetPosts([123]).Single().Md5);
+    }
 }

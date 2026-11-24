@@ -169,10 +169,10 @@ article.thumbnail.post-file-card {
   // The file being shown is outlined, like the selected pool on a pool bar.
   &.is-viewed a.thm-link { outline: 2px solid themed("color-link"); outline-offset: -2px; }
 
-  a.thm-link img { width: 100%; height: 100%; object-fit: contain; }
+  // Cropping follows the setting, like every other card: the listing's rules for article.thumbnail img apply.
   .thm-blank { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-weight: bold; color: themed("color-text-muted"); }
 
-  // Pills over the top corners of the image: what the site has (left), main or "set as main" (right).
+  // Icon pills over the top corners, the size and look of the favorites move handle.
   .thm-pills {
     position: absolute;
     top: 0.25rem;
@@ -180,9 +180,8 @@ article.thumbnail.post-file-card {
     transform: translateX(-50%);
     z-index: 6;
     display: flex;
-    flex-flow: column;
+    justify-content: space-between;
     align-items: flex-start;
-    gap: 0.2rem;
     width: var(--thumb-image-size, 150px);
     max-width: 100%;
     box-sizing: border-box;
@@ -190,25 +189,36 @@ article.thumbnail.post-file-card {
     pointer-events: none; // only the pills themselves take clicks
 
     .thm-pill-form { margin: 0; pointer-events: auto; }
+    // A lone pill on the right stays on the right.
+    .thm-pill-site:only-child { margin-left: auto; }
   }
 
   .thm-pill {
-    display: inline-block;
-    max-width: 100%;
-    padding: 0.15rem 0.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    box-sizing: border-box;
     border: 0;
-    border-radius: 1rem;
-    font: inherit;
-    font-size: 0.65rem;
-    line-height: 0.8rem;
-    font-weight: bold;
-    white-space: nowrap;
-    color: #fff;
+    color: themed("color-text");
+    background: themed("color-section");
+    border-radius: 0.5rem;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    opacity: 0.9;
     pointer-events: auto;
+    svg { pointer-events: none; }
 
-    &.thm-pill-site { background: #2b7a3d; }
-    &.thm-pill-main { background: themed("color-link"); color: themed("color-background"); }
-    &.thm-pill-set { background: #000a; cursor: pointer; &:hover { background: themed("color-section-lighten-10"); } }
+    &.thm-pill-main { color: themed("color-link"); }
+    &.thm-pill-site { color: #5cb85c; &.is-replaced { color: themed("color-text-muted"); opacity: 0.7; } }
+    &.thm-pill-set {
+      cursor: pointer;
+      // a bigger touch target without a bigger pill
+      &::before { content: ""; position: absolute; inset: -4px; }
+      &:hover { color: themed("color-link"); background: themed("color-section-lighten-10"); }
+    }
   }
 
   .thm-file-size { font-variant-numeric: tabular-nums; }
