@@ -8,7 +8,7 @@ namespace SpankBank.Web.Services;
 /// <summary>The calls behind /posts/upload: stage a file, look up the post a file is a version of, queue the posts, follow their progress.</summary>
 public static class CustomUploadEndpoints
 {
-    public sealed record UploadItem(string? Token, string? Tags, int Rating, string? Source, long? ParentId);
+    public sealed record UploadItem(string? Token, string? Tags, int Rating, string? Source, long? ParentId, List<long>? Related = null);
     public sealed record CommitRequest(List<UploadItem>? Items);
 
     public static void MapCustomUploads(this WebApplication app)
@@ -118,9 +118,17 @@ public static class CustomUploadEndpoints
                     continue;
                 }
 
+                var related = (item.Related ?? []).Where(r => r != 0).Distinct().Take(50).ToList();
+                var missing = related.Where(r => store.GetParent(r) is null).ToList();
+                if (missing.Count > 0)
+                {
+                    results.Add(new { token, error = $"Related post {string.Join(", ", missing.Select(m => "#" + m))} is not on this device or in the {SiteConfig.Name} catalog." });
+                    continue;
+                }
+
                 var ext = Path.GetExtension(token!).TrimStart('.');
                 var size = new FileInfo(CustomPostStore.StagedPath(token!)).Length;
-                var id = store.Queue(CustomPostStore.StagedPath(token!), ext, size, null, item.Rating, normalized, item.Source, item.ParentId);
+                var id = store.Queue(CustomPostStore.StagedPath(token!), ext, size, null, item.Rating, normalized, item.Source, item.ParentId, related);
                 results.Add(new { token, id });
                 queued++;
             }

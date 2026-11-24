@@ -84,6 +84,11 @@ public class ShowModel : PageModel
     /// <summary>The parent and children that are on this device, shown as thumbnails under the relationship notices.</summary>
     public IReadOnlyList<PostListItem> ParentPreview { get; private set; } = [];
     public IReadOnlyList<PostListItem> ChildPreview { get; private set; } = [];
+
+    /// <summary>Posts linked to this one as related (alts, the same set): the ones on this device with their thumbnails, and the rest of the site's by id only.</summary>
+    public IReadOnlyList<PostListItem> RelatedPreview { get; private set; } = [];
+    public IReadOnlyList<long> RelatedOnline { get; private set; } = [];
+    public int RelatedCount => RelatedPreview.Count + RelatedOnline.Count;
     /// <summary>URL of the downsized sample when the original is shown and a sample is on disk too (for the size selector).</summary>
     public string? SampleUrl { get; private set; }
 
@@ -108,6 +113,10 @@ public class ShowModel : PageModel
         IsFavorite = _favorites.IsFavorite(id);
         ParentPreview = ParentIsLocal ? _search.GetPosts([post.ParentId!.Value]) : [];
         ChildPreview = _search.GetPosts(ChildIds).OrderBy(p => p.Id).ToList();
+        var relatedIds = _downloaded.GetRelatedIds(id);
+        RelatedPreview = _search.GetPosts(relatedIds).OrderByDescending(p => p.Id > 0).ThenBy(p => Math.Abs(p.Id)).ToList();
+        var local = RelatedPreview.Select(p => p.Id).ToHashSet();
+        RelatedOnline = relatedIds.Where(r => r > 0 && !local.Contains(r)).ToList(); // a custom post that is gone has no page anywhere
         BuildTagGroups();
         ChooseMedia();
         return Page();

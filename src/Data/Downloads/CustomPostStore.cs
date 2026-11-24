@@ -53,10 +53,13 @@ public sealed class CustomPostStore
 
     // ------------------------------------------------------------------ web side
 
-    public long Queue(string stagedPath, string ext, long size, string? fileName, int rating, string tags, string? source, long? parentId)
+    public long Queue(string stagedPath, string ext, long size, string? fileName, int rating, string tags, string? source, long? parentId,
+        IReadOnlyCollection<long>? related = null)
     {
         using var connection = OpenApp();
+        using var transaction = connection.BeginTransaction();
         using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
         cmd.CommandText = """
             INSERT INTO CustomUploads (StagedPath, Ext, FileSize, FileName, Rating, Tags, Source, ParentId, AddedAt)
             VALUES ($path, $ext, $size, $name, $rating, $tags, $source, $parent, $now);
@@ -71,7 +74,19 @@ public sealed class CustomPostStore
         cmd.Parameters.AddWithValue("$source", string.IsNullOrWhiteSpace(source) ? DBNull.Value : source.Trim());
         cmd.Parameters.AddWithValue("$parent", (object?)parentId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("o"));
-        return Convert.ToInt64(cmd.ExecuteScalar());
+        var id = Convert.ToInt64(cmd.ExecuteScalar());
+
+        foreach (var relatedId in (related ?? []).Distinct())
+        {
+            using var link = connection.CreateCommand();
+            link.Transaction = transaction;
+            link.CommandText = "INSERT OR IGNORE INTO CustomUploadLinks (UploadId, RelatedId) VALUES ($upload, $related);";
+            link.Parameters.AddWithValue("$upload", id);
+            link.Parameters.AddWithValue("$related", relatedId);
+            link.ExecuteNonQuery();
+        }
+        transaction.Commit();
+        return id;
     }
 
     public IReadOnlyList<CustomUpload> Get(IReadOnlyCollection<long> ids)
@@ -161,6 +176,7 @@ public sealed class CustomPostStore
                 MakePreview(destination, item.Ext, MediaPaths.Preview(mediaRoot, md5));
 
                 var postId = InsertPost(item, md5, size);
+                LinkPost(item.Id, postId);
                 Done(item.Id, postId);
                 File.Delete(item.StagedPath);
                 added++;
@@ -188,6 +204,9 @@ public sealed class CustomPostStore
             cmd.CommandText = "DELETE FROM CustomUploads WHERE (PostId IS NOT NULL OR Error IS NOT NULL) AND AddedAt < $before;";
             cmd.Parameters.AddWithValue("$before", (now - DoneKeep).ToString("o"));
             cmd.ExecuteNonQuery();
+            using var links = connection.CreateCommand();
+            links.CommandText = "DELETE FROM CustomUploadLinks WHERE UploadId NOT IN (SELECT Id FROM CustomUploads);";
+            links.ExecuteNonQuery();
         }
 
         var folder = SpankBankPaths.Current.UploadsDir;
@@ -262,6 +281,35 @@ public sealed class CustomPostStore
         cmd.Parameters.AddWithValue("$source", (object?)item.Source ?? DBNull.Value);
         cmd.ExecuteNonQuery();
         return id;
+    }
+
+    /// <summary>Copies the upload's related posts into device PostLinks, both directions. Safe to repeat.</summary>
+    private void LinkPost(long uploadId, long postId)
+    {
+        var related = new List<long>();
+        using (var app = OpenApp())
+        {
+            using var cmd = app.CreateCommand();
+            cmd.CommandText = "SELECT RelatedId FROM CustomUploadLinks WHERE UploadId = $id;";
+            cmd.Parameters.AddWithValue("$id", uploadId);
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read()) related.Add(reader.GetInt64(0));
+        }
+        if (related.Count == 0) return;
+
+        using var device = new SqliteConnection($"Data Source={_paths.DeviceDatabasePath}");
+        device.Open();
+        using var transaction = device.BeginTransaction();
+        foreach (var relatedId in related.Where(r => r != postId))
+        {
+            using var cmd = device.CreateCommand();
+            cmd.Transaction = transaction;
+            cmd.CommandText = "INSERT OR IGNORE INTO PostLinks (PostId, RelatedId) VALUES ($a, $b), ($b, $a);";
+            cmd.Parameters.AddWithValue("$a", postId);
+            cmd.Parameters.AddWithValue("$b", relatedId);
+            cmd.ExecuteNonQuery();
+        }
+        transaction.Commit();
     }
 
     /// <summary>One below the lowest id any post, bin tombstone or finished upload has used, so an id is never handed out twice (a purged post leaves a tombstone).</summary>

@@ -20,10 +20,13 @@ interface Row {
   queueId?: number;
   postId?: number;
   parent?: ParentInfo;
+  related: ParentInfo[];
+  relatedSeq: number;   // the latest lookup wins
   dims?: { width: number; height: number };
   tagsEdited: boolean;
   ratingEdited: boolean;
   sourceEdited: boolean;
+  relatedEdited: boolean;
 }
 
 const root = document.querySelector<HTMLElement>("[data-upload-app]");
@@ -37,6 +40,7 @@ function init (root: HTMLElement) {
   const summary = root.querySelector<HTMLElement>("#upload-summary")!;
   const batchTags = root.querySelector<HTMLTextAreaElement>("#upload-tags")!;
   const batchSource = root.querySelector<HTMLInputElement>("#upload-source")!;
+  const batchRelated = root.querySelector<HTMLInputElement>("#upload-related")!;
   const template = document.getElementById("upload-row-template") as HTMLTemplateElement;
 
   const rows: Row[] = [];
@@ -80,7 +84,7 @@ function init (root: HTMLElement) {
 
   function makeRow (file: File): Row {
     const el = (template.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
-    const row: Row = { file, el, objectUrl: null, staging: false, tagsEdited: false, ratingEdited: false, sourceEdited: false };
+    const row: Row = { file, el, objectUrl: null, staging: false, related: [], relatedSeq: 0, tagsEdited: false, ratingEdited: false, sourceEdited: false, relatedEdited: false };
     q(el, ".upload-name").textContent = file.name;
     q(el, ".upload-meta").textContent = humanSize(file.size);
 
@@ -115,7 +119,16 @@ function init (root: HTMLElement) {
       timer = window.setTimeout(() => lookUpParent(row, value), 400);
     });
 
+    let relatedTimer: number | undefined;
+    q<HTMLInputElement>(el, ".upload-related-ids").addEventListener("input", () => {
+      row.relatedEdited = true;
+      window.clearTimeout(relatedTimer);
+      relatedTimer = window.setTimeout(() => lookUpRelated(row), 400);
+    });
+
+    q<HTMLInputElement>(el, ".upload-related-ids").value = batchRelated.value;
     applyDefaults(row);
+    void lookUpRelated(row);
     return row;
   }
 
@@ -160,11 +173,63 @@ function init (root: HTMLElement) {
     const tags = q<HTMLTextAreaElement>(row.el, ".upload-row-tags");
     const rating = q<HTMLSelectElement>(row.el, ".upload-row-rating");
     const source = q<HTMLInputElement>(row.el, ".upload-row-source");
-    if (!row.tagsEdited) tags.value = [...new Set([...words(row.parent?.tags ?? ""), ...words(batchTags.value)])].sort().join(" ");
+    if (!row.tagsEdited) tags.value = [...new Set([...words(row.parent?.tags ?? ""), ...relatedTags(row), ...words(batchTags.value)])].sort().join(" ");
     if (!row.ratingEdited) rating.value = String(row.parent?.rating ?? batchRating());
     if (!row.sourceEdited) source.value = batchSource.value;
   }
 
+  /** The tags to start from when a file is related to other posts: one post's own tags, or what several have in common. */
+  function relatedTags (row: Row): string[] {
+    if (row.related.length === 0) return [];
+    const sets = row.related.map((post) => new Set(words(post.tags)));
+    return [...sets[0]].filter((tag) => sets.every((set) => set.has(tag)));
+  }
+
+  const parseIds = (text: string) => [...new Set(text.split(/[\s,]+/).filter(Boolean))];
+  const infoCache = new Map<number, Promise<ParentInfo | string>>();
+  function fetchInfo (id: number): Promise<ParentInfo | string> {
+    let cached = infoCache.get(id);
+    if (!cached) {
+      cached = fetch(`/posts/upload/parent/${id}`).then(async (response) => {
+        const body = await response.json();
+        return response.ok ? body as ParentInfo : (body.error ?? `The server answered ${response.status}.`) as string;
+      }).catch((error) => (error instanceof Error ? error.message : String(error)));
+      infoCache.set(id, cached);
+    }
+    return cached;
+  }
+
+  async function lookUpRelated (row: Row) {
+    const seq = ++row.relatedSeq;
+    const info = q(row.el, ".upload-related-info");
+    const text = q<HTMLInputElement>(row.el, ".upload-related-ids").value;
+    const tokens = parseIds(text);
+    const bad = tokens.filter((t) => !/^-?\d+$/.test(t) || Number(t) === 0);
+    const ids = tokens.filter((t) => !bad.includes(t)).map(Number);
+
+    const found = await Promise.all(ids.map(async (id) => ({ id, result: await fetchInfo(id) })));
+    if (seq !== row.relatedSeq) return;
+
+    row.related = found.flatMap((f) => typeof f.result === "string" ? [] : [f.result]);
+    info.textContent = "";
+    info.className = "upload-related-info";
+    const problems = [...bad.map((t) => `“${t}” is not a post id`), ...found.flatMap((f) => typeof f.result === "string" ? [`#${f.id}: ${f.result}`] : [])];
+    if (problems.length > 0) {
+      info.classList.add("is-error");
+      info.textContent = problems.join(" ");
+    } else if (row.related.length > 0) {
+      info.textContent = row.related.map((post) => `#${post.id}${post.width && post.height ? ` (${post.width}×${post.height})` : ""}`).join(", ");
+    }
+    applyDefaults(row);
+  }
+
+  function syncRelated (row: Row) {
+    if (row.relatedEdited) return;
+    q<HTMLInputElement>(row.el, ".upload-related-ids").value = batchRelated.value;
+    void lookUpRelated(row);
+  }
+
+  batchRelated.addEventListener("input", () => rows.forEach(syncRelated));
   batchTags.addEventListener("input", () => rows.forEach(applyDefaults));
   batchSource.addEventListener("input", () => rows.forEach(applyDefaults));
   root.querySelectorAll("input[name=upload-rating]").forEach((radio) => radio.addEventListener("change", () => rows.forEach(applyDefaults)));
@@ -284,6 +349,7 @@ function init (root: HTMLElement) {
       rating: Number(q<HTMLSelectElement>(row.el, ".upload-row-rating").value),
       source: q<HTMLInputElement>(row.el, ".upload-row-source").value,
       parentId: row.parent?.id ?? null,
+      related: parseIds(q<HTMLInputElement>(row.el, ".upload-related-ids").value).filter((t) => /^-?\d+$/.test(t)).map(Number),
     }));
 
     try {
