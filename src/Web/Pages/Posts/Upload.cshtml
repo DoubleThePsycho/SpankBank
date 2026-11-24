@@ -88,6 +88,7 @@
         <button type="button" class="upload-filter" data-filter="proposed">Proposed <span data-count="proposed"></span></button>
         <button type="button" class="upload-filter" data-filter="open">Needs a post <span data-count="open"></span></button>
         <button type="button" class="upload-filter" data-filter="approved">Approved <span data-count="approved"></span></button>
+        <button type="button" class="upload-filter" data-filter="known">Already here <span data-count="known"></span></button>
         <button type="button" class="upload-filter" data-filter="problem">Problems <span data-count="problem"></span></button>
         <button type="button" class="upload-filter" data-filter="done">Added <span data-count="done"></span></button>
       </div>
@@ -95,7 +96,28 @@
     </div>
     <p class="hint upload-bulk-hint only-attach" id="upload-bulk-hint" hidden>Files that match one post clearly are <em>proposed</em>: nothing is added until you approve it. A file without a clear match waits until you name its post.</p>
 
-    <div id="upload-rows" class="upload-rows"></div>
+    <div id="upload-groups" class="upload-groups">
+      <details id="upload-group-bigger" class="upload-group" data-group="bigger" open hidden>
+        <summary><button type="button" class="st-button upload-reject-all" hidden>Reject all</button><span class="upload-group-title">Bigger uploads (<span class="upload-group-count">0</span>)</span></summary>
+        <div class="upload-rows"></div>
+      </details>
+      <details id="upload-group-equal" class="upload-group" data-group="equal" open hidden>
+        <summary><button type="button" class="st-button upload-reject-all" hidden>Reject all</button><span class="upload-group-title">Equal uploads (<span class="upload-group-count">0</span>)</span></summary>
+        <div class="upload-rows"></div>
+      </details>
+      <details id="upload-group-smaller" class="upload-group" data-group="smaller" open hidden>
+        <summary><button type="button" class="st-button upload-reject-all" hidden>Reject all</button><span class="upload-group-title">Smaller uploads (<span class="upload-group-count">0</span>)</span></summary>
+        <div class="upload-rows"></div>
+      </details>
+      <section class="upload-group upload-group-other" data-group="other">
+        <h2 class="upload-group-heading" hidden>Needs a post</h2>
+        <div id="upload-rows" class="upload-rows"></div>
+      </section>
+      <details id="upload-group-known" class="upload-group" data-group="known" hidden>
+        <summary><span class="upload-group-title">Already here (<span class="upload-group-count">0</span>)</span></summary>
+        <div class="upload-rows"></div>
+      </details>
+    </div>
 
     <div class="upload-actions">
       <button type="button" class="st-button primary" id="upload-submit" disabled>Add posts</button>

@@ -10,9 +10,11 @@ const PROPOSE_GAP = 3;            // ...when no other post is within this many b
 const COMMIT_CHUNK = 100;
 const POLL_CHUNK = 200;
 
-interface Duplicate { id: number; local: boolean; extra?: boolean; url: string; }
+interface Duplicate { id: number; local: boolean; extra?: boolean; url: string; posts?: number[]; }
 interface Similar { id: number; distance: number; similarity: number; width: number | null; height: number | null; extra: boolean; preview: string; }
 interface ParentInfo { id: number; tags: string; rating: number; source: string | null; width: number | null; height: number | null; local: boolean; preview: string | null; }
+
+type Group = "bigger" | "equal" | "smaller" | "other" | "known";
 
 /** What a gallery-dl sidecar (name.ext.json) says about its file. */
 interface Meta { source?: string; title?: string; author?: string; tags: string[]; }
@@ -34,11 +36,15 @@ interface Row {
   postId?: number;
   parent?: ParentInfo;
   related: ParentInfo[];
+  seq: number;          // the order the files were added in: rows keep it inside their group
+  group?: Group;
+  similarKey?: string;  // what the Similar list was last drawn for
   relatedSeq: number;   // the latest lookup wins
   targets: ParentInfo[];
   targetsSeq: number;
   targetsProblem: boolean;  // a post id is not usable (unknown, or not downloaded)
   similar?: Similar[];      // downloaded posts that look like this file
+  indexed?: boolean;        // the picture index had something to compare with
   attachedTo?: number[];
   dims?: { width: number; height: number };
   tagsEdited: boolean;
@@ -55,7 +61,11 @@ if (root) init(root);
 function init (root: HTMLElement) {
   const input = root.querySelector<HTMLInputElement>("#upload-files")!;
   const drop = root.querySelector<HTMLElement>("#upload-drop")!;
-  const rowsEl = root.querySelector<HTMLElement>("#upload-rows")!;
+  // Rows sit in groups by how the upload compares with the post it is for; rows without a post (or without a comparison) stay in "other".
+  const GROUPS: Group[] = ["bigger", "equal", "smaller", "other", "known"];
+  const groupEls = Object.fromEntries(GROUPS.map((g) => [g, root.querySelector<HTMLElement>(`[data-group="${g}"]`)!])) as Record<Group, HTMLElement>;
+  const containers = Object.fromEntries(GROUPS.map((g) => [g, q(groupEls[g], ".upload-rows")])) as Record<Group, HTMLElement>;
+  const rowsEl = containers.other;
   const submit = root.querySelector<HTMLButtonElement>("#upload-submit")!;
   const summary = root.querySelector<HTMLElement>("#upload-summary")!;
   const batchTags = root.querySelector<HTMLTextAreaElement>("#upload-tags")!;
@@ -71,6 +81,7 @@ function init (root: HTMLElement) {
   const bulkHint = root.querySelector<HTMLElement>("#upload-bulk-hint")!;
 
   const rows: Row[] = [];
+  let rowCounter = 0;
   const waiting: Row[] = [];
   let running = 0;
   let polling = false;
@@ -234,7 +245,8 @@ function init (root: HTMLElement) {
   function makeRow (source: { name: string; size: number; file?: File; url?: string; meta?: Meta }): Row {
     const { name, size, file } = source;
     const el = (template.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
-    const row: Row = { meta: source.meta, proposed: false, file, url: source.url, name, size, el, objectUrl: null, staging: false, related: [], relatedSeq: 0, targets: [], targetsSeq: 0, targetsProblem: false, tagsEdited: false, ratingEdited: false, sourceEdited: false, relatedEdited: false, targetsEdited: false, labelEdited: false };
+    const row: Row = { meta: source.meta, proposed: false, seq: ++rowCounter, file, url: source.url, name, size, el, objectUrl: null, staging: false, related: [], relatedSeq: 0, targets: [], targetsSeq: 0, targetsProblem: false, tagsEdited: false, ratingEdited: false, sourceEdited: false, relatedEdited: false, targetsEdited: false, labelEdited: false };
+    el.dataset.seq = String(row.seq);
     q(el, ".upload-name").textContent = name;
     q(el, ".upload-meta").textContent = file ? humanSize(size) : "link";
     showOrigin(el, source.meta);
@@ -264,12 +276,9 @@ function init (root: HTMLElement) {
 
     q<HTMLButtonElement>(el, ".upload-remove").addEventListener("click", () => remove(row));
     q<HTMLButtonElement>(el, ".upload-approve").addEventListener("click", () => { row.proposed = false; paint(row); refresh(); });
-    q<HTMLButtonElement>(el, ".upload-reject").addEventListener("click", () => {
-      row.proposed = false;
-      row.targetsEdited = true;
-      q<HTMLInputElement>(el, ".upload-targets-ids").value = "";
-      void lookUpTargets(row);
-    });
+    q<HTMLButtonElement>(el, ".upload-reject").addEventListener("click", () => reject(row));
+    // A row that is being typed in stays where it is until the cursor leaves it, then takes its place in its group.
+    el.addEventListener("focusout", () => window.setTimeout(refresh, 0));
     q<HTMLTextAreaElement>(el, ".upload-row-tags").addEventListener("input", () => { row.tagsEdited = true; });
     q<HTMLSelectElement>(el, ".upload-row-rating").addEventListener("change", () => { row.ratingEdited = true; });
     q<HTMLInputElement>(el, ".upload-row-source").addEventListener("input", () => { row.sourceEdited = true; });
@@ -303,6 +312,14 @@ function init (root: HTMLElement) {
     void lookUpRelated(row);
     void lookUpTargets(row);
     return row;
+  }
+
+  /** "Not this": the proposed post is dropped and the row waits for a post of the user's choosing. */
+  function reject (row: Row) {
+    row.proposed = false;
+    row.targetsEdited = true;
+    q<HTMLInputElement>(row.el, ".upload-targets-ids").value = "";
+    void lookUpTargets(row).then(() => paintProposal(row));
   }
 
   /** Where a file came from, when its sidecar says so: "Author · Title", linked to the source. */
@@ -405,42 +422,53 @@ function init (root: HTMLElement) {
   /** Downloaded posts whose pictures resemble this file. Picking one fills in the row: the post to add the file to (attach), or the post it is a version of (new post). */
   async function lookUpSimilar (row: Row) {
     if (!row.token) return;
-    const box = q(row.el, ".upload-similar");
-    const list = q(row.el, ".upload-similar-list");
     try {
       const response = await fetch(`/posts/upload/similar/${row.token}`);
       if (!response.ok) return;
       const body = await response.json() as { items: Similar[]; indexed: boolean };
       row.similar = body.items;
-      list.textContent = "";
-      if (body.items.length === 0) {
-        box.hidden = !!body.indexed;
-        if (!body.indexed) list.textContent = "the picture index is still being built; try again later.";
-        return;
-      }
-      box.hidden = false;
-      for (const item of body.items) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "upload-similar-item";
-        button.dataset.postId = String(item.id);
-        const img = document.createElement("img");
-        img.src = item.preview;
-        img.alt = "";
-        img.addEventListener("error", () => img.remove());
-        const text = document.createElement("span");
-        const size = item.width && item.height ? ` · ${item.width}×${item.height}${row.dims ? ", " + sizeNote(row.dims, item.width, item.height) : ""}` : "";
-        text.textContent = `#${item.id} · ${item.similarity}%${size}`;
-        text.title = item.extra ? "Matches an extra file of this post" : "Matches this post's own file";
-        button.append(img, text);
-        button.addEventListener("click", () => pickSimilar(row, item.id));
-        list.append(button);
-      }
-      markPicked(row);
+      row.indexed = body.indexed;
       propose(row);
+      renderSimilar(row);
     } catch {
       // the suggestions are a convenience: the row works without them
     }
+  }
+
+  /** The id of the post a row proposes (it has its own bar, so the Similar list does not repeat it). */
+  const proposedId = (row: Row): number | undefined => (row.proposed ? Number(parseIds(q<HTMLInputElement>(row.el, ".upload-targets-ids").value)[0]) || undefined : undefined);
+
+  function renderSimilar (row: Row) {
+    const box = q(row.el, ".upload-similar");
+    const list = q(row.el, ".upload-similar-list");
+    const skip = proposedId(row);
+    row.similarKey = String(skip ?? "");
+    list.textContent = "";
+    const items = (row.similar ?? []).filter((item) => item.id !== skip);
+    if (items.length === 0) {
+      box.hidden = skip !== undefined || row.indexed !== false || (row.similar?.length ?? 0) > 0;
+      if (!box.hidden) list.textContent = "the picture index is still being built; try again later.";
+      return;
+    }
+    box.hidden = false;
+    for (const item of items) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "upload-similar-item";
+      button.dataset.postId = String(item.id);
+      const img = document.createElement("img");
+      img.src = item.preview;
+      img.alt = "";
+      img.addEventListener("error", () => img.remove());
+      const text = document.createElement("span");
+      const size = item.width && item.height ? ` · ${item.width}×${item.height}${row.dims ? " · " + sizeNote(row.dims, item.width, item.height) : ""}` : "";
+      text.textContent = `#${item.id} · ${item.similarity}%${size}`;
+      text.title = item.extra ? "Matches an extra file of this post" : "Matches this post's own file";
+      button.append(img, text);
+      button.addEventListener("click", () => pickSimilar(row, item.id));
+      list.append(button);
+    }
+    markPicked(row);
   }
 
   /**
@@ -459,6 +487,7 @@ function init (root: HTMLElement) {
 
   /** The proposal bar of a row: the post, how alike it is, and the two ways to answer. */
   function paintProposal (row: Row) {
+    if (row.similar && row.similarKey !== String(proposedId(row) ?? "")) renderSimilar(row);
     const bar = q(row.el, ".upload-proposal");
     const best = row.similar?.find((item) => String(item.id) === parseIds(q<HTMLInputElement>(row.el, ".upload-targets-ids").value)[0]);
     bar.hidden = !(mode() === "attach" && row.proposed && best && row.queueId === undefined && row.postId === undefined);
@@ -466,8 +495,8 @@ function init (root: HTMLElement) {
     const thumb = q<HTMLImageElement>(bar, ".upload-proposal-thumb");
     thumb.hidden = false;
     thumb.src = best.preview;
-    const size = best.width && best.height ? ` · ${best.width}×${best.height}${row.dims ? ", " + sizeNote(row.dims, best.width, best.height) : ""}` : "";
-    q(bar, ".upload-proposal-text").textContent = `Proposed: post #${best.id} · ${best.similarity}% similar${size}`;
+    const size = best.width && best.height ? ` · ${best.width}×${best.height}${row.dims ? " · " + sizeNote(row.dims, best.width, best.height) : ""}` : "";
+    q(bar, ".upload-proposal-text").textContent = `Proposed: post #${best.id} · ${best.similarity}% similar${size}${best.extra ? " · matches an extra file of this post" : ""}`;
   }
 
   function pickSimilar (row: Row, id: number) {
@@ -583,8 +612,8 @@ function init (root: HTMLElement) {
       info.textContent = problems.join(" ");
     } else {
       info.textContent = row.targets.map((t) => {
-        const larger = row.dims && t.width && t.height ? ", " + sizeNote(row.dims, t.width, t.height) : "";
-        return `#${t.id}${t.width && t.height ? ` (${t.width}×${t.height}${larger})` : ""}`;
+        const larger = row.dims && t.width && t.height ? " · " + sizeNote(row.dims, t.width, t.height) : "";
+        return `#${t.id}${t.width && t.height ? ` · ${t.width}×${t.height}${larger}` : ""}`;
       }).join(", ");
     }
     refresh();
@@ -688,16 +717,17 @@ function init (root: HTMLElement) {
       notice.textContent = message;
     } else if (row.duplicate) {
       notice.hidden = false;
-      const link = document.createElement("a");
-      link.href = row.duplicate.url;
-      link.target = "_blank";
-      link.textContent = `post #${row.duplicate.id}`;
-      if (row.duplicate.extra && mode() === "attach") {
-        notice.append("This file is already an extra file of ", link, ". It will be added to the posts named here as well.");
-      } else {
-        notice.classList.add("is-error");
-        notice.append(row.duplicate.extra ? "This exact file is already an extra file of " : row.duplicate.local ? "This exact file is already on this device as " : "This exact file is on the site as ", link, ". It will not be added.");
-      }
+      const duplicate = row.duplicate;
+      const links = (duplicate.extra ? duplicate.posts ?? [duplicate.id] : [duplicate.id]).slice(0, 6).flatMap((id, i) => {
+        const link = document.createElement("a");
+        link.href = duplicate.extra || duplicate.local ? `/posts/${id}` : duplicate.url;
+        link.target = "_blank";
+        link.textContent = `post #${id}`;
+        return i === 0 ? [link] : [", ", link];
+      });
+      const more = duplicate.extra && (duplicate.posts?.length ?? 0) > 6 ? ` and ${duplicate.posts!.length - 6} more` : "";
+      if (duplicate.extra) notice.append("Already here: this file is an extra file of ", ...links, more, mode() === "attach" ? ". Name another post to add it there as well." : ".");
+      else notice.append(duplicate.local ? "Already here: this exact file is " : "This exact file is on the site as ", ...links, duplicate.local ? "." : " (not downloaded).");
     } else if (row.queueId !== undefined) {
       notice.hidden = false;
       notice.textContent = "Waiting for the worker…";
@@ -719,7 +749,9 @@ function init (root: HTMLElement) {
   /** Where a row stands, for the filter buttons: staging, problem, proposed (waiting for approval), open (needs a post), approved, done. */
   function stateOf (row: Row): string {
     if (row.postId !== undefined || row.queueId !== undefined) return "done";
-    if (row.failed || blockedByDuplicate(row)) return "problem";
+    if (row.failed) return "problem";
+    // A file that is already here (a post's own file, or an extra file) needs nothing, unless it is an extra file the user now names more posts for.
+    if (row.duplicate && !(mode() === "attach" && row.duplicate.extra && parseIds(q<HTMLInputElement>(row.el, ".upload-targets-ids").value).length > 0)) return "known";
     if (row.staging || row.token === undefined) return "staging";
     if (mode() === "post") return "approved";
     if (row.targetsProblem) return "problem";
@@ -735,18 +767,69 @@ function init (root: HTMLElement) {
     refresh();
   });
 
+  /** The post a row is for: its first target (or the proposed post, before the lookup has answered). */
+  function comparePost (row: Row): { width: number | null; height: number | null } | undefined {
+    const first = parseIds(q<HTMLInputElement>(row.el, ".upload-targets-ids").value)[0];
+    if (!first) return undefined;
+    return row.targets.find((t) => String(t.id) === first) ?? row.similar?.find((item) => String(item.id) === first);
+  }
+
+  /** How the upload compares with the post it is for; no post, no picture size or a problem: "other". */
+  function groupOf (row: Row): Group {
+    if (stateOf(row) === "known") return "known";
+    if (mode() !== "attach" || row.failed || !row.dims || blockedByDuplicate(row)) return "other";
+    const post = comparePost(row);
+    if (!post?.width || !post.height) return "other";
+    const mine = row.dims.width * row.dims.height;
+    const theirs = post.width * post.height;
+    return mine > theirs ? "bigger" : mine < theirs ? "smaller" : "equal";
+  }
+
+  /** Puts the row in its group's list, in the order the files were added. */
+  function place (row: Row, group: Group) {
+    if (row.group === group) return;
+    // Not while a text field in it has the cursor: the row would jump away from under the typing.
+    const active = document.activeElement;
+    if (row.group && active instanceof HTMLElement && row.el.contains(active) && active.matches("input, textarea")) return;
+    const container = containers[group];
+    let before: Element | null = null;
+    for (const child of Array.from(container.children)) {
+      if (Number((child as HTMLElement).dataset.seq) > row.seq) { before = child; break; }
+    }
+    row.el.dataset.seq = String(row.seq);
+    container.insertBefore(row.el, before);
+    row.group = group;
+  }
+
+  for (const group of GROUPS) {
+    groupEls[group].querySelector<HTMLButtonElement>(".upload-reject-all")?.addEventListener("click", (event) => {
+      event.preventDefault(); // the button sits in the summary: it must not fold the group
+      event.stopPropagation();
+      rows.filter((row) => row.group === group && stateOf(row) === "proposed").forEach(reject);
+    });
+  }
+
   function paintToolbar () {
-    const counts: Record<string, number> = { all: rows.length, proposed: 0, open: 0, approved: 0, problem: 0, done: 0 };
+    const counts: Record<string, number> = { all: rows.length, proposed: 0, open: 0, approved: 0, known: 0, problem: 0, done: 0 };
+    const shown: Record<Group, number> = { bigger: 0, equal: 0, smaller: 0, other: 0, known: 0 };
+    const proposed: Record<Group, number> = { bigger: 0, equal: 0, smaller: 0, other: 0, known: 0 };
     for (const row of rows) {
       const state = stateOf(row);
       if (state in counts) counts[state]++;
       if (row.el.dataset.state !== state) row.el.dataset.state = state;
+      place(row, groupOf(row));
     }
+    if (counts[filter] === 0 && filter !== "all") filter = "all";
+    for (const row of rows) {
+      const visible = filter === "all" || row.el.dataset.state === filter;
+      if (row.el.hidden === visible) row.el.hidden = !visible;
+      if (visible && row.group) shown[row.group]++;
+      if (row.group && row.el.dataset.state === "proposed") proposed[row.group]++;
+    }
+
     // Only a bigger batch needs the toolbar; a few files are easy to see.
     toolbar.hidden = rows.length < 4;
     bulkHint.hidden = toolbar.hidden || mode() !== "attach";
-    if (counts[filter] === 0 && filter !== "all") filter = "all";
-    rowsEl.dataset.filter = filter;
     toolbar.querySelectorAll<HTMLButtonElement>(".upload-filter").forEach((button) => {
       const name = button.dataset.filter ?? "all";
       const count = counts[name] ?? 0;
@@ -756,6 +839,17 @@ function init (root: HTMLElement) {
     });
     approveAll.hidden = counts.proposed === 0;
     approveAll.textContent = `Approve all proposed (${counts.proposed})`;
+
+    const grouped = GROUPS.some((group) => group !== "other" && shown[group] > 0);
+    for (const group of GROUPS) {
+      groupEls[group].hidden = shown[group] === 0;
+      const count = groupEls[group].querySelector<HTMLElement>(".upload-group-count");
+      if (count) count.textContent = String(shown[group]);
+      const rejectAll = groupEls[group].querySelector<HTMLButtonElement>(".upload-reject-all");
+      if (rejectAll) rejectAll.hidden = proposed[group] === 0;
+    }
+    // "Needs a post" only names a section when there are groups above it.
+    groupEls.other.querySelector<HTMLElement>(".upload-group-heading")!.hidden = !grouped;
   }
 
   function refresh () {
@@ -865,12 +959,11 @@ function q<T extends HTMLElement = HTMLElement> (parent: ParentNode, selector: s
   return parent.querySelector<T>(selector)!;
 }
 
-/** How the uploaded file's resolution compares with a post's: the same size, larger, smaller (or just not larger when the shapes differ). */
+/** How the uploaded file's resolution (pixel count) compares with a post's. */
 function sizeNote (file: { width: number; height: number }, width: number, height: number): string {
-  if (file.width === width && file.height === height) return "same size";
   const mine = file.width * file.height;
   const theirs = width * height;
-  return mine > theirs ? "this file is larger" : mine < theirs ? "this file is smaller" : "this file is not larger";
+  return mine > theirs ? "Upload is bigger" : mine < theirs ? "Upload is smaller" : "Upload is equal";
 }
 
 /** A tag from a sidecar as the catalog spells it: lower case, underscores for spaces. */

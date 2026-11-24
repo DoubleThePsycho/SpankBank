@@ -69,11 +69,30 @@
   }
   .upload-bulk-hint { margin: 0 0 0.75rem; &[hidden] { display: none; } }
 
-  // The filter hides the rows that are in another state.
-  .upload-rows:not([data-filter="all"]) .upload-row:not([data-state]) { display: none; }
-  @each $state in (proposed, open, approved, problem, done, staging) {
-    .upload-rows[data-filter="#{$state}"] .upload-row:not([data-state="#{$state}"]) { display: none; }
+  .upload-row[hidden] { display: none; }
+
+  // Rows are grouped by how the upload compares with its post. The group blocks look like the description block of a post
+  // (a <details> with the same border, accent and background); "Reject all" sits at the right of the title.
+  .upload-groups { display: flex; flex-flow: column; gap: 0.75rem; }
+  details.upload-group {
+    padding: $padding-050;
+    border-radius: $border-radius-half;
+    border: 1px solid themed("color-section");
+    border-left: 0.25rem solid themed("color-dtext-section");
+    background: themed("color-section-lighten-5");
+    &[hidden] { display: none; }
+    > summary {
+      font-weight: bold;
+      cursor: pointer;
+      &::marker { font-size: large; }
+      // The button floats at the right of the title; this keeps the float inside the summary so the rows below get the full width.
+      &::after { content: ""; display: block; clear: both; }
+      .upload-reject-all { float: right; font-weight: normal; margin-left: 0.75rem; &[hidden] { display: none; } }
+    }
+    > .upload-rows { margin-top: 0.75em; }
   }
+  section.upload-group { &[hidden] { display: none; } }
+  .upload-group-heading { margin: 0 0 0.5rem; font-size: 1.1em; &[hidden] { display: none; } }
 
   .upload-origin { color: themed("color-text-muted"); overflow-wrap: anywhere; &[hidden] { display: none; } }
 
