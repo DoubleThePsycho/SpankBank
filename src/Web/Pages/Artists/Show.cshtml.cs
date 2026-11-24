@@ -43,6 +43,10 @@ public class ShowModel : PageModel
     public IReadOnlyDictionary<string, TagInfo> CharacterTags { get; private set; } = new Dictionary<string, TagInfo>();
     public IReadOnlyList<PoolSuggestion> Suggestions { get; private set; } = [];
     public bool ShowAllSuggestions { get; private set; }
+    /// <summary>The section of a watched artist's page that is shown: overview (default), watch, characters or pools.</summary>
+    public string Tab { get; private set; } = "overview";
+
+    private static readonly string[] Tabs = ["overview", "watch", "characters", "pools"];
 
     public IActionResult OnGet(string name)
     {
@@ -57,6 +61,8 @@ public class ShowModel : PageModel
 
         if (Watch is not null)
         {
+            var tab = Request.Query["tab"].ToString();
+            Tab = Tabs.Contains(tab) ? tab : "overview";
             ShowAllSuggestions = Request.Query["all"] == "1";
             Suggestions = _watches.GetPoolSuggestions(ShowAllSuggestions, Watch.Id);
             WatchedPools = _watches.GetArtistPools(artist.Name);
@@ -74,13 +80,13 @@ public class ShowModel : PageModel
     public IActionResult OnPostAcceptSuggestion(long poolId, string name)
     {
         _watches.AcceptPoolSuggestion(poolId, name);
-        return RedirectToPage(null, null, new { name }, "pools");
+        return RedirectToPage(null, null, new { name, tab = "pools" });
     }
 
     public IActionResult OnPostIgnoreSuggestion(long artistId, long poolId, string name)
     {
         _watches.IgnorePoolSuggestion(artistId, poolId);
-        return RedirectToPage(null, null, new { name }, "pools");
+        return RedirectToPage(null, null, new { name, tab = "pools" });
     }
 
     public IActionResult OnPostWatch(string name)
@@ -97,7 +103,7 @@ public class ShowModel : PageModel
 
     // ---------------------------------------------------------------- the artist's watch settings
 
-    private IActionResult Back(string name) => RedirectToPage(null, null, new { name }, "watch");
+    private IActionResult Back(string name, string tab = "watch") => RedirectToPage(null, null, new { name, tab });
 
     public IActionResult OnPostToggle(string name, long id, bool enabled)
     {
@@ -111,7 +117,7 @@ public class ShowModel : PageModel
     {
         _watches.SetEnabled(id, enabled);
         if (Request.Headers["X-Fetch"] == "pill") return new NoContentResult(); // the table updates the pill in place
-        return RedirectToPage(null, null, new { name }, "pools");
+        return RedirectToPage(null, null, new { name, tab = "pools" });
     }
 
     public IActionResult OnPostRescan(string name, long id)
@@ -132,19 +138,19 @@ public class ShowModel : PageModel
     public IActionResult OnPostToggleTag(string name, long tagId, bool enabled)
     {
         _watches.SetArtistTagEnabled(tagId, enabled);
-        return IsFetch ? new NoContentResult() : Back(name);
+        return IsFetch ? new NoContentResult() : Back(name, "characters");
     }
 
     public IActionResult OnPostRemoveTag(string name, long tagId)
     {
         _watches.DeleteArtistTag(tagId);
-        return IsFetch ? new NoContentResult() : Back(name);
+        return IsFetch ? new NoContentResult() : Back(name, "characters");
     }
 
     public IActionResult OnPostSetAllTags(string name, long id, bool enabled)
     {
         _watches.SetAllArtistTags(id, enabled);
-        return Back(name);
+        return Back(name, "characters");
     }
 
     public IActionResult OnPostAddTag(string name, long id, string? tag)
@@ -157,7 +163,7 @@ public class ShowModel : PageModel
             if (!_watches.IsCharacterTag(character)) Error = $"\"{character}\" is not a character tag in the catalog.";
             else _watches.AddArtistTag(id, character, ArtistTagKind.Character, isManual: true);
         }
-        return Back(name);
+        return Back(name, "characters");
     }
 
     public IActionResult OnPostSaveFilters(string name, long id, string? whitelist, string? blacklist)
