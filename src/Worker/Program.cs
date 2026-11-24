@@ -34,6 +34,8 @@ builder.Services.AddSingleton(sp => new SpankBank.Data.Downloads.LocalImportStor
 builder.Services.AddSingleton(sp => new SpankBank.Data.Downloads.CustomPostStore(paths, sp.GetRequiredService<DownloadStore>()));
 builder.Services.AddSingleton(new SpankBank.Data.Downloads.ReplacementFiles(paths));
 builder.Services.AddHostedService<ReplacementFileService>();
+builder.Services.AddSingleton(new SpankBank.Data.Downloads.SimilarImages(paths));
+builder.Services.AddHostedService<ImageHashService>();
 builder.Services.AddHostedService<BinService>();
 builder.Services.AddHostedService<LocalImportService>();
 builder.Services.AddHostedService<FlashPreviewService>();

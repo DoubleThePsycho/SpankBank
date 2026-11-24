@@ -91,6 +91,31 @@ public static class CustomUploadEndpoints
             return Results.File(path, type, enableRangeProcessing: true);
         });
 
+        // "Looks like": downloaded posts whose pictures resemble a staged file (picture hash, see SimilarImages). A separate call from the
+        // staging so the row appears at once and the suggestions follow; hashing a big image takes a moment.
+        app.MapGet("/posts/upload/similar/{token}", async (string token, SimilarImages similar, CancellationToken cancel) =>
+        {
+            if (!CustomPostStore.IsToken(token)) return Results.NotFound();
+            var path = CustomPostStore.StagedPath(token);
+            if (!File.Exists(path)) return Results.NotFound();
+            if (!SimilarImages.CanHash(Path.GetExtension(token).TrimStart('.'))) return Results.Ok(new { items = Array.Empty<object>(), indexed = true });
+
+            var hash = await Task.Run(() => ImageHash.Compute(path), cancel);
+            if (hash is not { } value) return Results.Ok(new { items = Array.Empty<object>(), indexed = true });
+
+            var items = similar.Find(value, limit: 6).Select(s => new
+            {
+                id = s.PostId,
+                distance = s.Distance,
+                similarity = (int)Math.Round(ImageHash.Similarity(s.Distance) * 100),
+                width = s.Width,
+                height = s.Height,
+                extra = s.IsExtra,
+                preview = MediaPaths.PreviewUrl(s.Md5),
+            });
+            return Results.Ok(new { items, indexed = similar.IndexedCount() > 0 });
+        });
+
         // What the form copies from the post a file is a version of: its tags, rating and source, and how big it is.
         app.MapGet("/posts/upload/parent/{id:long}", (long id, CustomPostStore store) =>
         {

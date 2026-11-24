@@ -113,6 +113,32 @@
     &.is-done { border-left-color: #5cb85c; }
   }
 
+  // "Looks like": downloaded posts whose pictures resemble the file; a click fills in the post field.
+  .upload-similar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+    &[hidden] { display: none; }
+    .upload-similar-title { color: themed("color-text-muted"); }
+    .upload-similar-list { display: flex; flex-wrap: wrap; gap: 0.4rem; color: themed("color-text-muted"); }
+    .upload-similar-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.2rem 0.5rem 0.2rem 0.2rem;
+      border: 1px solid transparent;
+      background: themed("color-section");
+      color: themed("color-text");
+      font: inherit;
+      cursor: pointer;
+      @include st-radius;
+      img { height: 2.5rem; width: 2.5rem; object-fit: cover; @include st-radius; }
+      &:hover { border-color: themed("color-link"); }
+      &.is-picked { border-color: themed("color-link"); color: themed("color-link"); }
+    }
+  }
+
   .upload-version {
     display: flex;
     flex-wrap: wrap;
