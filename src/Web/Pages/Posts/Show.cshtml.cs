@@ -48,6 +48,43 @@ public class ShowModel : PageModel
         return ext is "jpg" or "jpeg" or "png" or "gif" or "webp" && System.IO.File.Exists(MediaPaths.Original(SpankBankPaths.Current.MediaDir, md5, ext)) ? MediaPaths.OriginalUrl(md5, ext) : null;
     }
 
+    /// <summary>The extra file chosen as the post's main one, or null when it is the post's own.</summary>
+    public string? MainMd5 { get; private set; }
+
+    /// <summary>The post's files drawn as cards (the post's own first); empty when the post has no extra files.</summary>
+    public IReadOnlyList<FileCard> FileCards { get; private set; } = [];
+
+    private List<FileCard> BuildFileCards()
+    {
+        if (ExtraFiles.Count == 0) return [];
+        var onSite = Extras?.Md5;
+        var own = PrimaryPost.Md5.ToLowerInvariant();
+
+        string? OnSiteLabel(string md5, bool isOwn)
+        {
+            if (onSite is null) return null;
+            if (onSite == md5) return isOwn ? "Original" : "Current replacement";
+            return isOwn ? "Original (replaced)" : null;
+        }
+
+        var cards = new List<FileCard>
+        {
+            new(PrimaryPost.Id, PrimaryPost.Md5, PrimaryPost.FileExt, PrimaryPost.Width, PrimaryPost.Height, null, IsOwn: true, OnSiteLabel(own, true),
+                IsMain: MainMd5 is null, IsViewed: ViewedExtra is null, FileThumb(PrimaryPost.Md5, PrimaryPost.FileExt), (int)PrimaryPost.Rating),
+        };
+        foreach (var file in ExtraFiles)
+            cards.Add(new FileCard(PrimaryPost.Id, file.Md5, file.Ext, file.Width, file.Height, file.Label, IsOwn: false, OnSiteLabel(file.Md5, false),
+                IsMain: file.Md5 == MainMd5, IsViewed: ViewedExtra?.Md5 == file.Md5, FileThumb(file.Md5, file.Ext), (int)PrimaryPost.Rating));
+        return cards;
+    }
+
+    /// <summary>Chooses which file the post page shows by default (empty: the post's own file).</summary>
+    public IActionResult OnPostSetMain(long id, string? md5)
+    {
+        _extras.SetMain(id, string.IsNullOrWhiteSpace(md5) ? null : md5.ToLowerInvariant());
+        return RedirectToPage(new { id });
+    }
+
     /// <summary>Takes an extra file off the post (the file itself stays on disk).</summary>
     public IActionResult OnPostDetach(long id, string md5)
     {
@@ -130,11 +167,17 @@ public class ShowModel : PageModel
 
         Post = PrimaryPost = post;
         ExtraFiles = _extras.GetForPost(id);
-        var wanted = Request.Query["file"].ToString();
-        ViewedExtra = wanted.Length == 32 ? ExtraFiles.FirstOrDefault(f => string.Equals(f.Md5, wanted, StringComparison.OrdinalIgnoreCase)) : null;
-        if (ViewedExtra is { } viewed)
+        MainMd5 = _extras.GetMain(id);
+        // ?file=<md5> shows that file (the post's own one too); without it, the file chosen as the main one.
+        var wanted = Request.Query["file"].ToString().ToLowerInvariant();
+        ExtraFile? viewedFile;
+        if (wanted == post.Md5.ToLowerInvariant()) viewedFile = null;
+        else viewedFile = ExtraFiles.FirstOrDefault(f => f.Md5 == wanted) ?? ExtraFiles.FirstOrDefault(f => f.Md5 == MainMd5);
+        ViewedExtra = viewedFile;
+        if (viewedFile is { } viewed)
             Post = post with { Md5 = viewed.Md5, FileExt = viewed.Ext, Width = viewed.Width, Height = viewed.Height, FileSize = viewed.FileSize };
         Extras = _catalog.GetExtras(id);
+        FileCards = BuildFileCards();
         DeletionReason = Extras?.IsDeleted == true && _downloads.GetDeletionReason(id) is { Length: > 0 } reason ? DeletionReasons.PlainText(reason) : null;
         ChildIds = _downloaded.GetChildIds(id);
         ParentIsLocal = post.ParentId is { } parent && _downloaded.Exists(parent);

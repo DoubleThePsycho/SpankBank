@@ -161,9 +161,13 @@ public sealed class DownloadedPostSearch
         using var cmd = connection.CreateCommand();
         var placeholders = ids.Select((_, i) => $"$i{i}").ToList();
         cmd.CommandText = $"""
-            SELECT d.Id, d.Rating, d.CreatedAt, d.UpdatedAt, d.Score, d.FileExt, d.Md5, COALESCE(s.FavCount, 0),
+            -- A post whose main file is one of its extra files is drawn from that file (type and md5 for the preview).
+            SELECT d.Id, d.Rating, d.CreatedAt, d.UpdatedAt, d.Score, COALESCE(f.Ext, d.FileExt), COALESCE(f.Md5, d.Md5), COALESCE(s.FavCount, 0),
                        COALESCE(d.Duration, s.Duration), COALESCE(s.TagString, d.TagString), COALESCE(s.IsDeleted, 0)
             FROM Posts d LEFT JOIN srv.Posts s ON s.Id = d.Id
+            LEFT JOIN app.PostMainFile m ON m.PostId = d.Id
+            LEFT JOIN app.PostExtraFiles pe ON pe.PostId = m.PostId AND pe.Md5 = m.Md5
+            LEFT JOIN app.ExtraFiles f ON f.Md5 = pe.Md5
             WHERE d.SavedAt IS NOT NULL AND d.Id IN ({string.Join(", ", placeholders)});
             """;
         var index = 0;

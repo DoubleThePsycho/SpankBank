@@ -96,12 +96,45 @@ public sealed class ExtraFilesStore
         return added;
     }
 
+    /// <summary>The extra file chosen as the post's main one, or null when the post's own file is (the default).</summary>
+    public string? GetMain(long postId)
+    {
+        using var connection = Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT m.Md5 FROM PostMainFile m JOIN PostExtraFiles p ON p.PostId = m.PostId AND p.Md5 = m.Md5
+            WHERE m.PostId = $post;
+            """;
+        cmd.Parameters.AddWithValue("$post", postId);
+        return cmd.ExecuteScalar() as string;
+    }
+
+    /// <summary>Makes an extra file of the post its main one; null (or a file that is not an extra file of the post) goes back to the post's own file.</summary>
+    public void SetMain(long postId, string? md5)
+    {
+        using var connection = Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = md5 is null
+            ? "DELETE FROM PostMainFile WHERE PostId = $post;"
+            : """
+              DELETE FROM PostMainFile WHERE PostId = $post AND NOT EXISTS (SELECT 1 FROM PostExtraFiles WHERE PostId = $post AND Md5 = $md5);
+              INSERT INTO PostMainFile (PostId, Md5) SELECT $post, $md5 WHERE EXISTS (SELECT 1 FROM PostExtraFiles WHERE PostId = $post AND Md5 = $md5)
+              ON CONFLICT(PostId) DO UPDATE SET Md5 = excluded.Md5;
+              """;
+        cmd.Parameters.AddWithValue("$post", postId);
+        if (md5 is not null) cmd.Parameters.AddWithValue("$md5", md5);
+        cmd.ExecuteNonQuery();
+    }
+
     /// <summary>Takes the file off one post. The file itself stays on disk and in <c>ExtraFiles</c>.</summary>
     public bool Detach(long postId, string md5)
     {
         using var connection = Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = "DELETE FROM PostExtraFiles WHERE PostId = $post AND Md5 = $md5;";
+        cmd.CommandText = """
+            DELETE FROM PostMainFile WHERE PostId = $post AND Md5 = $md5;
+            DELETE FROM PostExtraFiles WHERE PostId = $post AND Md5 = $md5;
+            """;
         cmd.Parameters.AddWithValue("$post", postId);
         cmd.Parameters.AddWithValue("$md5", md5);
         return cmd.ExecuteNonQuery() > 0;
