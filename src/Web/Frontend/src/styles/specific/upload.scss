@@ -94,6 +94,8 @@
     gap: 0.25rem 0.75rem;
     label { font-weight: normal; display: inline-flex; align-items: center; gap: 0.35rem; }
     .upload-parent-id { width: 8rem; }
+    .upload-related-ids { width: 16rem; max-width: 100%; }
+    .upload-related-info { color: themed("color-text-muted"); &.is-error { color: #e0605e; } }
     .upload-parent-info {
       display: inline-flex;
       align-items: center;

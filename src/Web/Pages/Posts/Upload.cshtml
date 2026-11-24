@@ -28,6 +28,11 @@
         <p class="hint">Files whose own tags you have not changed follow this box. A file with a parent gets the parent's tags and these.</p>
       </div>
       <div class="input">
+        <label for="upload-related">Related to post(s) #</label>
+        <input type="text" id="upload-related" autocomplete="off" placeholder="e.g. 123 456">
+        <p class="hint">For alts: name every post the files belong with. They are linked to each of them, and the tags those posts have in common are filled in.</p>
+      </div>
+      <div class="input">
         <label>Rating</label>
         <div class="upload-ratings">
           <label><input type="radio" name="upload-rating" value="0" checked> Safe</label>
@@ -63,6 +68,10 @@
       <div class="upload-version">
         <label>Version of post # <input type="text" class="upload-parent-id" inputmode="numeric" autocomplete="off" placeholder="optional"></label>
         <span class="upload-parent-info"></span>
+      </div>
+      <div class="upload-version upload-related">
+        <label>Related to post(s) # <input type="text" class="upload-related-ids" autocomplete="off" placeholder="optional, several allowed"></label>
+        <span class="upload-related-info"></span>
       </div>
       <div class="input"><textarea class="upload-row-tags" rows="2" spellcheck="false" autocomplete="off" data-autocomplete="tag-edit" aria-label="Tags"></textarea></div>
       <div class="upload-fields">

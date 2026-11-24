@@ -239,6 +239,17 @@
               </div>
             </div>
           }
+          @if (Model.RelatedCount > 0)
+          {
+            <div class="notice notice-parent notice-related">
+              Related: @(Model.RelatedCount == 1 ? "1 post" : $"{Model.RelatedCount} posts")
+              @foreach (var online in Model.RelatedOnline) { <a href="@SiteConfig.Url($"posts/{online}")" rel="nofollow noopener">#@online</a> }
+              @if (Model.RelatedPreview.Count > 0) { <a href="#" id="has-related-relationship-preview-link" data-hotkey="postrel">show »</a> }
+              <div id="has-related-relationship-preview" style="display: none;">
+                @foreach (var related in Model.RelatedPreview) { <partial name="_PostThumbnail" model="related" /> }
+              </div>
+            </div>
+          }
           @if (Model.ChildIds.Count > 0)
           {
             <div class="notice notice-parent">

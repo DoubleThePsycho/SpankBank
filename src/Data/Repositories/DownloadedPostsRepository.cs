@@ -107,6 +107,20 @@ public sealed class DownloadedPostsRepository
         return ids;
     }
 
+    /// <summary>Ids of the posts linked to this one as related (alts, the same set), whether or not they are on this device.</summary>
+    public IReadOnlyList<long> GetRelatedIds(long id)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT RelatedId FROM PostLinks WHERE PostId = $id ORDER BY RelatedId;";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var reader = cmd.ExecuteReader();
+        var ids = new List<long>();
+        while (reader.Read()) ids.Add(reader.GetInt64(0));
+        return ids;
+    }
+
     public bool Exists(long id)
     {
         using var connection = new SqliteConnection(_connectionString);

@@ -104,7 +104,7 @@ export default class PostToolbar {
   // --- Parent and child previews --------------------------------------------------------------
 
   private initRelationships (): void {
-    const pairs = ["parent", "children"].map(kind => ({
+    const pairs = ["parent", "children", "related"].map(kind => ({
       preview: document.querySelector<HTMLElement>(`#has-${kind}-relationship-preview`),
       link: document.querySelector<HTMLElement>(`#has-${kind}-relationship-preview-link`),
     })).filter(pair => pair.preview && pair.link);
