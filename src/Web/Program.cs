@@ -44,6 +44,7 @@ builder.Services.AddSingleton(watchesRepository);
 builder.Services.AddSingleton(new DownloadStore(paths));
 builder.Services.AddSingleton(sp => new SpankBank.Data.Downloads.LocalImportStore(paths, sp.GetRequiredService<DownloadStore>()));
 builder.Services.AddSingleton(sp => new SpankBank.Data.Downloads.CustomPostStore(paths, sp.GetRequiredService<DownloadStore>()));
+builder.Services.AddSingleton(new SpankBank.Data.Downloads.ExtraFilesStore(paths));
 builder.Services.AddSingleton(new ImportChecker(paths));
 builder.Services.AddSingleton<DeletionReasonLookup>(); // the importer's check asks the site why deleted posts were deleted
 var settingsRepository = new SettingsRepository(paths.AppDatabasePath);

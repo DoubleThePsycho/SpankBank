@@ -6,7 +6,7 @@ import Autocomplete from "@/components/autocomplete";
 const EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "webp", "webm", "mp4", "swf"]);
 const PARALLEL = 2;
 
-interface Duplicate { id: number; local: boolean; url: string; }
+interface Duplicate { id: number; local: boolean; extra?: boolean; url: string; }
 interface ParentInfo { id: number; tags: string; rating: number; source: string | null; width: number | null; height: number | null; local: boolean; preview: string | null; }
 
 interface Row {
@@ -22,11 +22,17 @@ interface Row {
   parent?: ParentInfo;
   related: ParentInfo[];
   relatedSeq: number;   // the latest lookup wins
+  targets: ParentInfo[];
+  targetsSeq: number;
+  targetsProblem: boolean;  // a post id is not usable (unknown, or not downloaded)
+  attachedTo?: number[];
   dims?: { width: number; height: number };
   tagsEdited: boolean;
   ratingEdited: boolean;
   sourceEdited: boolean;
   relatedEdited: boolean;
+  targetsEdited: boolean;
+  labelEdited: boolean;
 }
 
 const root = document.querySelector<HTMLElement>("[data-upload-app]");
@@ -41,6 +47,8 @@ function init (root: HTMLElement) {
   const batchTags = root.querySelector<HTMLTextAreaElement>("#upload-tags")!;
   const batchSource = root.querySelector<HTMLInputElement>("#upload-source")!;
   const batchRelated = root.querySelector<HTMLInputElement>("#upload-related")!;
+  const batchTargets = root.querySelector<HTMLInputElement>("#upload-targets")!;
+  const batchLabel = root.querySelector<HTMLInputElement>("#upload-label")!;
   const template = document.getElementById("upload-row-template") as HTMLTemplateElement;
 
   const rows: Row[] = [];
@@ -49,6 +57,7 @@ function init (root: HTMLElement) {
   let polling = false;
 
   const batchRating = () => Number(root.querySelector<HTMLInputElement>("input[name=upload-rating]:checked")?.value ?? 0);
+  const mode = (): "attach" | "post" => (root.querySelector<HTMLInputElement>("input[name=upload-mode]:checked")?.value === "post" ? "post" : "attach");
   const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
 
   // ------------------------------------------------------------------ choosing files
@@ -84,7 +93,7 @@ function init (root: HTMLElement) {
 
   function makeRow (file: File): Row {
     const el = (template.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
-    const row: Row = { file, el, objectUrl: null, staging: false, related: [], relatedSeq: 0, tagsEdited: false, ratingEdited: false, sourceEdited: false, relatedEdited: false };
+    const row: Row = { file, el, objectUrl: null, staging: false, related: [], relatedSeq: 0, targets: [], targetsSeq: 0, targetsProblem: false, tagsEdited: false, ratingEdited: false, sourceEdited: false, relatedEdited: false, targetsEdited: false, labelEdited: false };
     q(el, ".upload-name").textContent = file.name;
     q(el, ".upload-meta").textContent = humanSize(file.size);
 
@@ -94,7 +103,7 @@ function init (root: HTMLElement) {
       const img = document.createElement("img");
       img.alt = "";
       img.src = row.objectUrl;
-      img.addEventListener("load", () => { row.dims = { width: img.naturalWidth, height: img.naturalHeight }; q(el, ".upload-meta").textContent = `${img.naturalWidth}×${img.naturalHeight} · ${humanSize(file.size)}`; showParent(row); });
+      img.addEventListener("load", () => { row.dims = { width: img.naturalWidth, height: img.naturalHeight }; q(el, ".upload-meta").textContent = `${img.naturalWidth}×${img.naturalHeight} · ${humanSize(file.size)}`; showParent(row); void lookUpTargets(row); });
       thumb.append(img);
     } else if (/^video\//.test(file.type)) {
       row.objectUrl = URL.createObjectURL(file);
@@ -126,9 +135,19 @@ function init (root: HTMLElement) {
       relatedTimer = window.setTimeout(() => lookUpRelated(row), 400);
     });
 
+    let targetsTimer: number | undefined;
+    q<HTMLInputElement>(el, ".upload-targets-ids").addEventListener("input", () => {
+      row.targetsEdited = true;
+      window.clearTimeout(targetsTimer);
+      targetsTimer = window.setTimeout(() => lookUpTargets(row), 400);
+    });
+    q<HTMLInputElement>(el, ".upload-row-label").addEventListener("input", () => { row.labelEdited = true; });
+
     q<HTMLInputElement>(el, ".upload-related-ids").value = batchRelated.value;
+    q<HTMLInputElement>(el, ".upload-targets-ids").value = batchTargets.value;
     applyDefaults(row);
     void lookUpRelated(row);
+    void lookUpTargets(row);
     return row;
   }
 
@@ -176,6 +195,7 @@ function init (root: HTMLElement) {
     if (!row.tagsEdited) tags.value = [...new Set([...words(row.parent?.tags ?? ""), ...relatedTags(row), ...words(batchTags.value)])].sort().join(" ");
     if (!row.ratingEdited) rating.value = String(row.parent?.rating ?? batchRating());
     if (!row.sourceEdited) source.value = batchSource.value;
+    if (!row.labelEdited) q<HTMLInputElement>(row.el, ".upload-row-label").value = batchLabel.value;
   }
 
   /** The tags to start from when a file is related to other posts: one post's own tags, or what several have in common. */
@@ -228,6 +248,51 @@ function init (root: HTMLElement) {
     q<HTMLInputElement>(row.el, ".upload-related-ids").value = batchRelated.value;
     void lookUpRelated(row);
   }
+
+  async function lookUpTargets (row: Row) {
+    const seq = ++row.targetsSeq;
+    const info = q(row.el, ".upload-targets-info");
+    const tokens = parseIds(q<HTMLInputElement>(row.el, ".upload-targets-ids").value);
+    const bad = tokens.filter((t) => !/^-?\d+$/.test(t) || Number(t) === 0);
+    const ids = tokens.filter((t) => !bad.includes(t)).map(Number);
+
+    const found = await Promise.all(ids.map(async (id) => ({ id, result: await fetchInfo(id) })));
+    if (seq !== row.targetsSeq) return;
+
+    row.targets = found.flatMap((f) => typeof f.result === "string" ? [] : [f.result]);
+    const problems = [
+      ...bad.map((t) => `“${t}” is not a post id.`),
+      ...found.flatMap((f) => typeof f.result === "string" ? [`#${f.id}: ${f.result}`] : []),
+      ...row.targets.filter((t) => !t.local).map((t) => `#${t.id} is not downloaded.`),
+    ];
+    row.targetsProblem = problems.length > 0;
+    info.className = "upload-targets-info";
+    info.textContent = "";
+    if (problems.length > 0) {
+      info.classList.add("is-error");
+      info.textContent = problems.join(" ");
+    } else {
+      info.textContent = row.targets.map((t) => {
+        const larger = row.dims && t.width && t.height ? (row.dims.width * row.dims.height > t.width * t.height ? ", this file is larger" : ", this file is not larger") : "";
+        return `#${t.id}${t.width && t.height ? ` (${t.width}×${t.height}${larger})` : ""}`;
+      }).join(", ");
+    }
+    refresh();
+  }
+
+  function syncTargets (row: Row) {
+    if (row.targetsEdited) return;
+    q<HTMLInputElement>(row.el, ".upload-targets-ids").value = batchTargets.value;
+    void lookUpTargets(row);
+  }
+
+  batchTargets.addEventListener("input", () => rows.forEach(syncTargets));
+  batchLabel.addEventListener("input", () => rows.forEach(applyDefaults));
+  root.querySelectorAll("input[name=upload-mode]").forEach((radio) => radio.addEventListener("change", () => {
+    root.dataset.mode = mode();
+    rows.forEach(paint);
+    refresh();
+  }));
 
   batchRelated.addEventListener("input", () => rows.forEach(syncRelated));
   batchTags.addEventListener("input", () => rows.forEach(applyDefaults));
@@ -295,10 +360,20 @@ function init (root: HTMLElement) {
     if (row.postId !== undefined) {
       notice.hidden = false;
       notice.classList.add("is-done");
-      const link = document.createElement("a");
-      link.href = `/posts/${row.postId}`;
-      link.textContent = `post #${row.postId}`;
-      notice.append("Added as ", link, ".");
+      if (row.attachedTo) {
+        notice.append("Added to ");
+        row.attachedTo.forEach((id, i) => {
+          const link = document.createElement("a");
+          link.href = `/posts/${id}`;
+          link.textContent = `post #${id}`;
+          notice.append(link, i < row.attachedTo!.length - 1 ? ", " : ".");
+        });
+      } else {
+        const link = document.createElement("a");
+        link.href = `/posts/${row.postId}`;
+        link.textContent = `post #${row.postId}`;
+        notice.append("Added as ", link, ".");
+      }
       row.el.classList.add("is-done");
     } else if (message) {
       notice.hidden = false;
@@ -306,12 +381,16 @@ function init (root: HTMLElement) {
       notice.textContent = message;
     } else if (row.duplicate) {
       notice.hidden = false;
-      notice.classList.add("is-error");
       const link = document.createElement("a");
       link.href = row.duplicate.url;
       link.target = "_blank";
       link.textContent = `post #${row.duplicate.id}`;
-      notice.append(row.duplicate.local ? "This exact file is already on this device as " : "This exact file is on the site as ", link, ". It will not be added.");
+      if (row.duplicate.extra && mode() === "attach") {
+        notice.append("This file is already an extra file of ", link, ". It will be added to the posts named here as well.");
+      } else {
+        notice.classList.add("is-error");
+        notice.append(row.duplicate.extra ? "This exact file is already an extra file of " : row.duplicate.local ? "This exact file is already on this device as " : "This exact file is on the site as ", link, ". It will not be added.");
+      }
     } else if (row.queueId !== undefined) {
       notice.hidden = false;
       notice.textContent = "Waiting for the worker…";
@@ -325,13 +404,16 @@ function init (root: HTMLElement) {
     q<HTMLButtonElement>(row.el, ".upload-remove").hidden = row.queueId !== undefined && row.postId === undefined;
   }
 
-  const ready = (row: Row) => row.token !== undefined && !row.staging && !row.failed && !row.duplicate && row.queueId === undefined && row.postId === undefined;
+  const blockedByDuplicate = (row: Row) => row.duplicate !== undefined && !(mode() === "attach" && row.duplicate.extra);
+  const ready = (row: Row) => row.token !== undefined && !row.staging && !row.failed && !blockedByDuplicate(row) && row.queueId === undefined && row.postId === undefined
+    && (mode() === "post" || (row.targets.length > 0 && !row.targetsProblem));
 
   function refresh () {
     const count = rows.filter(ready).length;
     const busy = rows.some((row) => row.staging);
     submit.disabled = count === 0 || busy;
-    submit.textContent = count > 0 ? `Add ${count} post${count === 1 ? "" : "s"}` : "Add posts";
+    const noun = mode() === "attach" ? "file" : "post";
+    submit.textContent = count > 0 ? `Add ${count} ${noun}${count === 1 ? "" : "s"}` : mode() === "attach" ? "Add files" : "Add posts";
     if (rows.length === 0) summary.textContent = "";
   }
 
@@ -341,16 +423,23 @@ function init (root: HTMLElement) {
     const chosen = rows.filter(ready);
     if (chosen.length === 0) return;
     submit.disabled = true;
-    summary.textContent = "Checking the tags…";
+    summary.textContent = mode() === "attach" ? "Queueing…" : "Checking the tags…";
 
-    const items = chosen.map((row) => ({
+    const attach = mode() === "attach";
+    const items = chosen.map((row) => attach ? {
+      token: row.token,
+      attach: true,
+      targets: parseIds(q<HTMLInputElement>(row.el, ".upload-targets-ids").value).filter((t) => /^-?\d+$/.test(t)).map(Number),
+      source: q<HTMLInputElement>(row.el, ".upload-row-source").value,
+      label: q<HTMLInputElement>(row.el, ".upload-row-label").value,
+    } : {
       token: row.token,
       tags: q<HTMLTextAreaElement>(row.el, ".upload-row-tags").value,
       rating: Number(q<HTMLSelectElement>(row.el, ".upload-row-rating").value),
       source: q<HTMLInputElement>(row.el, ".upload-row-source").value,
       parentId: row.parent?.id ?? null,
       related: parseIds(q<HTMLInputElement>(row.el, ".upload-related-ids").value).filter((t) => /^-?\d+$/.test(t)).map(Number),
-    }));
+    });
 
     try {
       const response = await fetch("/posts/upload/commit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items }) });
@@ -391,11 +480,11 @@ function init (root: HTMLElement) {
         await new Promise((resolve) => window.setTimeout(resolve, 1500));
         const response = await fetch(`/posts/upload/status?ids=${open.map((row) => row.queueId).join(",")}`);
         if (!response.ok) continue;
-        const body = await response.json() as { items: { id: number; postId: number | null; error: string | null }[] };
+        const body = await response.json() as { items: { id: number; postId: number | null; error: string | null; attach: boolean; targets: number[] }[] };
         for (const item of body.items) {
           const row = open.find((r) => r.queueId === item.id);
           if (!row) continue;
-          if (item.postId !== null) row.postId = item.postId;
+          if (item.postId !== null) { row.postId = item.postId; if (item.attach) row.attachedTo = item.targets; }
           else if (item.error) { row.failed = item.error; row.queueId = undefined; }
           paint(row);
         }
@@ -404,7 +493,7 @@ function init (root: HTMLElement) {
       polling = false;
     }
     const added = rows.filter((row) => row.postId !== undefined).length;
-    if (added > 0) summary.textContent = `${added} post${added === 1 ? "" : "s"} added.`;
+    if (added > 0) summary.textContent = `${added} file${added === 1 ? "" : "s"} added.`;
     refresh();
   }
 }

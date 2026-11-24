@@ -228,4 +228,113 @@ public class CustomPostTests : IDisposable
         Assert.Equal(0, _db.Scalar(_db.Paths.AppDatabasePath, "SELECT COUNT(*) FROM CustomUploadLinks;"));
         Assert.Equal([7L], new DownloadedPostsRepository(_db.Paths.DeviceDatabasePath).GetRelatedIds(-1)); // the links themselves stay
     }
+
+    // ---------------------------------------------------------------- extra files (attach)
+
+    private void LocalPost(long id, string md5 = null!)
+        => _db.Execute(_db.Paths.DeviceDatabasePath, $"INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, SavedAt, Status) VALUES ({id}, '2024-01-01', '2024-01-01', '{md5 ?? new string((char)('a' + id % 20), 32)}', 'png', '2026-01-01T00:00:00+00:00', 1);");
+
+    private long QueueAttach(byte[] data, long[] posts, string? source = null, string? label = null, string ext = "png")
+    {
+        var path = Path.Combine(_folder, Guid.NewGuid().ToString("N") + "." + ext);
+        File.WriteAllBytes(path, data);
+        return _store.QueueAttach(path, ext, data.Length, source, label, posts);
+    }
+
+    [Fact]
+    public void An_attached_file_belongs_to_each_named_post_and_makes_no_post_of_its_own()
+    {
+        LocalPost(123);
+        LocalPost(456);
+        var data = Png(6, 4, 30);
+        var id = QueueAttach(data, [123, 456], source: "https://example.org/paid/1", label: "paid");
+
+        Assert.Equal(1, _store.Process(_media));
+
+        var extras = new ExtraFilesStore(_db.Paths);
+        var md5 = Md5(data);
+        Assert.Equal([123L, 456L], extras.PostsOf(md5));
+        var file = Assert.Single(extras.GetForPost(123));
+        Assert.Equal((md5, "png", 6, 4, "paid", "https://example.org/paid/1"), (file.Md5, file.Ext, file.Width, file.Height, file.Label, file.Source));
+        Assert.True(File.Exists(MediaPaths.Original(_media, md5, "png")));
+        Assert.Equal(123, _store.Get([id]).Single().PostId);
+        Assert.Equal(2, _db.Scalar(_db.Paths.DeviceDatabasePath, "SELECT COUNT(*) FROM Posts;")); // no new post
+        Assert.Equal(1, _db.Scalar(_db.Paths.AppDatabasePath, "SELECT COUNT(*) FROM ExtraFiles;"));
+    }
+
+    [Fact]
+    public void The_same_file_can_be_attached_to_more_posts_later_without_being_stored_twice()
+    {
+        LocalPost(123);
+        LocalPost(456);
+        var data = Png(6, 4, 31);
+        QueueAttach(data, [123]);
+        _store.Process(_media);
+        var again = QueueAttach(data, [456]);
+
+        Assert.Equal(1, _store.Process(_media));
+
+        Assert.Null(Result(again).Error);
+        Assert.Equal([123L, 456L], new ExtraFilesStore(_db.Paths).PostsOf(Md5(data)));
+        Assert.Equal(1, _db.Scalar(_db.Paths.AppDatabasePath, "SELECT COUNT(*) FROM ExtraFiles;"));
+    }
+
+    [Fact]
+    public void Only_posts_that_are_on_this_device_receive_a_file()
+    {
+        var id = QueueAttach(Png(3, 3, 32), [999]);
+        Assert.Equal(0, _store.Process(_media));
+        Assert.Contains("on this device", Result(id).Error);
+        Assert.Equal(0, _db.Scalar(_db.Paths.AppDatabasePath, "SELECT COUNT(*) FROM ExtraFiles;"));
+    }
+
+    [Fact]
+    public void A_posts_own_file_cannot_be_attached_and_an_extra_file_cannot_become_a_post()
+    {
+        var own = Png(3, 3, 33);
+        LocalPost(5, Md5(own));
+        var attachOwn = QueueAttach(own, [5]);
+        _store.Process(_media);
+        Assert.Contains("post #5", Result(attachOwn).Error);
+
+        var extra = Png(3, 3, 34);
+        LocalPost(6);
+        QueueAttach(extra, [6]);
+        _store.Process(_media);
+        var asPost = Queue(extra);
+        _store.Process(_media);
+        Assert.Contains("extra file", Result(asPost).Error);
+    }
+
+    [Fact]
+    public void Detaching_takes_the_file_off_one_post_and_keeps_the_file()
+    {
+        LocalPost(123);
+        LocalPost(456);
+        var data = Png(6, 4, 35);
+        QueueAttach(data, [123, 456]);
+        _store.Process(_media);
+        var extras = new ExtraFilesStore(_db.Paths);
+
+        Assert.True(extras.Detach(123, Md5(data)));
+
+        Assert.Empty(extras.GetForPost(123));
+        Assert.Single(extras.GetForPost(456));
+        Assert.NotNull(extras.Get(Md5(data)));
+        Assert.True(File.Exists(MediaPaths.Original(_media, Md5(data), "png")));
+    }
+
+    [Fact]
+    public void The_md5_search_finds_a_post_by_any_of_its_files()
+    {
+        LocalPost(123, "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee");
+        LocalPost(456);
+        var data = Png(6, 4, 36);
+        QueueAttach(data, [123]);
+        _store.Process(_media);
+
+        var search = new DownloadedPostSearch(_db.Paths);
+        Assert.Equal([123L], search.Search("md5:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", 1, 50).Items.Select(i => i.Id).ToArray());
+        Assert.Equal([123L], search.Search($"md5:{Md5(data)}", 1, 50).Items.Select(i => i.Id).ToArray());
+    }
 }

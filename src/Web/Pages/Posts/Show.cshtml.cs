@@ -18,8 +18,9 @@ public class ShowModel : PageModel
     private readonly LocalTagCounts _localCounts;
     private IReadOnlyDictionary<string, int> _localCountsOfPost = new Dictionary<string, int>();
 
-    public ShowModel(DownloadedPostsRepository downloaded, PostsRepository catalog, TagsRepository tags, DownloadedPostSearch search, FavoritesRepository favorites, LocalTagCounts localCounts, DownloadStore downloads)
+    public ShowModel(DownloadedPostsRepository downloaded, PostsRepository catalog, TagsRepository tags, DownloadedPostSearch search, FavoritesRepository favorites, LocalTagCounts localCounts, DownloadStore downloads, ExtraFilesStore extras)
     {
+        _extras = extras;
         _downloads = downloads;
         _localCounts = localCounts;
         _favorites = favorites;
@@ -30,6 +31,29 @@ public class ShowModel : PageModel
     }
 
     private readonly DownloadStore _downloads;
+    private readonly ExtraFilesStore _extras;
+
+    /// <summary>The post as it is on this device, whichever of its files is shown (<see cref="Post"/> carries the shown file's md5, type and size).</summary>
+    public DownloadedPostDetail PrimaryPost { get; private set; } = null!;
+
+    /// <summary>Alternative files attached to the post, and the one being viewed (<c>?file=md5</c>), if any.</summary>
+    public IReadOnlyList<ExtraFile> ExtraFiles { get; private set; } = [];
+    public ExtraFile? ViewedExtra { get; private set; }
+
+    /// <summary>Thumbnail of a file of this post: its preview if there is one, an image's own file otherwise, else null.</summary>
+    public string? FileThumb(string md5, string ext)
+    {
+        if (md5.Length != 32) return null;
+        if (System.IO.File.Exists(MediaPaths.Preview(SpankBankPaths.Current.MediaDir, md5))) return MediaPaths.PreviewUrl(md5);
+        return ext is "jpg" or "jpeg" or "png" or "gif" or "webp" && System.IO.File.Exists(MediaPaths.Original(SpankBankPaths.Current.MediaDir, md5, ext)) ? MediaPaths.OriginalUrl(md5, ext) : null;
+    }
+
+    /// <summary>Takes an extra file off the post (the file itself stays on disk).</summary>
+    public IActionResult OnPostDetach(long id, string md5)
+    {
+        _extras.Detach(id, md5);
+        return RedirectToPage(new { id });
+    }
 
     /// <summary>Why the site deleted the post, as looked up by the worker (null when unknown); markup of the site's text removed.</summary>
     public string? DeletionReason { get; private set; }
@@ -43,6 +67,7 @@ public class ShowModel : PageModel
     /// <summary>What the sidebar's File line says.</summary>
     public string FileLabel => Post.Status switch
     {
+        _ when ViewedExtra is not null => "Extra file",
         LocalPostStatus.Custom when Post.IsCustom => "Your own upload",
         LocalPostStatus.Custom => "Manual upload (edited)",
         LocalPostStatus.Recovered when ManualUpload => "Manual upload (original)",
@@ -103,7 +128,12 @@ public class ShowModel : PageModel
         var post = _downloaded.GetPost(id);
         if (post is null) return NotFound();
 
-        Post = post;
+        Post = PrimaryPost = post;
+        ExtraFiles = _extras.GetForPost(id);
+        var wanted = Request.Query["file"].ToString();
+        ViewedExtra = wanted.Length == 32 ? ExtraFiles.FirstOrDefault(f => string.Equals(f.Md5, wanted, StringComparison.OrdinalIgnoreCase)) : null;
+        if (ViewedExtra is { } viewed)
+            Post = post with { Md5 = viewed.Md5, FileExt = viewed.Ext, Width = viewed.Width, Height = viewed.Height, FileSize = viewed.FileSize };
         Extras = _catalog.GetExtras(id);
         DeletionReason = Extras?.IsDeleted == true && _downloads.GetDeletionReason(id) is { Length: > 0 } reason ? DeletionReasons.PlainText(reason) : null;
         ChildIds = _downloaded.GetChildIds(id);

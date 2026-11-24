@@ -10,10 +10,9 @@
 }
 <div id="c-custom-upload" class="container-fluid"><div id="a-new" class="upload-page">
   <h1>Upload</h1>
-  <p class="hint">Adds posts that are not on @SpankBank.Core.SiteConfig.Name, such as an artist's work from somewhere else. They get negative ids, stay out of the stray posts and belong to no watch.
-    Tags have to exist in the @SpankBank.Core.SiteConfig.Name catalog. A file that is a better version of an existing post can name it as its parent: the tags are copied from it.</p>
+  <p class="hint">Add files that are not on @SpankBank.Core.SiteConfig.Name. The usual way is to add them to posts you already have, as extra versions (an artist's paid edit of an image, an alt of a set): the posts keep their own file and tags, and you switch between the files on the post page. Files that belong to no post of the site can become posts of their own.</p>
 
-  <div id="upload-app" data-upload-app>
+  <div id="upload-app" data-upload-app data-mode="attach">
     <label class="upload-drop" id="upload-drop" for="upload-files">
       <input type="file" id="upload-files" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/webm,video/mp4,.png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.swf">
       <span class="title">Choose images or videos to add</span>
@@ -22,17 +21,28 @@
 
     <section class="upload-defaults">
       <h2>For every file</h2>
-      <div class="input">
+      <div class="upload-modes">
+        <label><input type="radio" name="upload-mode" value="attach" checked> Add to existing posts</label>
+        <label><input type="radio" name="upload-mode" value="post"> Make new posts</label>
+      </div>
+      <p class="hint only-post">A new post gets a negative id, stays out of the stray posts and belongs to no watch. Tags have to exist in the @SpankBank.Core.SiteConfig.Name catalog. A file that is a better version of a post can name it as its parent: the tags are copied from it.</p>
+
+      <div class="input only-attach">
+        <label for="upload-targets">Add to post(s) #</label>
+        <input type="text" id="upload-targets" autocomplete="off" placeholder="e.g. 123 456">
+        <p class="hint">Every file is added to each post named here. The posts have to be downloaded. Files with their own post ids can be changed below.</p>
+      </div>
+      <div class="input only-post">
         <label for="upload-tags">Tags</label>
         <textarea id="upload-tags" rows="3" spellcheck="false" autocomplete="off" data-autocomplete="tag-edit" placeholder="artist_name character_name solo"></textarea>
         <p class="hint">Files whose own tags you have not changed follow this box. A file with a parent gets the parent's tags and these.</p>
       </div>
-      <div class="input">
+      <div class="input only-post">
         <label for="upload-related">Related to post(s) #</label>
         <input type="text" id="upload-related" autocomplete="off" placeholder="e.g. 123 456">
-        <p class="hint">For alts: name every post the files belong with. They are linked to each of them, and the tags those posts have in common are filled in.</p>
+        <p class="hint">For alts that should be posts of their own: they are linked to each post named, and the tags those posts have in common are filled in.</p>
       </div>
-      <div class="input">
+      <div class="input only-post">
         <label>Rating</label>
         <div class="upload-ratings">
           <label><input type="radio" name="upload-rating" value="0" checked> Safe</label>
@@ -43,6 +53,10 @@
       <div class="input">
         <label for="upload-source">Source</label>
         <input type="text" id="upload-source" autocomplete="off" placeholder="Where the file came from (a link or a name)">
+      </div>
+      <div class="input only-attach">
+        <label for="upload-label">Label</label>
+        <input type="text" id="upload-label" autocomplete="off" placeholder="Optional, shown under the file: paid tier, uncensored, ...">
       </div>
     </section>
 
@@ -65,18 +79,23 @@
         <button type="button" class="st-button upload-remove">Remove</button>
       </div>
       <div class="upload-notice" hidden></div>
-      <div class="upload-version">
+      <div class="upload-version only-post">
         <label>Version of post # <input type="text" class="upload-parent-id" inputmode="numeric" autocomplete="off" placeholder="optional"></label>
         <span class="upload-parent-info"></span>
       </div>
-      <div class="upload-version upload-related">
+      <div class="upload-version upload-related only-post">
         <label>Related to post(s) # <input type="text" class="upload-related-ids" autocomplete="off" placeholder="optional, several allowed"></label>
         <span class="upload-related-info"></span>
       </div>
-      <div class="input"><textarea class="upload-row-tags" rows="2" spellcheck="false" autocomplete="off" data-autocomplete="tag-edit" aria-label="Tags"></textarea></div>
+      <div class="upload-version upload-targets only-attach">
+        <label>Add to post(s) # <input type="text" class="upload-targets-ids" autocomplete="off" placeholder="e.g. 123 456"></label>
+        <span class="upload-targets-info"></span>
+      </div>
+      <div class="input only-post"><textarea class="upload-row-tags" rows="2" spellcheck="false" autocomplete="off" data-autocomplete="tag-edit" aria-label="Tags"></textarea></div>
       <div class="upload-fields">
-        <select class="upload-row-rating" aria-label="Rating"><option value="0">Safe</option><option value="1">Questionable</option><option value="2">Explicit</option></select>
+        <select class="upload-row-rating only-post" aria-label="Rating"><option value="0">Safe</option><option value="1">Questionable</option><option value="2">Explicit</option></select>
         <input type="text" class="upload-row-source" autocomplete="off" placeholder="Source" aria-label="Source">
+        <input type="text" class="upload-row-label only-attach" autocomplete="off" placeholder="Label" aria-label="Label">
       </div>
     </div>
   </article>

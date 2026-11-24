@@ -226,6 +226,42 @@
         </div>
       </section>
 
+      @if (Model.ExtraFiles.Count > 0)
+      {
+        <div class="post-files">
+          <div class="post-files-title">Files (@(Model.ExtraFiles.Count + 1)) <span class="hint">the post's own, and the ones you added</span></div>
+          <div class="post-files-strip">
+            <a class="post-file@(Model.ViewedExtra is null ? " is-current" : "")" href="/posts/@Model.PrimaryPost.Id" title="The post's own file">
+              @if (Model.FileThumb(Model.PrimaryPost.Md5, Model.PrimaryPost.FileExt) is { } own) { <img src="@own" alt=""> } else { <span class="post-file-blank">@Model.PrimaryPost.FileExt.ToUpperInvariant()</span> }
+              <span class="post-file-label">Original</span>
+            </a>
+            @foreach (var extra in Model.ExtraFiles)
+            {
+              <a class="post-file@(Model.ViewedExtra?.Md5 == extra.Md5 ? " is-current" : "")" href="/posts/@Model.PrimaryPost.Id?file=@extra.Md5" title="@(extra.Label ?? extra.Md5)">
+                @if (Model.FileThumb(extra.Md5, extra.Ext) is { } thumb) { <img src="@thumb" alt=""> } else { <span class="post-file-blank">@extra.Ext.ToUpperInvariant()</span> }
+                @if (extra.Label is { Length: > 0 }) { <span class="post-file-label">@extra.Label</span> }
+                <span class="post-file-label">@(extra.Width is { } w && extra.Height is { } h ? $"{w}×{h}" : extra.Ext.ToUpperInvariant())</span>
+              </a>
+            }
+          </div>
+          @if (Model.ViewedExtra is { } viewing)
+          {
+            <div class="post-file-details">
+              Extra file@(viewing.Label is { Length: > 0 } ? $" “{viewing.Label}”" : "").
+              @if (viewing.Source is { Length: > 0 } fileSource)
+              {
+                <text>Source: </text>
+                @if (fileSource.StartsWith("http://") || fileSource.StartsWith("https://")) { <a href="@fileSource" rel="nofollow noopener">@fileSource</a> } else { @fileSource }
+              }
+              <form method="post" asp-page-handler="Detach" asp-route-id="@Model.PrimaryPost.Id" class="post-file-detach">
+                <input type="hidden" name="md5" value="@viewing.Md5">
+                <button type="submit" class="st-button" onclick="return confirm('Take this file off the post? The file stays on disk.')">Detach from this post</button>
+              </form>
+            </div>
+          }
+        </div>
+      }
+
       <div class="bottom-notices">
         <div class="parent-children">
           @if (post.ParentId is { } parentId)
