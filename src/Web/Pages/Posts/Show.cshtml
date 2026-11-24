@@ -62,11 +62,11 @@
 
       <section id="post-information">
         <h3>Information</h3>
-        @if (Model.Extras is { Sources.Count: > 0 } extras)
+        @if (Model.Sources.Count > 0)
         {
           <ul class="post-sidebar-info">
             <li class="source-links">Source:
-              @foreach (var source in extras.Sources)
+              @foreach (var source in Model.Sources)
               {
                 <div class="source-link">
                   @if (source.StartsWith("http://") || source.StartsWith("https://"))
@@ -129,7 +129,14 @@
         </div>
 
         <ul class="post-sidebar-info">
-          <li><a href="@(SiteConfig.Url("posts/" + post.Id))" rel="nofollow noopener">View on @SiteConfig.Name</a></li>
+          @if (!post.IsCustom)
+          {
+            <li><a href="@(SiteConfig.Url("posts/" + post.Id))" rel="nofollow noopener">View on @SiteConfig.Name</a></li>
+          }
+          else
+          {
+            <li>Your own post: not on @SiteConfig.Name</li>
+          }
         </ul>
       </section>
     </div>

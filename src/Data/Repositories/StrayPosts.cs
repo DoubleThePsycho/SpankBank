@@ -43,6 +43,7 @@ public sealed class StrayPosts
         cmd.CommandText = """
             SELECT d.Id FROM dev.Posts d
             WHERE d.SavedAt IS NOT NULL
+              AND d.Id > 0 -- the user's own posts (negative ids) are never strays
               AND NOT EXISTS (SELECT 1 FROM WatchMatches sm JOIN WatchedItems sw ON sw.Id = sm.WatchedItemId AND sw.Enabled = 1 WHERE sm.PostId = d.Id)
               AND NOT EXISTS (SELECT 1 FROM Favorites sf WHERE sf.PostId = d.Id)
               AND NOT EXISTS (SELECT 1 FROM DeletedPosts x WHERE x.PostId = d.Id);

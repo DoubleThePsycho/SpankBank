@@ -49,9 +49,10 @@ public sealed class DownloadedPostSearch
         ["portrait"] = "(d.ImageWidth * 1.0 / NULLIF(d.ImageHeight, 0))",
     };
 
-    // What keeps a local post: an enabled watch that matches it, or a favorite star.
+    // What keeps a local post: an enabled watch that matches it, a favorite star, or being a custom post (negative id: the user added
+    // it themselves and no watch could ever match it).
     internal const string StrayKeepers =
-        "(EXISTS (SELECT 1 FROM app.WatchMatches sm JOIN app.WatchedItems sw ON sw.Id = sm.WatchedItemId AND sw.Enabled = 1 WHERE sm.PostId = d.Id)"
+        "(d.Id < 0 OR EXISTS (SELECT 1 FROM app.WatchMatches sm JOIN app.WatchedItems sw ON sw.Id = sm.WatchedItemId AND sw.Enabled = 1 WHERE sm.PostId = d.Id)"
         + " OR EXISTS (SELECT 1 FROM app.Favorites sf WHERE sf.PostId = d.Id))";
 
     private readonly DatabasePaths _paths;
@@ -404,9 +405,9 @@ public sealed class DownloadedPostSearch
     private static string OrderClause(string? order, ref string? error)
     {
         const string tieBreak = ", d.Id DESC";
-        // Newest id first, like e621. Id is the table's primary key, so this walks the key order; the order
-        // the rows were inserted in does not matter.
-        if (string.IsNullOrEmpty(order)) return "d.Id DESC";
+        // Newest id first, like e621; the user's own posts (negative ids, the last one added has the lowest) go first of all, or
+        // they would sit behind every post of the site.
+        if (string.IsNullOrEmpty(order)) return "(d.Id < 0) DESC, ABS(d.Id) DESC";
         if (order == "random") return "RANDOM()";
 
         var ascending = false;

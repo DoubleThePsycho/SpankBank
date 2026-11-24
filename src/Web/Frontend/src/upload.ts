@@ -1,0 +1,355 @@
+// /posts/upload: add posts that are not on the site. Each file is staged on the server as soon as it is chosen (raw body, name in
+// X-File-Name; the answer says whether the same file is already a post), the rows are filled in, and one call queues them all.
+// The idea follows e621ng's uploader (drop zone, previews, a parent post field); the code is ours.
+import Autocomplete from "@/components/autocomplete";
+
+const EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "webp", "webm", "mp4", "swf"]);
+const PARALLEL = 2;
+
+interface Duplicate { id: number; local: boolean; url: string; }
+interface ParentInfo { id: number; tags: string; rating: number; source: string | null; width: number | null; height: number | null; local: boolean; preview: string | null; }
+
+interface Row {
+  file: File;
+  el: HTMLElement;
+  objectUrl: string | null;
+  token?: string;
+  duplicate?: Duplicate;
+  failed?: string;      // staging or queueing failed; the file cannot be added as it is
+  staging: boolean;
+  queueId?: number;
+  postId?: number;
+  parent?: ParentInfo;
+  dims?: { width: number; height: number };
+  tagsEdited: boolean;
+  ratingEdited: boolean;
+  sourceEdited: boolean;
+}
+
+const root = document.querySelector<HTMLElement>("[data-upload-app]");
+if (root) init(root);
+
+function init (root: HTMLElement) {
+  const input = root.querySelector<HTMLInputElement>("#upload-files")!;
+  const drop = root.querySelector<HTMLElement>("#upload-drop")!;
+  const rowsEl = root.querySelector<HTMLElement>("#upload-rows")!;
+  const submit = root.querySelector<HTMLButtonElement>("#upload-submit")!;
+  const summary = root.querySelector<HTMLElement>("#upload-summary")!;
+  const batchTags = root.querySelector<HTMLTextAreaElement>("#upload-tags")!;
+  const batchSource = root.querySelector<HTMLInputElement>("#upload-source")!;
+  const template = document.getElementById("upload-row-template") as HTMLTemplateElement;
+
+  const rows: Row[] = [];
+  const waiting: Row[] = [];
+  let running = 0;
+  let polling = false;
+
+  const batchRating = () => Number(root.querySelector<HTMLInputElement>("input[name=upload-rating]:checked")?.value ?? 0);
+  const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
+
+  // ------------------------------------------------------------------ choosing files
+
+  input.addEventListener("change", () => { add(Array.from(input.files ?? [])); input.value = ""; });
+  drop.addEventListener("dragover", (event) => { event.preventDefault(); drop.dataset.dragging = "true"; });
+  drop.addEventListener("dragleave", () => { delete drop.dataset.dragging; });
+  drop.addEventListener("drop", (event) => {
+    event.preventDefault();
+    delete drop.dataset.dragging;
+    add(Array.from(event.dataTransfer?.files ?? []));
+  });
+
+  function add (files: File[]) {
+    for (const file of files) {
+      const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+      const row = makeRow(file);
+      rows.push(row);
+      rowsEl.append(row.el);
+      if (!EXTENSIONS.has(ext)) {
+        row.failed = "Not a file type this site hosts (jpg, png, gif, webp, webm, mp4, swf).";
+        paint(row);
+        continue;
+      }
+      row.staging = true;
+      waiting.push(row);
+      paint(row);
+    }
+    Autocomplete.initialize_autocomplete("tag-edit");
+    pump();
+    refresh();
+  }
+
+  function makeRow (file: File): Row {
+    const el = (template.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
+    const row: Row = { file, el, objectUrl: null, staging: false, tagsEdited: false, ratingEdited: false, sourceEdited: false };
+    q(el, ".upload-name").textContent = file.name;
+    q(el, ".upload-meta").textContent = humanSize(file.size);
+
+    const thumb = q(el, ".upload-thumb");
+    if (/^image\//.test(file.type) && file.type !== "image/svg+xml") {
+      row.objectUrl = URL.createObjectURL(file);
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = row.objectUrl;
+      img.addEventListener("load", () => { row.dims = { width: img.naturalWidth, height: img.naturalHeight }; q(el, ".upload-meta").textContent = `${img.naturalWidth}×${img.naturalHeight} · ${humanSize(file.size)}`; showParent(row); });
+      thumb.append(img);
+    } else if (/^video\//.test(file.type)) {
+      row.objectUrl = URL.createObjectURL(file);
+      const video = document.createElement("video");
+      video.src = row.objectUrl;
+      video.muted = true;
+      video.preload = "metadata";
+      thumb.append(video);
+    } else {
+      thumb.textContent = file.name.split(".").pop()?.toUpperCase() ?? "";
+    }
+
+    q<HTMLButtonElement>(el, ".upload-remove").addEventListener("click", () => remove(row));
+    q<HTMLTextAreaElement>(el, ".upload-row-tags").addEventListener("input", () => { row.tagsEdited = true; });
+    q<HTMLSelectElement>(el, ".upload-row-rating").addEventListener("change", () => { row.ratingEdited = true; });
+    q<HTMLInputElement>(el, ".upload-row-source").addEventListener("input", () => { row.sourceEdited = true; });
+
+    let timer: number | undefined;
+    q<HTMLInputElement>(el, ".upload-parent-id").addEventListener("input", (event) => {
+      window.clearTimeout(timer);
+      const value = (event.target as HTMLInputElement).value.trim();
+      timer = window.setTimeout(() => lookUpParent(row, value), 400);
+    });
+
+    applyDefaults(row);
+    return row;
+  }
+
+  function remove (row: Row) {
+    if (row.objectUrl) URL.revokeObjectURL(row.objectUrl);
+    row.el.remove();
+    const at = rows.indexOf(row);
+    if (at >= 0) rows.splice(at, 1);
+    const queued = waiting.indexOf(row);
+    if (queued >= 0) waiting.splice(queued, 1);
+    refresh();
+  }
+
+  // ------------------------------------------------------------------ staging
+
+  function pump () {
+    while (running < PARALLEL && waiting.length > 0) {
+      const row = waiting.shift()!;
+      running++;
+      stage(row).finally(() => { running--; pump(); refresh(); });
+    }
+  }
+
+  async function stage (row: Row) {
+    try {
+      const response = await fetch("/posts/upload/file", { method: "POST", headers: { "X-File-Name": encodeURIComponent(row.file.name) }, body: row.file });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? `The server answered ${response.status}.`);
+      row.token = body.token;
+      row.duplicate = body.duplicate ?? undefined;
+    } catch (error) {
+      row.failed = error instanceof Error ? error.message : String(error);
+    }
+    row.staging = false;
+    paint(row);
+  }
+
+  // ------------------------------------------------------------------ defaults and parents
+
+  /** What the row's fields hold when the user has not changed them: the batch box, plus the parent's tags. */
+  function applyDefaults (row: Row) {
+    const tags = q<HTMLTextAreaElement>(row.el, ".upload-row-tags");
+    const rating = q<HTMLSelectElement>(row.el, ".upload-row-rating");
+    const source = q<HTMLInputElement>(row.el, ".upload-row-source");
+    if (!row.tagsEdited) tags.value = [...new Set([...words(row.parent?.tags ?? ""), ...words(batchTags.value)])].sort().join(" ");
+    if (!row.ratingEdited) rating.value = String(row.parent?.rating ?? batchRating());
+    if (!row.sourceEdited) source.value = batchSource.value;
+  }
+
+  batchTags.addEventListener("input", () => rows.forEach(applyDefaults));
+  batchSource.addEventListener("input", () => rows.forEach(applyDefaults));
+  root.querySelectorAll("input[name=upload-rating]").forEach((radio) => radio.addEventListener("change", () => rows.forEach(applyDefaults)));
+
+  async function lookUpParent (row: Row, value: string) {
+    row.parent = undefined;
+    const info = q(row.el, ".upload-parent-info");
+    info.textContent = "";
+    info.className = "upload-parent-info";
+    if (!value) { applyDefaults(row); return; }
+    if (!/^-?\d+$/.test(value) || Number(value) === 0) { info.textContent = "A post id is a whole number."; info.classList.add("is-error"); return; }
+
+    try {
+      const response = await fetch(`/posts/upload/parent/${value}`);
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? `The server answered ${response.status}.`);
+      row.parent = body as ParentInfo;
+      applyDefaults(row);
+      showParent(row);
+    } catch (error) {
+      info.textContent = error instanceof Error ? error.message : String(error);
+      info.classList.add("is-error");
+    }
+  }
+
+  function showParent (row: Row) {
+    const parent = row.parent;
+    if (!parent) return;
+    const info = q(row.el, ".upload-parent-info");
+    info.className = "upload-parent-info";
+    info.textContent = "";
+    if (parent.preview) {
+      const img = document.createElement("img");
+      img.src = parent.preview;
+      img.alt = "";
+      img.addEventListener("error", () => img.remove()); // no preview file on disk
+      info.append(img);
+    }
+    const link = document.createElement("a");
+    link.href = parent.id > 0 && !parent.local ? "#" : `/posts/${parent.id}`;
+    link.target = "_blank";
+    link.textContent = `post #${parent.id}`;
+    info.append(link);
+
+    const parts: string[] = [];
+    if (parent.width && parent.height) {
+      parts.push(`${parent.width}×${parent.height}`);
+      if (row.dims) parts.push(row.dims.width * row.dims.height > parent.width * parent.height ? "this file is larger" : "this file is not larger");
+    }
+    if (!parent.local) parts.push("not downloaded");
+    if (parts.length > 0) info.append(document.createTextNode(` · ${parts.join(" · ")}`));
+  }
+
+  // ------------------------------------------------------------------ painting
+
+  function paint (row: Row) {
+    const notice = q(row.el, ".upload-notice");
+    const message = row.failed ?? (row.duplicate ? null : null);
+    notice.hidden = true;
+    notice.className = "upload-notice";
+    notice.textContent = "";
+
+    if (row.postId !== undefined) {
+      notice.hidden = false;
+      notice.classList.add("is-done");
+      const link = document.createElement("a");
+      link.href = `/posts/${row.postId}`;
+      link.textContent = `post #${row.postId}`;
+      notice.append("Added as ", link, ".");
+      row.el.classList.add("is-done");
+    } else if (message) {
+      notice.hidden = false;
+      notice.classList.add("is-error");
+      notice.textContent = message;
+    } else if (row.duplicate) {
+      notice.hidden = false;
+      notice.classList.add("is-error");
+      const link = document.createElement("a");
+      link.href = row.duplicate.url;
+      link.target = "_blank";
+      link.textContent = `post #${row.duplicate.id}`;
+      notice.append(row.duplicate.local ? "This exact file is already on this device as " : "This exact file is on the site as ", link, ". It will not be added.");
+    } else if (row.queueId !== undefined) {
+      notice.hidden = false;
+      notice.textContent = "Waiting for the worker…";
+    } else if (row.staging) {
+      notice.hidden = false;
+      notice.textContent = "Uploading…";
+    }
+
+    const locked = row.queueId !== undefined || row.postId !== undefined;
+    row.el.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select").forEach((field) => { field.disabled = locked; });
+    q<HTMLButtonElement>(row.el, ".upload-remove").hidden = row.queueId !== undefined && row.postId === undefined;
+  }
+
+  const ready = (row: Row) => row.token !== undefined && !row.staging && !row.failed && !row.duplicate && row.queueId === undefined && row.postId === undefined;
+
+  function refresh () {
+    const count = rows.filter(ready).length;
+    const busy = rows.some((row) => row.staging);
+    submit.disabled = count === 0 || busy;
+    submit.textContent = count > 0 ? `Add ${count} post${count === 1 ? "" : "s"}` : "Add posts";
+    if (rows.length === 0) summary.textContent = "";
+  }
+
+  // ------------------------------------------------------------------ queueing
+
+  submit.addEventListener("click", async () => {
+    const chosen = rows.filter(ready);
+    if (chosen.length === 0) return;
+    submit.disabled = true;
+    summary.textContent = "Checking the tags…";
+
+    const items = chosen.map((row) => ({
+      token: row.token,
+      tags: q<HTMLTextAreaElement>(row.el, ".upload-row-tags").value,
+      rating: Number(q<HTMLSelectElement>(row.el, ".upload-row-rating").value),
+      source: q<HTMLInputElement>(row.el, ".upload-row-source").value,
+      parentId: row.parent?.id ?? null,
+    }));
+
+    try {
+      const response = await fetch("/posts/upload/commit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items }) });
+      if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+      const body = await response.json() as { results: { token: string; id?: number; error?: string }[] };
+      for (const result of body.results) {
+        const row = chosen.find((r) => r.token === result.token);
+        if (!row) continue;
+        if (result.id !== undefined) row.queueId = result.id;
+        else {
+          row.failed = undefined;
+          const notice = q(row.el, ".upload-notice");
+          notice.hidden = false;
+          notice.className = "upload-notice is-error";
+          notice.textContent = result.error ?? "Not added.";
+          continue;
+        }
+        paint(row);
+      }
+    } catch (error) {
+      summary.textContent = error instanceof Error ? error.message : String(error);
+      refresh();
+      return;
+    }
+
+    summary.textContent = "";
+    refresh();
+    void poll();
+  });
+
+  async function poll () {
+    if (polling) return;
+    polling = true;
+    try {
+      for (;;) {
+        const open = rows.filter((row) => row.queueId !== undefined && row.postId === undefined && !row.failed);
+        if (open.length === 0) break;
+        await new Promise((resolve) => window.setTimeout(resolve, 1500));
+        const response = await fetch(`/posts/upload/status?ids=${open.map((row) => row.queueId).join(",")}`);
+        if (!response.ok) continue;
+        const body = await response.json() as { items: { id: number; postId: number | null; error: string | null }[] };
+        for (const item of body.items) {
+          const row = open.find((r) => r.queueId === item.id);
+          if (!row) continue;
+          if (item.postId !== null) row.postId = item.postId;
+          else if (item.error) { row.failed = item.error; row.queueId = undefined; }
+          paint(row);
+        }
+      }
+    } finally {
+      polling = false;
+    }
+    const added = rows.filter((row) => row.postId !== undefined).length;
+    if (added > 0) summary.textContent = `${added} post${added === 1 ? "" : "s"} added.`;
+    refresh();
+  }
+}
+
+function q<T extends HTMLElement = HTMLElement> (parent: ParentNode, selector: string): T {
+  return parent.querySelector<T>(selector)!;
+}
+
+function humanSize (bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}

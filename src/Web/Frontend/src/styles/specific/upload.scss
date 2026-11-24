@@ -1,0 +1,126 @@
+// /posts/upload: adding posts that are not on the site. The idea follows e621ng's uploader; the styles are ours.
+.upload-page {
+  max-width: 60rem;
+
+  .hint { max-width: none; color: themed("color-text-muted"); }
+  .input { margin: 0 0 0.75rem; }
+  label { font-weight: bold; }
+  textarea, input[type="text"], select { box-sizing: border-box; font-family: inherit; font-size: 1rem; }
+  textarea { width: 100%; max-width: none; padding: 0.35rem 0.5rem; resize: vertical; }
+  input[type="text"], select { height: 2rem; padding: 0 0.5rem; max-width: none; }
+
+  .upload-drop {
+    display: flex;
+    flex-flow: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 1.5rem 1rem;
+    margin-bottom: 1rem;
+    text-align: center;
+    cursor: pointer;
+    border: 2px dashed themed("color-text-muted");
+    @include st-radius;
+    &:hover, &[data-dragging="true"] { background: themed("color-section"); }
+    input[type="file"] { display: none; }
+    .title { font-size: 1.15rem; font-weight: bold; }
+    .subtitle { color: themed("color-text-muted"); font-weight: normal; }
+  }
+
+  .upload-defaults {
+    padding: 0.5rem 0.75rem;
+    margin-bottom: 1rem;
+    background: themed("color-section");
+    @include st-radius;
+    h2 { margin: 0 0 0.5rem; font-size: 1.1em; }
+    input[type="text"] { width: 100%; }
+  }
+
+  .upload-ratings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    label { font-weight: normal; display: inline-flex; align-items: center; gap: 0.35rem; }
+  }
+
+  .upload-rows { display: flex; flex-flow: column; gap: 0.75rem; }
+
+  .upload-row {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.6rem;
+    background: themed("color-section");
+    @include st-radius;
+    &.is-done { opacity: 0.7; }
+  }
+
+  .upload-thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 8rem;
+    overflow: hidden;
+    color: themed("color-text-muted");
+    font-weight: bold;
+    background: themed("color-background");
+    @include st-radius;
+    img, video { max-width: 100%; max-height: 100%; object-fit: contain; }
+  }
+
+  .upload-body { min-width: 0; display: flex; flex-flow: column; gap: 0.5rem; }
+
+  .upload-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    .upload-name { overflow-wrap: anywhere; }
+    .upload-meta { color: themed("color-text-muted"); }
+    .upload-remove { margin-left: auto; }
+  }
+
+  .upload-notice {
+    padding: 0.35rem 0.6rem;
+    border-left: 3px solid themed("color-text-muted");
+    background: themed("color-background");
+    &.is-error { border-left-color: #e0605e; }
+    &.is-done { border-left-color: #5cb85c; }
+  }
+
+  .upload-version {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    label { font-weight: normal; display: inline-flex; align-items: center; gap: 0.35rem; }
+    .upload-parent-id { width: 8rem; }
+    .upload-parent-info {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: themed("color-text-muted");
+      img { height: 2.5rem; width: auto; @include st-radius; }
+      &.is-error { color: #e0605e; }
+    }
+  }
+
+  .upload-fields {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .upload-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1rem 0;
+    .st-button:disabled { opacity: 0.4; cursor: not-allowed; }
+  }
+
+  @include window-smaller-than(40rem) {
+    .upload-row { grid-template-columns: minmax(0, 1fr); }
+    .upload-thumb { height: 10rem; }
+    .upload-fields { grid-template-columns: minmax(0, 1fr); }
+  }
+}
