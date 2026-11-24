@@ -1,0 +1,41 @@
+@model SpankBank.Web.Services.FileCard
+@* A file of a post drawn like a post card (the listing's thumbnail): the stats handle shows the size, the pills say which file the site
+   has and which one the post page shows. Not from e621ng. *@
+@{
+    var card = Model;
+    var ratingLetter = card.Rating switch { 0 => "s", 1 => "q", _ => "e" };
+    var ratingClass = card.Rating switch { 0 => "rating-safe", 1 => "rating-questionable", _ => "rating-explicit" };
+    var size = card.Width is { } w && card.Height is { } h ? $"{w}×{h}" : card.Ext.ToUpperInvariant();
+    var caption = card.Label is { Length: > 0 } label && label != "Replacement" ? label : null;
+}
+<article class="thumbnail post-file-card @ratingClass@(card.IsViewed ? " is-viewed" : "")" data-file-ext="@card.Ext" data-md5="@card.Md5">
+  <a href="/posts/@card.PostId?file=@card.Md5" class="thm-link" title="@(card.Label ?? (card.IsOwn ? "The post's own file" : card.Md5))">
+    <picture>
+      @if (card.Thumb is not null) { <img src="@card.Thumb" alt="" loading="lazy"> } else { <span class="thm-blank">@card.Ext.ToUpperInvariant()</span> }
+    </picture>
+  </a>
+  @* The icon pills of the post listing (the favorites move handle): top left the main file (badge-check) or a button to make it the main one
+     (badge), top right a star on the file the site has now (dimmed on the downloaded original once the site replaced it). *@
+  <div class="thm-pills">
+    @if (card.IsMain)
+    {
+      <span class="thm-pill thm-pill-main" title="Main file: the post page and the listing show it first" aria-label="Main file"><svg-icon name="badge_check" width="16" height="16" /></span>
+    }
+    else
+    {
+      <form method="post" asp-page-handler="SetMain" asp-route-id="@card.PostId" class="thm-pill-form">
+        <input type="hidden" name="md5" value="@(card.IsOwn ? "" : card.Md5)">
+        <button type="submit" class="thm-pill thm-pill-set" title="Make this the main file" aria-label="Make this the main file"><svg-icon name="badge" width="16" height="16" /></button>
+      </form>
+    }
+    @if (card.Md5OnSite is { } onSite)
+    {
+      <span class="thm-pill thm-pill-site@(onSite.Contains("replaced") ? " is-replaced" : "")" title="@onSite: @(onSite.Contains("replaced") ? "the site has another file now" : "the file " + SpankBank.Core.SiteConfig.Name + " has for this post")" aria-label="@onSite"><svg-icon name="circle_star" width="16" height="16" /></span>
+    }
+  </div>
+  <div class="thm-desc thm-rating-@ratingLetter">
+    <span class="thm-desc-a"><span class="thm-desc-m thm-file-size">@size</span></span>
+    <span class="thm-desc-b thm-rating">@ratingLetter.ToUpperInvariant()</span>
+  </div>
+  @if (caption is not null) { <div class="thm-file-label" title="@caption">@caption</div> }
+</article>

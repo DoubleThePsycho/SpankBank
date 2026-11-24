@@ -84,14 +84,14 @@ public sealed class PostsRepository
         using var connection = new SqliteConnection(_connectionString);
         connection.Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT FavCount, Source, IsDeleted FROM Posts WHERE Id = $id;";
+        cmd.CommandText = "SELECT FavCount, Source, IsDeleted, Md5 FROM Posts WHERE Id = $id;";
         cmd.Parameters.AddWithValue("$id", id);
         using var reader = cmd.ExecuteReader();
         if (!reader.Read()) return null;
 
         var sources = (reader.IsDBNull(1) ? "" : reader.GetString(1))
             .Split(['\n', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return new PostCatalogExtras(reader.GetInt32(0), sources, reader.GetInt32(2) != 0);
+        return new PostCatalogExtras(reader.GetInt32(0), sources, reader.GetInt32(2) != 0, reader.IsDBNull(3) ? null : reader.GetString(3).ToLowerInvariant());
     }
 
     public PostDetail? GetPostById(long id)
@@ -320,4 +320,5 @@ public sealed class PostsRepository
     }
 }
 
-public sealed record PostCatalogExtras(int FavCount, IReadOnlyList<string> Sources, bool IsDeleted);
+/// <param name="Md5">The md5 of the file the catalog has for the post now (it changes when the site replaces the file).</param>
+public sealed record PostCatalogExtras(int FavCount, IReadOnlyList<string> Sources, bool IsDeleted, string? Md5 = null);

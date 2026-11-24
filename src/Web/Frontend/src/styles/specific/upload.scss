@@ -155,26 +155,72 @@
   }
 }
 
-// The files of a post (its own and the extra ones) on the post page. Not from e621ng.
+// The files of a post (its own and the extra ones) on the post page, drawn as post cards. Not from e621ng.
 .post-files {
   margin: 0.75rem 0;
   .post-files-title { font-weight: bold; margin-bottom: 0.4rem; .hint { font-weight: normal; color: themed("color-text-muted"); margin-left: 0.5rem; } }
-  .post-files-strip { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .post-file {
-    display: flex;
-    flex-flow: column;
-    align-items: center;
-    gap: 0.2rem;
-    width: 6.5rem;
-    padding: 0.35rem;
-    text-decoration: none;
-    background: themed("color-section");
-    border: 2px solid transparent;
-    @include st-radius;
-    &.is-current { border-color: themed("color-link"); }
-    img, .post-file-blank { width: 100%; height: 5.5rem; object-fit: contain; }
-    .post-file-blank { display: flex; align-items: center; justify-content: center; font-weight: bold; color: themed("color-text-muted"); background: themed("color-background"); @include st-radius; }
-    .post-file-label { font-size: 0.8rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: themed("color-text-muted"); }
-  }
+  .post-files-cards { display: flex; flex-wrap: wrap; gap: 0.5rem; --thumb-image-size: 150px; }
   .post-file-details { margin-top: 0.5rem; .post-file-detach { display: inline-block; margin: 0 0 0 0.75rem; } }
+}
+
+article.thumbnail.post-file-card {
+  position: relative;
+
+  // The file being shown is outlined, like the selected pool on a pool bar.
+  &.is-viewed a.thm-link { outline: 2px solid themed("color-link"); outline-offset: -2px; }
+
+  // Cropping follows the setting, like every other card: the listing's rules for article.thumbnail img apply.
+  .thm-blank { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-weight: bold; color: themed("color-text-muted"); }
+
+  // Icon pills over the top corners, the size and look of the favorites move handle.
+  .thm-pills {
+    position: absolute;
+    top: 0.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    width: var(--thumb-image-size, 150px);
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 0 0.25rem;
+    pointer-events: none; // only the pills themselves take clicks
+
+    .thm-pill-form { margin: 0; pointer-events: auto; }
+    // A lone pill on the right stays on the right.
+    .thm-pill-site:only-child { margin-left: auto; }
+  }
+
+  .thm-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    box-sizing: border-box;
+    border: 0;
+    color: themed("color-text");
+    background: themed("color-section");
+    border-radius: 0.5rem;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    opacity: 0.9;
+    pointer-events: auto;
+    svg { pointer-events: none; }
+
+    &.thm-pill-main { color: themed("color-link"); }
+    &.thm-pill-site { color: #5cb85c; &.is-replaced { color: themed("color-text-muted"); opacity: 0.7; } }
+    &.thm-pill-set {
+      cursor: pointer;
+      // a bigger touch target without a bigger pill
+      &::before { content: ""; position: absolute; inset: -4px; }
+      &:hover { color: themed("color-link"); background: themed("color-section-lighten-10"); }
+    }
+  }
+
+  .thm-file-size { font-variant-numeric: tabular-nums; }
+  .thm-file-label { width: var(--thumb-image-size, 150px); max-width: 100%; padding-top: 0.15rem; font-size: 0.75rem; text-align: center; color: themed("color-text-muted"); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

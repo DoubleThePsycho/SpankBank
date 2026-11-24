@@ -375,6 +375,14 @@ public static class DatabaseInitializer
             """);
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_PostExtraFiles_Md5 ON PostExtraFiles (Md5);");
 
+        // Which file of a post is shown as its main one on the post page, when it is not the post's own (an extra file of that post).
+        Execute(connection, """
+            CREATE TABLE IF NOT EXISTS PostMainFile (
+                PostId INTEGER PRIMARY KEY,
+                Md5    TEXT    NOT NULL
+            );
+            """);
+
         // Files the catalog names for a post (after an e621 replacement) that could not be fetched yet: tried again after RetryAt.
         Execute(connection, """
             CREATE TABLE IF NOT EXISTS ReplacementMisses (
