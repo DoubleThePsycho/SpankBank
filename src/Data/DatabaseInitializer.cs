@@ -197,7 +197,7 @@ public static class DatabaseInitializer
         EnsureColumn(connection, "Posts", "Source", "TEXT");
 
         // The picture hash of every image file on this device (a post's own file or an extra file), by md5: what the upload page's
-        // "looks like" lookup compares against. Hash is NULL for a file that could not be read as an image, so it is not tried again.
+        // "similar" lookup compares against. Hash is NULL for a file that could not be read as an image, so it is not tried again.
         Execute(connection, """
             CREATE TABLE IF NOT EXISTS ImageHashes (
                 Md5  TEXT NOT NULL PRIMARY KEY,

@@ -37,6 +37,60 @@
     .subtitle { color: themed("color-text-muted"); font-weight: normal; }
   }
 
+  .upload-drop {
+    input[type="file"] { display: none; }
+    code { font-size: 0.9em; }
+    .st-button { margin-top: 0.5rem; }
+  }
+
+  // A folder of files: filter buttons with counts, and the approve-all button.
+  .upload-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.5rem;
+    &[hidden] { display: none; }
+    .upload-filters { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+    .upload-filter {
+      padding: 0.25rem 0.7rem;
+      border: 1px solid transparent;
+      background: themed("color-section");
+      color: themed("color-text");
+      font: inherit;
+      cursor: pointer;
+      @include st-radius;
+      &[hidden] { display: none; }
+      &:hover { border-color: themed("color-link"); }
+      &.is-active { border-color: themed("color-link"); color: themed("color-link"); font-weight: bold; }
+      [data-count] { color: themed("color-text-muted"); font-weight: normal; margin-left: 0.2rem; }
+    }
+  }
+  .upload-bulk-hint { margin: 0 0 0.75rem; &[hidden] { display: none; } }
+
+  // The filter hides the rows that are in another state.
+  .upload-rows:not([data-filter="all"]) .upload-row:not([data-state]) { display: none; }
+  @each $state in (proposed, open, approved, problem, done, staging) {
+    .upload-rows[data-filter="#{$state}"] .upload-row:not([data-state="#{$state}"]) { display: none; }
+  }
+
+  .upload-origin { color: themed("color-text-muted"); overflow-wrap: anywhere; &[hidden] { display: none; } }
+
+  .upload-proposal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+    padding: 0.35rem 0.6rem;
+    border-left: 3px solid themed("color-link");
+    background: themed("color-background");
+    &[hidden] { display: none; }
+    .upload-proposal-thumb { height: 2.5rem; width: 2.5rem; object-fit: cover; @include st-radius; &[hidden] { display: none; } }
+    .upload-proposal-text { flex: 1 1 12rem; min-width: 0; }
+  }
+  .upload-row[data-state="proposed"] { box-shadow: inset 3px 0 0 themed("color-link"); }
+
   // The files' shared settings use the width: as many columns as fit.
   .upload-defaults {
     display: grid;
@@ -113,7 +167,7 @@
     &.is-done { border-left-color: #5cb85c; }
   }
 
-  // "Looks like": downloaded posts whose pictures resemble the file; a click fills in the post field.
+  // "Similar": downloaded posts whose pictures resemble the file; a click fills in the post field.
   .upload-similar {
     display: flex;
     flex-wrap: wrap;

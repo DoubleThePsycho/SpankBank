@@ -32,9 +32,12 @@
 
     <div class="side-content">
     <label class="upload-drop" id="upload-drop" for="upload-files">
-      <input type="file" id="upload-files" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/webm,video/mp4,.png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.swf">
+      <input type="file" id="upload-files" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/webm,video/mp4,.png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.swf,.json,application/json">
+      <input type="file" id="upload-folder" webkitdirectory multiple>
       <span class="title">Choose images or videos to add</span>
-      <span class="subtitle"><u>Browse for files</u> or drag and drop</span>
+      <span class="subtitle"><u>Browse for files</u> or drag and drop, a whole folder too</span>
+      <span class="subtitle">A <code>.json</code> file named like its picture (<code>name.png.json</code>, as gallery-dl writes them) fills in the source, title and tags.</span>
+      <button type="button" class="st-button" id="upload-folder-button">Choose a folder</button>
     </label>
 
     <div class="upload-links">
@@ -79,6 +82,19 @@
       </div>
     </section>
 
+    <div id="upload-toolbar" class="upload-toolbar" hidden>
+      <div class="upload-filters" role="group" aria-label="Show">
+        <button type="button" class="upload-filter" data-filter="all">All <span data-count="all"></span></button>
+        <button type="button" class="upload-filter" data-filter="proposed">Proposed <span data-count="proposed"></span></button>
+        <button type="button" class="upload-filter" data-filter="open">Needs a post <span data-count="open"></span></button>
+        <button type="button" class="upload-filter" data-filter="approved">Approved <span data-count="approved"></span></button>
+        <button type="button" class="upload-filter" data-filter="problem">Problems <span data-count="problem"></span></button>
+        <button type="button" class="upload-filter" data-filter="done">Added <span data-count="done"></span></button>
+      </div>
+      <button type="button" class="st-button" id="upload-approve-all" hidden>Approve all proposed</button>
+    </div>
+    <p class="hint upload-bulk-hint only-attach" id="upload-bulk-hint" hidden>Files that match one post clearly are <em>proposed</em>: nothing is added until you approve it. A file without a clear match waits until you name its post.</p>
+
     <div id="upload-rows" class="upload-rows"></div>
 
     <div class="upload-actions">
@@ -98,9 +114,16 @@
         <span class="upload-meta"></span>
         <button type="button" class="st-button upload-remove">Remove</button>
       </div>
+      <div class="upload-origin" hidden></div>
       <div class="upload-notice" hidden></div>
+      <div class="upload-proposal" hidden>
+        <img class="upload-proposal-thumb" alt="" hidden>
+        <span class="upload-proposal-text"></span>
+        <button type="button" class="st-button primary upload-approve">Approve</button>
+        <button type="button" class="st-button upload-reject">Not this</button>
+      </div>
       <div class="upload-similar" hidden>
-        <span class="upload-similar-title">Looks like</span>
+        <span class="upload-similar-title">Similar</span>
         <span class="upload-similar-list"></span>
       </div>
       <div class="upload-version only-post">
