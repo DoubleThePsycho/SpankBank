@@ -313,7 +313,7 @@ function init (root: HTMLElement) {
         img.alt = "";
         img.addEventListener("error", () => img.remove());
         const text = document.createElement("span");
-        const size = item.width && item.height ? ` · ${item.width}×${item.height}${row.dims ? (row.dims.width * row.dims.height > item.width * item.height ? ", this file is larger" : ", this file is not larger") : ""}` : "";
+        const size = item.width && item.height ? ` · ${item.width}×${item.height}${row.dims ? ", " + sizeNote(row.dims, item.width, item.height) : ""}` : "";
         text.textContent = `#${item.id} · ${item.similarity}%${size}`;
         text.title = item.extra ? "Matches an extra file of this post" : "Matches this post's own file";
         button.append(img, text);
@@ -438,7 +438,7 @@ function init (root: HTMLElement) {
       info.textContent = problems.join(" ");
     } else {
       info.textContent = row.targets.map((t) => {
-        const larger = row.dims && t.width && t.height ? (row.dims.width * row.dims.height > t.width * t.height ? ", this file is larger" : ", this file is not larger") : "";
+        const larger = row.dims && t.width && t.height ? ", " + sizeNote(row.dims, t.width, t.height) : "";
         return `#${t.id}${t.width && t.height ? ` (${t.width}×${t.height}${larger})` : ""}`;
       }).join(", ");
     }
@@ -502,7 +502,7 @@ function init (root: HTMLElement) {
     const parts: string[] = [];
     if (parent.width && parent.height) {
       parts.push(`${parent.width}×${parent.height}`);
-      if (row.dims) parts.push(row.dims.width * row.dims.height > parent.width * parent.height ? "this file is larger" : "this file is not larger");
+      if (row.dims) parts.push(sizeNote(row.dims, parent.width, parent.height));
     }
     if (!parent.local) parts.push("not downloaded");
     if (parts.length > 0) info.append(document.createTextNode(` · ${parts.join(" · ")}`));
@@ -660,6 +660,14 @@ function init (root: HTMLElement) {
 
 function q<T extends HTMLElement = HTMLElement> (parent: ParentNode, selector: string): T {
   return parent.querySelector<T>(selector)!;
+}
+
+/** How the uploaded file's resolution compares with a post's: the same size, larger, smaller (or just not larger when the shapes differ). */
+function sizeNote (file: { width: number; height: number }, width: number, height: number): string {
+  if (file.width === width && file.height === height) return "same size";
+  const mine = file.width * file.height;
+  const theirs = width * height;
+  return mine > theirs ? "this file is larger" : mine < theirs ? "this file is smaller" : "this file is not larger";
 }
 
 function decodeURIComponentSafe (text: string): string {
