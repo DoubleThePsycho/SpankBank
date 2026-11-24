@@ -43,6 +43,7 @@ public class ShowModel : PageModel
     /// <summary>What the sidebar's File line says.</summary>
     public string FileLabel => Post.Status switch
     {
+        LocalPostStatus.Custom when Post.IsCustom => "Your own upload",
         LocalPostStatus.Custom => "Manual upload (edited)",
         LocalPostStatus.Recovered when ManualUpload => "Manual upload (original)",
         LocalPostStatus.Recovered => $"Recovered ({(Post.RestoredFrom is { Length: > 0 } from ? (from.StartsWith("the ", StringComparison.OrdinalIgnoreCase) ? from[4..] : from) : "Wayback Machine")})",

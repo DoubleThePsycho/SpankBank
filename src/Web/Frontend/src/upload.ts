@@ -200,6 +200,7 @@ function init (root: HTMLElement) {
       const img = document.createElement("img");
       img.src = parent.preview;
       img.alt = "";
+      img.addEventListener("error", () => img.remove()); // no preview file on disk
       info.append(img);
     }
     const link = document.createElement("a");
