@@ -10,11 +10,11 @@ const PROPOSE_GAP = 3;            // ...when no other post is within this many b
 const COMMIT_CHUNK = 100;
 const POLL_CHUNK = 200;
 
-interface Duplicate { id: number; local: boolean; extra?: boolean; url: string; }
+interface Duplicate { id: number; local: boolean; extra?: boolean; url: string; posts?: number[]; }
 interface Similar { id: number; distance: number; similarity: number; width: number | null; height: number | null; extra: boolean; preview: string; }
 interface ParentInfo { id: number; tags: string; rating: number; source: string | null; width: number | null; height: number | null; local: boolean; preview: string | null; }
 
-type Group = "bigger" | "equal" | "smaller" | "other";
+type Group = "bigger" | "equal" | "smaller" | "other" | "known";
 
 /** What a gallery-dl sidecar (name.ext.json) says about its file. */
 interface Meta { source?: string; title?: string; author?: string; tags: string[]; }
@@ -62,7 +62,7 @@ function init (root: HTMLElement) {
   const input = root.querySelector<HTMLInputElement>("#upload-files")!;
   const drop = root.querySelector<HTMLElement>("#upload-drop")!;
   // Rows sit in groups by how the upload compares with the post it is for; rows without a post (or without a comparison) stay in "other".
-  const GROUPS: Group[] = ["bigger", "equal", "smaller", "other"];
+  const GROUPS: Group[] = ["bigger", "equal", "smaller", "other", "known"];
   const groupEls = Object.fromEntries(GROUPS.map((g) => [g, root.querySelector<HTMLElement>(`[data-group="${g}"]`)!])) as Record<Group, HTMLElement>;
   const containers = Object.fromEntries(GROUPS.map((g) => [g, q(groupEls[g], ".upload-rows")])) as Record<Group, HTMLElement>;
   const rowsEl = containers.other;
@@ -717,16 +717,17 @@ function init (root: HTMLElement) {
       notice.textContent = message;
     } else if (row.duplicate) {
       notice.hidden = false;
-      const link = document.createElement("a");
-      link.href = row.duplicate.url;
-      link.target = "_blank";
-      link.textContent = `post #${row.duplicate.id}`;
-      if (row.duplicate.extra && mode() === "attach") {
-        notice.append("This file is already an extra file of ", link, ". It will be added to the posts named here as well.");
-      } else {
-        notice.classList.add("is-error");
-        notice.append(row.duplicate.extra ? "This exact file is already an extra file of " : row.duplicate.local ? "This exact file is already on this device as " : "This exact file is on the site as ", link, ". It will not be added.");
-      }
+      const duplicate = row.duplicate;
+      const links = (duplicate.extra ? duplicate.posts ?? [duplicate.id] : [duplicate.id]).slice(0, 6).flatMap((id, i) => {
+        const link = document.createElement("a");
+        link.href = duplicate.extra || duplicate.local ? `/posts/${id}` : duplicate.url;
+        link.target = "_blank";
+        link.textContent = `post #${id}`;
+        return i === 0 ? [link] : [", ", link];
+      });
+      const more = duplicate.extra && (duplicate.posts?.length ?? 0) > 6 ? ` and ${duplicate.posts!.length - 6} more` : "";
+      if (duplicate.extra) notice.append("Already here: this file is an extra file of ", ...links, more, mode() === "attach" ? ". Name another post to add it there as well." : ".");
+      else notice.append(duplicate.local ? "Already here: this exact file is " : "This exact file is on the site as ", ...links, duplicate.local ? "." : " (not downloaded).");
     } else if (row.queueId !== undefined) {
       notice.hidden = false;
       notice.textContent = "Waiting for the worker…";
@@ -748,7 +749,9 @@ function init (root: HTMLElement) {
   /** Where a row stands, for the filter buttons: staging, problem, proposed (waiting for approval), open (needs a post), approved, done. */
   function stateOf (row: Row): string {
     if (row.postId !== undefined || row.queueId !== undefined) return "done";
-    if (row.failed || blockedByDuplicate(row)) return "problem";
+    if (row.failed) return "problem";
+    // A file that is already here (a post's own file, or an extra file) needs nothing, unless it is an extra file the user now names more posts for.
+    if (row.duplicate && !(mode() === "attach" && row.duplicate.extra && parseIds(q<HTMLInputElement>(row.el, ".upload-targets-ids").value).length > 0)) return "known";
     if (row.staging || row.token === undefined) return "staging";
     if (mode() === "post") return "approved";
     if (row.targetsProblem) return "problem";
@@ -773,6 +776,7 @@ function init (root: HTMLElement) {
 
   /** How the upload compares with the post it is for; no post, no picture size or a problem: "other". */
   function groupOf (row: Row): Group {
+    if (stateOf(row) === "known") return "known";
     if (mode() !== "attach" || row.failed || !row.dims || blockedByDuplicate(row)) return "other";
     const post = comparePost(row);
     if (!post?.width || !post.height) return "other";
@@ -806,9 +810,9 @@ function init (root: HTMLElement) {
   }
 
   function paintToolbar () {
-    const counts: Record<string, number> = { all: rows.length, proposed: 0, open: 0, approved: 0, problem: 0, done: 0 };
-    const shown: Record<Group, number> = { bigger: 0, equal: 0, smaller: 0, other: 0 };
-    const proposed: Record<Group, number> = { bigger: 0, equal: 0, smaller: 0, other: 0 };
+    const counts: Record<string, number> = { all: rows.length, proposed: 0, open: 0, approved: 0, known: 0, problem: 0, done: 0 };
+    const shown: Record<Group, number> = { bigger: 0, equal: 0, smaller: 0, other: 0, known: 0 };
+    const proposed: Record<Group, number> = { bigger: 0, equal: 0, smaller: 0, other: 0, known: 0 };
     for (const row of rows) {
       const state = stateOf(row);
       if (state in counts) counts[state]++;

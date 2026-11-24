@@ -85,6 +85,8 @@
       font-weight: bold;
       cursor: pointer;
       &::marker { font-size: large; }
+      // The button floats at the right of the title; this keeps the float inside the summary so the rows below get the full width.
+      &::after { content: ""; display: block; clear: both; }
       .upload-reject-all { float: right; font-weight: normal; margin-left: 0.75rem; &[hidden] { display: none; } }
     }
     > .upload-rows { margin-top: 0.75em; }

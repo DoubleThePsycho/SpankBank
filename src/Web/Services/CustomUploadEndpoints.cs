@@ -243,6 +243,7 @@ public static class CustomUploadEndpoints
                 id = duplicate.PostId,
                 local = duplicate.IsLocal,
                 extra = duplicate.IsExtra,
+                posts = duplicate.IsExtra ? store.ExtraPostsOf(md5) : (IReadOnlyList<long>)[duplicate.PostId],
                 url = duplicate.IsLocal ? $"/posts/{duplicate.PostId}" : SiteConfig.Url("posts/" + duplicate.PostId),
             },
         });

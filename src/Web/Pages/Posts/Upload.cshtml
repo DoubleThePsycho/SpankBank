@@ -88,6 +88,7 @@
         <button type="button" class="upload-filter" data-filter="proposed">Proposed <span data-count="proposed"></span></button>
         <button type="button" class="upload-filter" data-filter="open">Needs a post <span data-count="open"></span></button>
         <button type="button" class="upload-filter" data-filter="approved">Approved <span data-count="approved"></span></button>
+        <button type="button" class="upload-filter" data-filter="known">Already here <span data-count="known"></span></button>
         <button type="button" class="upload-filter" data-filter="problem">Problems <span data-count="problem"></span></button>
         <button type="button" class="upload-filter" data-filter="done">Added <span data-count="done"></span></button>
       </div>
@@ -112,6 +113,10 @@
         <h2 class="upload-group-heading" hidden>Needs a post</h2>
         <div id="upload-rows" class="upload-rows"></div>
       </section>
+      <details id="upload-group-known" class="upload-group" data-group="known" hidden>
+        <summary><span class="upload-group-title">Already here (<span class="upload-group-count">0</span>)</span></summary>
+        <div class="upload-rows"></div>
+      </details>
     </div>
 
     <div class="upload-actions">
