@@ -1,3 +1,5 @@
+import "./js/pages/ArtistTabs";
+
 // Opens and closes the watch page modals (markup uses the shared .st-overlay classes from overlay_modal.scss).
 function openModal (id: string) {
   const overlay = document.getElementById(id);
