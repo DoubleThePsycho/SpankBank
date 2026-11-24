@@ -10,7 +10,7 @@ namespace SpankBank.Data.Downloads;
 /// </summary>
 public static class ImageHash
 {
-    /// <summary>Hashes that differ in this many bits or fewer are shown as "looks like" (of 64).</summary>
+    /// <summary>Hashes that differ in this many bits or fewer are shown as "similar" (of 64).</summary>
     public const int DefaultMaxDistance = 10;
 
     /// <summary>The hash of an image file, or null when it cannot be decoded as one (video, flash, a broken file).</summary>

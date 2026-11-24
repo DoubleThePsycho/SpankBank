@@ -5,12 +5,21 @@ import Autocomplete from "@/components/autocomplete";
 
 const EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "webp", "webm", "mp4", "swf"]);
 const PARALLEL = 2;
+const PROPOSE_MAX_DISTANCE = 6;   // a match this close (of 64 bits) can be proposed...
+const PROPOSE_GAP = 3;            // ...when no other post is within this many bits of it
+const COMMIT_CHUNK = 100;
+const POLL_CHUNK = 200;
 
 interface Duplicate { id: number; local: boolean; extra?: boolean; url: string; }
-interface Similar { id: number; similarity: number; width: number | null; height: number | null; extra: boolean; preview: string; }
+interface Similar { id: number; distance: number; similarity: number; width: number | null; height: number | null; extra: boolean; preview: string; }
 interface ParentInfo { id: number; tags: string; rating: number; source: string | null; width: number | null; height: number | null; local: boolean; preview: string | null; }
 
+/** What a gallery-dl sidecar (name.ext.json) says about its file. */
+interface Meta { source?: string; title?: string; author?: string; tags: string[]; }
+
 interface Row {
+  meta?: Meta;
+  proposed: boolean;    // a post was proposed from the picture hash: nothing is added until the user approves it
   file?: File;          // a file chosen on this computer
   url?: string;         // or a link the server fetches
   name: string;
@@ -55,6 +64,11 @@ function init (root: HTMLElement) {
   const batchTargets = root.querySelector<HTMLInputElement>("#upload-targets")!;
   const batchLabel = root.querySelector<HTMLInputElement>("#upload-label")!;
   const template = document.getElementById("upload-row-template") as HTMLTemplateElement;
+  const folderInput = root.querySelector<HTMLInputElement>("#upload-folder")!;
+  const folderButton = root.querySelector<HTMLButtonElement>("#upload-folder-button")!;
+  const toolbar = root.querySelector<HTMLElement>("#upload-toolbar")!;
+  const approveAll = root.querySelector<HTMLButtonElement>("#upload-approve-all")!;
+  const bulkHint = root.querySelector<HTMLElement>("#upload-bulk-hint")!;
 
   const rows: Row[] = [];
   const waiting: Row[] = [];
@@ -67,19 +81,84 @@ function init (root: HTMLElement) {
 
   // ------------------------------------------------------------------ choosing files
 
-  input.addEventListener("change", () => { add(Array.from(input.files ?? [])); input.value = ""; });
+  input.addEventListener("change", () => { void add(Array.from(input.files ?? [])); input.value = ""; });
+  folderInput.addEventListener("change", () => { void add(Array.from(folderInput.files ?? [])); folderInput.value = ""; });
+  folderButton.addEventListener("click", (event) => { event.preventDefault(); folderInput.click(); });
   drop.addEventListener("dragover", (event) => { event.preventDefault(); drop.dataset.dragging = "true"; });
   drop.addEventListener("dragleave", () => { delete drop.dataset.dragging; });
   drop.addEventListener("drop", (event) => {
     event.preventDefault();
     delete drop.dataset.dragging;
-    add(Array.from(event.dataTransfer?.files ?? []));
+    // The entries have to be taken while the event is still being handled; folders are read afterwards.
+    const entries = Array.from(event.dataTransfer?.items ?? []).map((item) => item.webkitGetAsEntry?.() ?? null);
+    const plain = Array.from(event.dataTransfer?.files ?? []);
+    if (entries.some((entry) => entry?.isDirectory)) void readEntries(entries).then(add);
+    else void add(plain);
   });
 
-  function add (files: File[]) {
+  /** Every file below the dropped files and folders. */
+  async function readEntries (entries: (FileSystemEntry | null)[]): Promise<File[]> {
+    const files: File[] = [];
+    const walk = async (entry: FileSystemEntry): Promise<void> => {
+      if (entry.isFile) {
+        files.push(await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject)));
+      } else if (entry.isDirectory) {
+        const reader = (entry as FileSystemDirectoryEntry).createReader();
+        for (;;) { // readEntries hands out at most about a hundred at a time
+          const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+          if (batch.length === 0) break;
+          for (const child of batch) await walk(child);
+        }
+      }
+    };
+    for (const entry of entries) if (entry) await walk(entry);
+    return files;
+  }
+
+  /** The facts a gallery-dl sidecar holds, or nothing when it is not one. */
+  function parseSidecar (text: string): Meta | undefined {
+    try {
+      const json = JSON.parse(text) as Record<string, unknown>;
+      if (!json || typeof json !== "object") return undefined;
+      const str = (key: string) => (typeof json[key] === "string" && (json[key] as string).trim() ? (json[key] as string).trim() : undefined);
+      let source: string | undefined;
+      if (json.category === "subscribestar" && json.post_id) source = `https://subscribestar.art/posts/${json.post_id}`;
+      else source = [str("source"), str("url")].find((value) => value && /^https?:\/\//i.test(value));
+      const tags = Array.isArray(json.tags) ? json.tags.filter((t): t is string => typeof t === "string").map(tagName).filter(Boolean) : [];
+      return { source, title: str("title") ?? str("filename"), author: str("author_nick") ?? str("author_name"), tags };
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Files and their sidecars: a ".json" named like a picture plus ".json" belongs to that picture, everything else is a file to add. */
+  async function add (chosen: File[]) {
+    const sidecars = new Map<string, File>();
+    const files: File[] = [];
+    for (const file of chosen) {
+      if (/\.json$/i.test(file.name)) sidecars.set(file.name.slice(0, -5), file);
+      else files.push(file);
+    }
+    // With sidecars (an export folder) the rest of the folder is not an error: other files are skipped, not listed.
+    const folder = sidecars.size > 0 || chosen.some((f) => f.webkitRelativePath);
+    let skipped = 0;
+    const accepted: { file: File; meta?: Meta }[] = [];
     for (const file of files) {
       const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-      const row = makeRow({ name: file.name, size: file.size, file });
+      if (folder && !EXTENSIONS.has(ext)) { skipped++; continue; }
+      const sidecar = sidecars.get(file.name);
+      accepted.push({ file, meta: sidecar ? parseSidecar(await sidecar.text()) : undefined });
+    }
+    // A folder comes in no particular order: by name, with numbers as numbers (page 2 before page 10).
+    accepted.sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
+    if (accepted.length > 0 || skipped > 0) summary.textContent = skipped > 0 ? `${skipped} other file${skipped === 1 ? "" : "s"} in the folder skipped.` : "";
+    addRows(accepted);
+  }
+
+  function addRows (items: { file: File; meta?: Meta }[]) {
+    for (const { file, meta } of items) {
+      const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+      const row = makeRow({ name: file.name, size: file.size, file, meta });
       rows.push(row);
       rowsEl.append(row.el);
       if (!EXTENSIONS.has(ext)) {
@@ -141,6 +220,7 @@ function init (root: HTMLElement) {
       if (value === "attach") url.searchParams.delete("mode"); else url.searchParams.set("mode", value);
       window.history.pushState({}, "", url);
     }
+    rows.forEach(propose);
     rows.forEach(paint);
     refresh();
   }
@@ -151,12 +231,13 @@ function init (root: HTMLElement) {
     setMode((event.target as HTMLSelectElement).value === "post" ? "post" : "attach", true));
   window.addEventListener("popstate", () => setMode(new URLSearchParams(window.location.search).get("mode") === "post" ? "post" : "attach", false));
 
-  function makeRow (source: { name: string; size: number; file?: File; url?: string }): Row {
+  function makeRow (source: { name: string; size: number; file?: File; url?: string; meta?: Meta }): Row {
     const { name, size, file } = source;
     const el = (template.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
-    const row: Row = { file, url: source.url, name, size, el, objectUrl: null, staging: false, related: [], relatedSeq: 0, targets: [], targetsSeq: 0, targetsProblem: false, tagsEdited: false, ratingEdited: false, sourceEdited: false, relatedEdited: false, targetsEdited: false, labelEdited: false };
+    const row: Row = { meta: source.meta, proposed: false, file, url: source.url, name, size, el, objectUrl: null, staging: false, related: [], relatedSeq: 0, targets: [], targetsSeq: 0, targetsProblem: false, tagsEdited: false, ratingEdited: false, sourceEdited: false, relatedEdited: false, targetsEdited: false, labelEdited: false };
     q(el, ".upload-name").textContent = name;
     q(el, ".upload-meta").textContent = file ? humanSize(size) : "link";
+    showOrigin(el, source.meta);
 
     const thumb = q(el, ".upload-thumb");
     if (!file) {
@@ -165,6 +246,8 @@ function init (root: HTMLElement) {
       row.objectUrl = URL.createObjectURL(file);
       const img = document.createElement("img");
       img.alt = "";
+      img.loading = "lazy"; // a folder can hold a thousand pictures: only the ones near the screen are decoded
+      img.decoding = "async";
       img.src = row.objectUrl;
       img.addEventListener("load", () => { row.dims = { width: img.naturalWidth, height: img.naturalHeight }; q(el, ".upload-meta").textContent = `${img.naturalWidth}×${img.naturalHeight} · ${humanSize(file.size)}`; showParent(row); void lookUpTargets(row); });
       thumb.append(img);
@@ -180,6 +263,13 @@ function init (root: HTMLElement) {
     }
 
     q<HTMLButtonElement>(el, ".upload-remove").addEventListener("click", () => remove(row));
+    q<HTMLButtonElement>(el, ".upload-approve").addEventListener("click", () => { row.proposed = false; paint(row); refresh(); });
+    q<HTMLButtonElement>(el, ".upload-reject").addEventListener("click", () => {
+      row.proposed = false;
+      row.targetsEdited = true;
+      q<HTMLInputElement>(el, ".upload-targets-ids").value = "";
+      void lookUpTargets(row);
+    });
     q<HTMLTextAreaElement>(el, ".upload-row-tags").addEventListener("input", () => { row.tagsEdited = true; });
     q<HTMLSelectElement>(el, ".upload-row-rating").addEventListener("change", () => { row.ratingEdited = true; });
     q<HTMLInputElement>(el, ".upload-row-source").addEventListener("input", () => { row.sourceEdited = true; });
@@ -201,6 +291,7 @@ function init (root: HTMLElement) {
     let targetsTimer: number | undefined;
     q<HTMLInputElement>(el, ".upload-targets-ids").addEventListener("input", () => {
       row.targetsEdited = true;
+      row.proposed = false; // typing a post is a decision of its own
       window.clearTimeout(targetsTimer);
       targetsTimer = window.setTimeout(() => lookUpTargets(row), 400);
     });
@@ -212,6 +303,25 @@ function init (root: HTMLElement) {
     void lookUpRelated(row);
     void lookUpTargets(row);
     return row;
+  }
+
+  /** Where a file came from, when its sidecar says so: "Author · Title", linked to the source. */
+  function showOrigin (el: HTMLElement, meta?: Meta) {
+    const origin = q(el, ".upload-origin");
+    origin.textContent = "";
+    origin.hidden = !meta || !(meta.title || meta.author || meta.source);
+    if (!meta || origin.hidden) return;
+    const text = [meta.author, meta.title].filter(Boolean).join(" · ");
+    if (meta.source) {
+      const link = document.createElement("a");
+      link.href = meta.source;
+      link.target = "_blank";
+      link.rel = "noreferrer noopener";
+      link.textContent = text || meta.source;
+      origin.append(link);
+    } else {
+      origin.textContent = text;
+    }
   }
 
   function remove (row: Row) {
@@ -243,6 +353,12 @@ function init (root: HTMLElement) {
       if (!response.ok) throw new Error(body.error ?? `The server answered ${response.status}.`);
       row.token = body.token;
       row.duplicate = body.duplicate ?? undefined;
+      if (body.width && body.height) {
+        row.dims = { width: body.width, height: body.height };
+        q(row.el, ".upload-meta").textContent = `${body.width}×${body.height} · ${humanSize(body.size)}`;
+        showParent(row);
+        void lookUpTargets(row);
+      }
       if (!row.file) showFetched(row, body);
       if (!row.duplicate) void lookUpSimilar(row);
     } catch (error) {
@@ -284,7 +400,7 @@ function init (root: HTMLElement) {
     }
   }
 
-  // ------------------------------------------------------------------ looks like
+  // ------------------------------------------------------------------ similar
 
   /** Downloaded posts whose pictures resemble this file. Picking one fills in the row: the post to add the file to (attach), or the post it is a version of (new post). */
   async function lookUpSimilar (row: Row) {
@@ -321,9 +437,37 @@ function init (root: HTMLElement) {
         list.append(button);
       }
       markPicked(row);
+      propose(row);
     } catch {
       // the suggestions are a convenience: the row works without them
     }
+  }
+
+  /**
+   * One clear match is proposed as the post to add the file to: close to the file, and no other post nearly as close. The row waits for
+   * an approval; a file with no clear match is left alone.
+   */
+  function propose (row: Row) {
+    const field = q<HTMLInputElement>(row.el, ".upload-targets-ids");
+    if (mode() !== "attach" || row.targetsEdited || row.proposed || field.value.trim() || !row.similar || row.similar.length === 0) return;
+    const [best, next] = row.similar;
+    if (best.distance > PROPOSE_MAX_DISTANCE || (next && next.distance - best.distance < PROPOSE_GAP)) return;
+    field.value = String(best.id);
+    row.proposed = true;
+    void lookUpTargets(row).then(() => paintProposal(row));
+  }
+
+  /** The proposal bar of a row: the post, how alike it is, and the two ways to answer. */
+  function paintProposal (row: Row) {
+    const bar = q(row.el, ".upload-proposal");
+    const best = row.similar?.find((item) => String(item.id) === parseIds(q<HTMLInputElement>(row.el, ".upload-targets-ids").value)[0]);
+    bar.hidden = !(mode() === "attach" && row.proposed && best && row.queueId === undefined && row.postId === undefined);
+    if (bar.hidden || !best) return;
+    const thumb = q<HTMLImageElement>(bar, ".upload-proposal-thumb");
+    thumb.hidden = false;
+    thumb.src = best.preview;
+    const size = best.width && best.height ? ` · ${best.width}×${best.height}${row.dims ? ", " + sizeNote(row.dims, best.width, best.height) : ""}` : "";
+    q(bar, ".upload-proposal-text").textContent = `Proposed: post #${best.id} · ${best.similarity}% similar${size}`;
   }
 
   function pickSimilar (row: Row, id: number) {
@@ -334,6 +478,7 @@ function init (root: HTMLElement) {
       if (at >= 0) ids.splice(at, 1); else ids.push(String(id));
       field.value = ids.join(" ");
       row.targetsEdited = true;
+      row.proposed = false; // picking a suggestion by hand is the approval
       void lookUpTargets(row).then(() => markPicked(row));
     } else {
       const field = q<HTMLInputElement>(row.el, ".upload-parent-id");
@@ -357,10 +502,10 @@ function init (root: HTMLElement) {
     const tags = q<HTMLTextAreaElement>(row.el, ".upload-row-tags");
     const rating = q<HTMLSelectElement>(row.el, ".upload-row-rating");
     const source = q<HTMLInputElement>(row.el, ".upload-row-source");
-    if (!row.tagsEdited) tags.value = [...new Set([...words(row.parent?.tags ?? ""), ...relatedTags(row), ...words(batchTags.value)])].sort().join(" ");
+    if (!row.tagsEdited) tags.value = [...new Set([...words(row.parent?.tags ?? ""), ...relatedTags(row), ...(row.meta?.tags ?? []), ...words(batchTags.value)])].sort().join(" ");
     if (!row.ratingEdited) rating.value = String(row.parent?.rating ?? batchRating());
-    if (!row.sourceEdited) source.value = batchSource.value;
-    if (!row.labelEdited) q<HTMLInputElement>(row.el, ".upload-row-label").value = batchLabel.value;
+    if (!row.sourceEdited) source.value = batchSource.value || row.meta?.source || "";
+    if (!row.labelEdited) q<HTMLInputElement>(row.el, ".upload-row-label").value = batchLabel.value || row.meta?.title || "";
   }
 
   /** The tags to start from when a file is related to other posts: one post's own tags, or what several have in common. */
@@ -447,6 +592,8 @@ function init (root: HTMLElement) {
 
   function syncTargets (row: Row) {
     if (row.targetsEdited) return;
+    if (row.proposed && !batchTargets.value.trim()) return; // an emptied batch box does not take a proposal away
+    row.proposed = false;
     q<HTMLInputElement>(row.el, ".upload-targets-ids").value = batchTargets.value;
     void lookUpTargets(row);
   }
@@ -559,6 +706,7 @@ function init (root: HTMLElement) {
       notice.textContent = "Uploading…";
     }
 
+    paintProposal(row);
     const locked = row.queueId !== undefined || row.postId !== undefined;
     row.el.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select").forEach((field) => { field.disabled = locked; });
     q<HTMLButtonElement>(row.el, ".upload-remove").hidden = row.queueId !== undefined && row.postId === undefined;
@@ -566,7 +714,49 @@ function init (root: HTMLElement) {
 
   const blockedByDuplicate = (row: Row) => row.duplicate !== undefined && !(mode() === "attach" && row.duplicate.extra);
   const ready = (row: Row) => row.token !== undefined && !row.staging && !row.failed && !blockedByDuplicate(row) && row.queueId === undefined && row.postId === undefined
-    && (mode() === "post" || (row.targets.length > 0 && !row.targetsProblem));
+    && (mode() === "post" || (row.targets.length > 0 && !row.targetsProblem && !row.proposed));
+
+  /** Where a row stands, for the filter buttons: staging, problem, proposed (waiting for approval), open (needs a post), approved, done. */
+  function stateOf (row: Row): string {
+    if (row.postId !== undefined || row.queueId !== undefined) return "done";
+    if (row.failed || blockedByDuplicate(row)) return "problem";
+    if (row.staging || row.token === undefined) return "staging";
+    if (mode() === "post") return "approved";
+    if (row.targetsProblem) return "problem";
+    if (row.proposed) return "proposed";
+    return row.targets.length > 0 ? "approved" : "open";
+  }
+
+  let filter = "all";
+  toolbar.querySelectorAll<HTMLButtonElement>(".upload-filter").forEach((button) =>
+    button.addEventListener("click", () => { filter = button.dataset.filter ?? "all"; refresh(); }));
+  approveAll.addEventListener("click", () => {
+    rows.filter((row) => stateOf(row) === "proposed").forEach((row) => { row.proposed = false; paint(row); });
+    refresh();
+  });
+
+  function paintToolbar () {
+    const counts: Record<string, number> = { all: rows.length, proposed: 0, open: 0, approved: 0, problem: 0, done: 0 };
+    for (const row of rows) {
+      const state = stateOf(row);
+      if (state in counts) counts[state]++;
+      if (row.el.dataset.state !== state) row.el.dataset.state = state;
+    }
+    // Only a bigger batch needs the toolbar; a few files are easy to see.
+    toolbar.hidden = rows.length < 4;
+    bulkHint.hidden = toolbar.hidden || mode() !== "attach";
+    if (counts[filter] === 0 && filter !== "all") filter = "all";
+    rowsEl.dataset.filter = filter;
+    toolbar.querySelectorAll<HTMLButtonElement>(".upload-filter").forEach((button) => {
+      const name = button.dataset.filter ?? "all";
+      const count = counts[name] ?? 0;
+      q(button, "[data-count]").textContent = String(count);
+      button.hidden = name !== "all" && count === 0;
+      button.classList.toggle("is-active", name === filter);
+    });
+    approveAll.hidden = counts.proposed === 0;
+    approveAll.textContent = `Approve all proposed (${counts.proposed})`;
+  }
 
   function refresh () {
     const count = rows.filter(ready).length;
@@ -575,6 +765,7 @@ function init (root: HTMLElement) {
     const noun = mode() === "attach" ? "file" : "post";
     submit.textContent = count > 0 ? `Add ${count} ${noun}${count === 1 ? "" : "s"}` : mode() === "attach" ? "Add files" : "Add posts";
     if (rows.length === 0) summary.textContent = "";
+    paintToolbar();
   }
 
   // ------------------------------------------------------------------ queueing
@@ -602,26 +793,33 @@ function init (root: HTMLElement) {
     });
 
     try {
-      const response = await fetch("/posts/upload/commit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items }) });
-      if (!response.ok) throw new Error(`The server answered ${response.status}.`);
-      const body = await response.json() as { results: { token: string; id?: number; error?: string }[] };
-      for (const result of body.results) {
-        const row = chosen.find((r) => r.token === result.token);
-        if (!row) continue;
-        if (result.id !== undefined) row.queueId = result.id;
-        else {
-          row.failed = undefined;
-          const notice = q(row.el, ".upload-notice");
-          notice.hidden = false;
-          notice.className = "upload-notice is-error";
-          notice.textContent = result.error ?? "Not added.";
-          continue;
+      // A thousand files go in several calls, so one answer never has to carry them all.
+      const byToken = new Map(chosen.map((row) => [row.token, row]));
+      for (let from = 0; from < items.length; from += COMMIT_CHUNK) {
+        if (items.length > COMMIT_CHUNK) summary.textContent = `Queueing… ${Math.min(from + COMMIT_CHUNK, items.length)} of ${items.length}`;
+        const response = await fetch("/posts/upload/commit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: items.slice(from, from + COMMIT_CHUNK) }) });
+        if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+        const body = await response.json() as { results: { token: string; id?: number; error?: string }[] };
+        for (const result of body.results) {
+          const row = byToken.get(result.token);
+          if (!row) continue;
+          if (result.id !== undefined) row.queueId = result.id;
+          else {
+            row.failed = undefined;
+            const notice = q(row.el, ".upload-notice");
+            notice.hidden = false;
+            notice.className = "upload-notice is-error";
+            notice.textContent = result.error ?? "Not added.";
+            continue;
+          }
+          paint(row);
         }
-        paint(row);
+        refresh();
       }
     } catch (error) {
       summary.textContent = error instanceof Error ? error.message : String(error);
       refresh();
+      void poll(); // whatever was queued before the failure still reports back
       return;
     }
 
@@ -638,16 +836,21 @@ function init (root: HTMLElement) {
         const open = rows.filter((row) => row.queueId !== undefined && row.postId === undefined && !row.failed);
         if (open.length === 0) break;
         await new Promise((resolve) => window.setTimeout(resolve, 1500));
-        const response = await fetch(`/posts/upload/status?ids=${open.map((row) => row.queueId).join(",")}`);
-        if (!response.ok) continue;
-        const body = await response.json() as { items: { id: number; postId: number | null; error: string | null; attach: boolean; targets: number[] }[] };
-        for (const item of body.items) {
-          const row = open.find((r) => r.queueId === item.id);
-          if (!row) continue;
-          if (item.postId !== null) { row.postId = item.postId; if (item.attach) row.attachedTo = item.targets; }
-          else if (item.error) { row.failed = item.error; row.queueId = undefined; }
-          paint(row);
+        const byQueue = new Map(open.map((row) => [row.queueId, row]));
+        for (let from = 0; from < open.length; from += POLL_CHUNK) {
+          const chunk = open.slice(from, from + POLL_CHUNK);
+          const response = await fetch(`/posts/upload/status?ids=${chunk.map((row) => row.queueId).join(",")}`);
+          if (!response.ok) continue;
+          const body = await response.json() as { items: { id: number; postId: number | null; error: string | null; attach: boolean; targets: number[] }[] };
+          for (const item of body.items) {
+            const row = byQueue.get(item.id);
+            if (!row) continue;
+            if (item.postId !== null) { row.postId = item.postId; if (item.attach) row.attachedTo = item.targets; }
+            else if (item.error) { row.failed = item.error; row.queueId = undefined; }
+            paint(row);
+          }
         }
+        refresh();
       }
     } finally {
       polling = false;
@@ -668,6 +871,11 @@ function sizeNote (file: { width: number; height: number }, width: number, heigh
   const mine = file.width * file.height;
   const theirs = width * height;
   return mine > theirs ? "this file is larger" : mine < theirs ? "this file is smaller" : "this file is not larger";
+}
+
+/** A tag from a sidecar as the catalog spells it: lower case, underscores for spaces. */
+function tagName (tag: string): string {
+  return tag.trim().toLowerCase().replace(/\s+/g, "_");
 }
 
 function decodeURIComponentSafe (text: string): string {

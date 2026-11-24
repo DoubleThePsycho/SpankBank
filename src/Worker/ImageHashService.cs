@@ -5,7 +5,7 @@ using SpankBank.Worker.Progress;
 namespace SpankBank.Worker;
 
 /// <summary>
-/// Keeps the picture hashes behind the upload page's "looks like" lookup up to date (see <see cref="SimilarImages"/>): hashes the image
+/// Keeps the picture hashes behind the upload page's "similar" lookup up to date (see <see cref="SimilarImages"/>): hashes the image
 /// files that have none yet, a few thousand at a time so the first pass over a big library never holds anything up. Runs shortly after
 /// the worker starts, whenever files were imported, and every 10 minutes for what the downloader saved since.
 /// </summary>
