@@ -1,11 +1,11 @@
 // Section switching on a watched artist's page (/artist/<name>). Not from e621ng; modelled on SettingsNav.
 // The server renders the section named by `?tab=` (overview when absent), so this only takes over once the page has loaded.
-const nav = document.querySelector<HTMLElement>(".artist-nav");
+const nav = document.querySelector<HTMLElement>(".side-nav");
 const sections = Array.from(document.querySelectorAll<HTMLElement>(".artist-section[data-section]"));
 
 if (nav && sections.length > 0) {
-  const links = Array.from(nav.querySelectorAll<HTMLAnchorElement>(".artist-nav-list a[data-section]"));
-  const select = nav.querySelector<HTMLSelectElement>(".artist-nav-select select");
+  const links = Array.from(nav.querySelectorAll<HTMLAnchorElement>(".side-nav-list a[data-section]"));
+  const select = nav.querySelector<HTMLSelectElement>(".side-nav-select select");
   const first = sections[0].dataset.section!;
 
   const show = (key: string): boolean => {

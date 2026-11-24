@@ -102,6 +102,7 @@ public sealed class DailyScheduler : BackgroundService
                 // Matches may have changed: re-apply the blacklist, and the downloader should look for new work.
                 _settings.Set(WorkerSettingsKeys.BlacklistDirty, "true");
                 _signals.Downloads.Notify();
+                _signals.Replacements.Notify();
                 // Another request may have arrived while this one ran.
                 signalled = true;
                 continue;

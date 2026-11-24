@@ -375,6 +375,18 @@ public static class DatabaseInitializer
             """);
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_PostExtraFiles_Md5 ON PostExtraFiles (Md5);");
 
+        // Files the catalog names for a post (after an e621 replacement) that could not be fetched yet: tried again after RetryAt.
+        Execute(connection, """
+            CREATE TABLE IF NOT EXISTS ReplacementMisses (
+                PostId    INTEGER NOT NULL,
+                Md5       TEXT    NOT NULL,
+                Attempts  INTEGER NOT NULL DEFAULT 1,
+                RetryAt   TEXT    NOT NULL,
+                LastError TEXT,
+                PRIMARY KEY (PostId, Md5)
+            ) WITHOUT ROWID;
+            """);
+
         // The posts a queued custom upload is related to (copied into device PostLinks when the worker adds the post).
         // Kind 0 = a new post (the links are the posts it is related to), 1 = an extra file for existing posts (the links are those posts).
         EnsureColumn(connection, "CustomUploads", "Kind", "INTEGER NOT NULL DEFAULT 0");

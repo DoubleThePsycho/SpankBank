@@ -10,7 +10,10 @@ interface Duplicate { id: number; local: boolean; extra?: boolean; url: string; 
 interface ParentInfo { id: number; tags: string; rating: number; source: string | null; width: number | null; height: number | null; local: boolean; preview: string | null; }
 
 interface Row {
-  file: File;
+  file?: File;          // a file chosen on this computer
+  url?: string;         // or a link the server fetches
+  name: string;
+  size: number;
   el: HTMLElement;
   objectUrl: string | null;
   token?: string;
@@ -57,7 +60,7 @@ function init (root: HTMLElement) {
   let polling = false;
 
   const batchRating = () => Number(root.querySelector<HTMLInputElement>("input[name=upload-rating]:checked")?.value ?? 0);
-  const mode = (): "attach" | "post" => (root.querySelector<HTMLInputElement>("input[name=upload-mode]:checked")?.value === "post" ? "post" : "attach");
+  const mode = (): "attach" | "post" => (root.dataset.mode === "post" ? "post" : "attach");
   const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
 
   // ------------------------------------------------------------------ choosing files
@@ -74,7 +77,7 @@ function init (root: HTMLElement) {
   function add (files: File[]) {
     for (const file of files) {
       const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-      const row = makeRow(file);
+      const row = makeRow({ name: file.name, size: file.size, file });
       rows.push(row);
       rowsEl.append(row.el);
       if (!EXTENSIONS.has(ext)) {
@@ -91,14 +94,72 @@ function init (root: HTMLElement) {
     refresh();
   }
 
-  function makeRow (file: File): Row {
+  // ------------------------------------------------------------------ pasted links
+
+  const links = root.querySelector<HTMLTextAreaElement>("#upload-links")!;
+  const linksButton = root.querySelector<HTMLButtonElement>("#upload-links-add")!;
+
+  function addLinks () {
+    const text = links.value;
+    const urls = [...new Set(text.split(/\s+/).filter((t) => /^https?:\/\//i.test(t)))];
+    if (urls.length === 0) {
+      if (text.trim()) summary.textContent = "A link starts with http:// or https://.";
+      return;
+    }
+    links.value = "";
+    summary.textContent = "";
+    for (const url of urls) {
+      const row = makeRow({ name: decodeURIComponentSafe(url.split("?")[0].split("/").pop() || url), size: 0, url });
+      rows.push(row);
+      rowsEl.append(row.el);
+      row.staging = true;
+      waiting.push(row);
+      paint(row);
+    }
+    Autocomplete.initialize_autocomplete("tag-edit");
+    pump();
+    refresh();
+  }
+
+  linksButton.addEventListener("click", addLinks);
+  links.addEventListener("paste", () => window.setTimeout(addLinks, 0));
+  links.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); addLinks(); } });
+
+  // ------------------------------------------------------------------ the mode (sidebar)
+
+  function setMode (value: "attach" | "post", push: boolean) {
+    root.dataset.mode = value;
+    root.querySelectorAll<HTMLAnchorElement>(".side-nav-list a[data-mode]").forEach((link) => {
+      if (link.dataset.mode === value) link.setAttribute("aria-current", "true"); else link.removeAttribute("aria-current");
+    });
+    const select = root.querySelector<HTMLSelectElement>(".side-nav-select select");
+    if (select) select.value = value;
+    if (push) {
+      const url = new URL(window.location.href);
+      if (value === "attach") url.searchParams.delete("mode"); else url.searchParams.set("mode", value);
+      window.history.pushState({}, "", url);
+    }
+    rows.forEach(paint);
+    refresh();
+  }
+
+  root.querySelectorAll<HTMLAnchorElement>(".side-nav-list a[data-mode]").forEach((link) =>
+    link.addEventListener("click", (event) => { event.preventDefault(); setMode(link.dataset.mode === "post" ? "post" : "attach", true); }));
+  root.querySelector<HTMLSelectElement>(".side-nav-select select")?.addEventListener("change", (event) =>
+    setMode((event.target as HTMLSelectElement).value === "post" ? "post" : "attach", true));
+  window.addEventListener("popstate", () => setMode(new URLSearchParams(window.location.search).get("mode") === "post" ? "post" : "attach", false));
+
+  function makeRow (source: { name: string; size: number; file?: File; url?: string }): Row {
+    const { name, size, file } = source;
     const el = (template.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
-    const row: Row = { file, el, objectUrl: null, staging: false, related: [], relatedSeq: 0, targets: [], targetsSeq: 0, targetsProblem: false, tagsEdited: false, ratingEdited: false, sourceEdited: false, relatedEdited: false, targetsEdited: false, labelEdited: false };
-    q(el, ".upload-name").textContent = file.name;
-    q(el, ".upload-meta").textContent = humanSize(file.size);
+    const row: Row = { file, url: source.url, name, size, el, objectUrl: null, staging: false, related: [], relatedSeq: 0, targets: [], targetsSeq: 0, targetsProblem: false, tagsEdited: false, ratingEdited: false, sourceEdited: false, relatedEdited: false, targetsEdited: false, labelEdited: false };
+    q(el, ".upload-name").textContent = name;
+    q(el, ".upload-meta").textContent = file ? humanSize(size) : "link";
 
     const thumb = q(el, ".upload-thumb");
-    if (/^image\//.test(file.type) && file.type !== "image/svg+xml") {
+    if (!file) {
+      thumb.textContent = "…"; // shown from the server's copy once it has fetched the link
+    } else if (/^image\//.test(file.type) && file.type !== "image/svg+xml") {
       row.objectUrl = URL.createObjectURL(file);
       const img = document.createElement("img");
       img.alt = "";
@@ -173,16 +234,51 @@ function init (root: HTMLElement) {
 
   async function stage (row: Row) {
     try {
-      const response = await fetch("/posts/upload/file", { method: "POST", headers: { "X-File-Name": encodeURIComponent(row.file.name) }, body: row.file });
+      const response = row.file
+        ? await fetch("/posts/upload/file", { method: "POST", headers: { "X-File-Name": encodeURIComponent(row.file.name) }, body: row.file })
+        : await fetch("/posts/upload/url", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: row.url }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? `The server answered ${response.status}.`);
       row.token = body.token;
       row.duplicate = body.duplicate ?? undefined;
+      if (!row.file) showFetched(row, body);
     } catch (error) {
       row.failed = error instanceof Error ? error.message : String(error);
     }
     row.staging = false;
     paint(row);
+  }
+
+  /** A row made from a link: name, size and preview come from the server's copy of the file. */
+  function showFetched (row: Row, body: { token: string; ext: string; size: number; name?: string }) {
+    row.name = body.name ?? row.name;
+    row.size = body.size;
+    q(row.el, ".upload-name").textContent = row.name;
+    q(row.el, ".upload-meta").textContent = humanSize(body.size);
+
+    const thumb = q(row.el, ".upload-thumb");
+    thumb.textContent = "";
+    const src = `/posts/upload/staged/${body.token}`;
+    if (["jpg", "png", "gif", "webp"].includes(body.ext)) {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = src;
+      img.addEventListener("load", () => {
+        row.dims = { width: img.naturalWidth, height: img.naturalHeight };
+        q(row.el, ".upload-meta").textContent = `${img.naturalWidth}×${img.naturalHeight} · ${humanSize(body.size)}`;
+        showParent(row);
+        void lookUpTargets(row);
+      });
+      thumb.append(img);
+    } else if (["webm", "mp4"].includes(body.ext)) {
+      const video = document.createElement("video");
+      video.src = src;
+      video.muted = true;
+      video.preload = "metadata";
+      thumb.append(video);
+    } else {
+      thumb.textContent = body.ext.toUpperCase();
+    }
   }
 
   // ------------------------------------------------------------------ defaults and parents
@@ -288,11 +384,6 @@ function init (root: HTMLElement) {
 
   batchTargets.addEventListener("input", () => rows.forEach(syncTargets));
   batchLabel.addEventListener("input", () => rows.forEach(applyDefaults));
-  root.querySelectorAll("input[name=upload-mode]").forEach((radio) => radio.addEventListener("change", () => {
-    root.dataset.mode = mode();
-    rows.forEach(paint);
-    refresh();
-  }));
 
   batchRelated.addEventListener("input", () => rows.forEach(syncRelated));
   batchTags.addEventListener("input", () => rows.forEach(applyDefaults));
@@ -500,6 +591,10 @@ function init (root: HTMLElement) {
 
 function q<T extends HTMLElement = HTMLElement> (parent: ParentNode, selector: string): T {
   return parent.querySelector<T>(selector)!;
+}
+
+function decodeURIComponentSafe (text: string): string {
+  try { return decodeURIComponent(text); } catch { return text; }
 }
 
 function humanSize (bytes: number): string {

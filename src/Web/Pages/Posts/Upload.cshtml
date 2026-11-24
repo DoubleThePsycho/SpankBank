@@ -3,34 +3,53 @@
 @* The idea (drop zone, previews, a parent post field) follows e621ng's uploader (app/views/uploads/new.html.erb); the markup is ours. *@
 @{
     ViewData["Title"] = "Upload";
-    ViewData["BodyClass"] = "c-custom-upload a-new";
+    ViewData["BodyClass"] = "c-custom-upload a-new side-shell";
 }
 @section SecondaryNav {
   <partial name="_AreaNav" model='"posts"' />
 }
 <div id="c-custom-upload" class="container-fluid"><div id="a-new" class="upload-page">
-  <h1>Upload</h1>
-  <p class="hint">Add files that are not on @SpankBank.Core.SiteConfig.Name. The usual way is to add them to posts you already have, as extra versions (an artist's paid edit of an image, an alt of a set): the posts keep their own file and tags, and you switch between the files on the post page. Files that belong to no post of the site can become posts of their own.</p>
+  <div id="upload-app" class="side-layout" data-upload-app data-mode="@Model.Mode">
+    <div class="side-sidebar"><nav class="side-nav" aria-label="Upload">
+      <h1>Upload</h1>
 
-  <div id="upload-app" data-upload-app data-mode="attach">
+      <ul class="side-nav-list">
+        <li><a href="/posts/upload" data-mode="attach" aria-current="@(Model.Mode == "attach" ? "true" : null)">Add to existing posts</a></li>
+        <li><a href="/posts/upload?mode=post" data-mode="post" aria-current="@(Model.Mode == "post" ? "true" : null)">Make new posts</a></li>
+      </ul>
+
+      <form class="side-nav-select" method="get" action="/posts/upload">
+        <select name="mode" aria-label="What to do with the files">
+          <option value="attach" selected="@(Model.Mode == "attach")">Add to existing posts</option>
+          <option value="post" selected="@(Model.Mode == "post")">Make new posts</option>
+        </select>
+        <noscript><button type="submit" class="st-button">Go</button></noscript>
+      </form>
+
+      <p class="hint only-attach">Files that are not on @SpankBank.Core.SiteConfig.Name become extra versions of posts you have: an artist's paid edit of an image, an alt of a set. The posts keep their own file and tags, and the post page switches between the files.</p>
+      <p class="hint only-post">Files that belong to no post of @SpankBank.Core.SiteConfig.Name become posts of their own. They get negative ids, stay out of the stray posts and belong to no watch. Tags have to exist in the @SpankBank.Core.SiteConfig.Name catalog.</p>
+    </nav></div>
+
+    <div class="side-content">
     <label class="upload-drop" id="upload-drop" for="upload-files">
       <input type="file" id="upload-files" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/webm,video/mp4,.png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.swf">
       <span class="title">Choose images or videos to add</span>
       <span class="subtitle"><u>Browse for files</u> or drag and drop</span>
     </label>
 
+    <div class="upload-links">
+      <textarea id="upload-links" rows="1" spellcheck="false" autocomplete="off" placeholder="Or paste links to files, one per line"></textarea>
+      <button type="button" class="st-button" id="upload-links-add">Fetch links</button>
+    </div>
+    <p class="hint upload-links-hint">A link has to be the file itself and open without logging in: copy an image's address, not the page's. It is fetched by this server, which only contacts public addresses.</p>
+
     <section class="upload-defaults">
       <h2>For every file</h2>
-      <div class="upload-modes">
-        <label><input type="radio" name="upload-mode" value="attach" checked> Add to existing posts</label>
-        <label><input type="radio" name="upload-mode" value="post"> Make new posts</label>
-      </div>
-      <p class="hint only-post">A new post gets a negative id, stays out of the stray posts and belongs to no watch. Tags have to exist in the @SpankBank.Core.SiteConfig.Name catalog. A file that is a better version of a post can name it as its parent: the tags are copied from it.</p>
 
       <div class="input only-attach">
         <label for="upload-targets">Add to post(s) #</label>
         <input type="text" id="upload-targets" autocomplete="off" placeholder="e.g. 123 456">
-        <p class="hint">Every file is added to each post named here. The posts have to be downloaded. Files with their own post ids can be changed below.</p>
+        <p class="hint">Every file is added to each post named here (they have to be downloaded). A file can be given other post ids below.</p>
       </div>
       <div class="input only-post">
         <label for="upload-tags">Tags</label>
@@ -65,6 +84,7 @@
     <div class="upload-actions">
       <button type="button" class="st-button primary" id="upload-submit" disabled>Add posts</button>
       <span id="upload-summary" class="upload-summary"></span>
+    </div>
     </div>
   </div>
 </div></div>
