@@ -59,7 +59,6 @@
         ("watch", "Watch settings"),
         ("characters", $"Characters ({enabledCharacters} / {characters.Count})"),
         ("pools", $"Pools ({Model.WatchedPools.Count})"),
-        ("posts", $"Local posts ({Model.DownloadedCount:N0})"),
       };
       <div class="artist-layout">
         <div class="artist-sidebar"><nav class="artist-nav" aria-label="Artist sections">
@@ -89,6 +88,23 @@
 
           <section class="artist-section" data-section="overview" @Hidden("overview")>
             <partial name="_ArtistInfo" model="Model" />
+
+            <div class="recent-posts">
+              <h2>Local posts (<a href="/posts?tags=@Uri.EscapeDataString(artist.Name)">view all</a>)</h2>
+              @if (Model.RecentPosts.Count == 0)
+              {
+                <p>No posts of this artist on this device yet.</p>
+              }
+              else
+              {
+                <section class="posts-container">
+                  @foreach (var post in Model.RecentPosts)
+                  {
+                    <partial name="_PostThumbnail" model="post" />
+                  }
+                </section>
+              }
+            </div>
           </section>
 
           <section class="artist-section artist-watch" data-section="watch" @Hidden("watch")>
@@ -246,23 +262,6 @@
               </table>
             }
             <p><a href="/artist/@Uri.EscapeDataString(artist.Name)?tab=pools@(Model.ShowAllSuggestions ? "" : "&all=1")">@(Model.ShowAllSuggestions ? "Show only likely pools" : "Show every pool with at least two of their posts")</a></p>
-          </section>
-
-          <section class="artist-section recent-posts" data-section="posts" @Hidden("posts")>
-            <h2>Local posts (<a href="/posts?tags=@Uri.EscapeDataString(artist.Name)">view all</a>)</h2>
-            @if (Model.RecentPosts.Count == 0)
-            {
-              <p>No posts of this artist on this device yet.</p>
-            }
-            else
-            {
-              <section class="posts-container">
-                @foreach (var post in Model.RecentPosts)
-                {
-                  <partial name="_PostThumbnail" model="post" />
-                }
-              </section>
-            }
           </section>
         </div>
       </div>

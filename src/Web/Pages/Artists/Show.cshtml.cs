@@ -43,10 +43,10 @@ public class ShowModel : PageModel
     public IReadOnlyDictionary<string, TagInfo> CharacterTags { get; private set; } = new Dictionary<string, TagInfo>();
     public IReadOnlyList<PoolSuggestion> Suggestions { get; private set; } = [];
     public bool ShowAllSuggestions { get; private set; }
-    /// <summary>The section of a watched artist's page that is shown: overview (default), watch, characters, pools or posts.</summary>
+    /// <summary>The section of a watched artist's page that is shown: overview (default), watch, characters or pools.</summary>
     public string Tab { get; private set; } = "overview";
 
-    private static readonly string[] Tabs = ["overview", "watch", "characters", "pools", "posts"];
+    private static readonly string[] Tabs = ["overview", "watch", "characters", "pools"];
 
     public IActionResult OnGet(string name)
     {
