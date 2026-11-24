@@ -8,7 +8,9 @@ namespace SpankBank.Web.Services;
 /// <summary>The calls behind /posts/upload: stage a file, look up the post a file is a version of, queue the posts, follow their progress.</summary>
 public static class CustomUploadEndpoints
 {
-    public sealed record UploadItem(string? Token, string? Tags, int Rating, string? Source, long? ParentId, List<long>? Related = null);
+    /// <param name="Attach">Add the file to the posts in <paramref name="Targets"/> as an extra file instead of making a post of it.</param>
+    public sealed record UploadItem(string? Token, string? Tags, int Rating, string? Source, long? ParentId, List<long>? Related = null,
+        bool Attach = false, List<long>? Targets = null, string? Label = null);
     public sealed record CommitRequest(List<UploadItem>? Items);
 
     public static void MapCustomUploads(this WebApplication app)
@@ -65,6 +67,7 @@ public static class CustomUploadEndpoints
                 {
                     id = duplicate.PostId,
                     local = duplicate.IsLocal,
+                    extra = duplicate.IsExtra,
                     url = duplicate.IsLocal ? $"/posts/{duplicate.PostId}" : SiteConfig.Url("posts/" + duplicate.PostId),
                 },
             });
@@ -99,6 +102,28 @@ public static class CustomUploadEndpoints
                 if (!CustomPostStore.IsToken(token) || !File.Exists(CustomPostStore.StagedPath(token!)))
                 {
                     results.Add(new { token, error = "The file is no longer staged; add it again." });
+                    continue;
+                }
+
+                if (item.Attach)
+                {
+                    var targets = (item.Targets ?? []).Where(t => t != 0).Distinct().Take(50).ToList();
+                    if (targets.Count == 0)
+                    {
+                        results.Add(new { token, error = "Name the post(s) this file belongs to." });
+                        continue;
+                    }
+                    var notHere = targets.Where(t => store.GetParent(t) is not { IsLocal: true }).ToList();
+                    if (notHere.Count > 0)
+                    {
+                        results.Add(new { token, error = $"Post {string.Join(", ", notHere.Select(m => "#" + m))} is not on this device; a file can only be attached to a downloaded post." });
+                        continue;
+                    }
+                    var attachExt = Path.GetExtension(token!).TrimStart('.');
+                    var attachSize = new FileInfo(CustomPostStore.StagedPath(token!)).Length;
+                    var queuedId = store.QueueAttach(CustomPostStore.StagedPath(token!), attachExt, attachSize, item.Source, item.Label, targets);
+                    results.Add(new { token, id = queuedId });
+                    queued++;
                     continue;
                 }
 
@@ -142,7 +167,17 @@ public static class CustomUploadEndpoints
         {
             var parsed = ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(i => long.TryParse(i, out var n) ? n : (long?)null).Where(n => n is not null).Select(n => n!.Value).Distinct().Take(500).ToList();
-            return Results.Ok(new { items = store.Get(parsed).Select(u => new { id = u.Id, postId = u.PostId, error = u.Error }) });
+            return Results.Ok(new
+            {
+                items = store.Get(parsed).Select(u => new
+                {
+                    id = u.Id,
+                    postId = u.PostId,
+                    error = u.Error,
+                    attach = u.IsAttach,
+                    targets = u.IsAttach && u.PostId is not null ? store.GetLinks(u.Id) : [],
+                }),
+            });
         });
     }
 }

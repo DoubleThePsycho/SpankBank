@@ -297,7 +297,10 @@ public sealed class DownloadedPostSearch
             case "filetype" or "type":
                 return value.Length == 0 ? null : $"d.FileExt = {p(value == "jpeg" ? "jpg" : value)} COLLATE NOCASE";
             case "md5":
-                return value.Length == 0 ? null : $"d.Md5 = {p(value)} COLLATE NOCASE";
+                if (value.Length == 0) return null;
+                var md5 = p(value);
+                // The post's own file, or one of the extra files attached to it.
+                return $"(d.Md5 = {md5} COLLATE NOCASE OR EXISTS (SELECT 1 FROM app.PostExtraFiles x WHERE x.PostId = d.Id AND x.Md5 = {md5} COLLATE NOCASE))";
             case "parent":
             {
                 if (value == "none") return "d.ParentId IS NULL";
