@@ -182,6 +182,17 @@ public static class DatabaseInitializer
         EnsureColumn(connection, "Posts", "FavCount", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(connection, "Posts", "IsDeleted", "INTEGER NOT NULL DEFAULT 0");
 
+        // Posts that belong together without being parent and child (alts of one another, the same set): one row for each direction,
+        // so "the posts related to X" is a single lookup. Either side can be a post of the site or a custom post; the ids need not be on
+        // this device.
+        Execute(connection, """
+            CREATE TABLE IF NOT EXISTS PostLinks (
+                PostId    INTEGER NOT NULL,
+                RelatedId INTEGER NOT NULL,
+                PRIMARY KEY (PostId, RelatedId)
+            ) WITHOUT ROWID;
+            """);
+
         // Where a custom post (one that is not on the site, negative id) came from: the page or message the user got it from.
         EnsureColumn(connection, "Posts", "Source", "TEXT");
 
@@ -338,6 +349,15 @@ public static class DatabaseInitializer
                 PostId      INTEGER,
                 Error       TEXT
             );
+            """);
+
+        // The posts a queued custom upload is related to (copied into device PostLinks when the worker adds the post).
+        Execute(connection, """
+            CREATE TABLE IF NOT EXISTS CustomUploadLinks (
+                UploadId  INTEGER NOT NULL,
+                RelatedId INTEGER NOT NULL,
+                PRIMARY KEY (UploadId, RelatedId)
+            ) WITHOUT ROWID;
             """);
 
         // Why e621 deleted a post (its latest deletion flag), looked up through the API for deleted posts the downloader would

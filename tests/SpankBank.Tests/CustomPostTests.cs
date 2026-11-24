@@ -38,11 +38,11 @@ public class CustomPostTests : IDisposable
     }
 
     /// <summary>Stages a file the way the web app does and queues it; returns the queue id.</summary>
-    private long Queue(byte[] data, string tags = "solo", int rating = 0, string? source = null, long? parent = null, string ext = "png")
+    private long Queue(byte[] data, string tags = "solo", int rating = 0, string? source = null, long? parent = null, string ext = "png", long[]? related = null)
     {
         var path = Path.Combine(_folder, Guid.NewGuid().ToString("N") + "." + ext);
         File.WriteAllBytes(path, data);
-        return _store.Queue(path, ext, data.Length, null, rating, tags, source, parent);
+        return _store.Queue(path, ext, data.Length, null, rating, tags, source, parent, related);
     }
 
     private (long? PostId, string? Error) Result(long queueId)
@@ -196,5 +196,36 @@ public class CustomPostTests : IDisposable
         _store.CleanUp();
 
         Assert.Empty(_store.Get([id]));
+    }
+
+    [Fact]
+    public void A_post_can_be_related_to_several_posts_and_every_one_of_them_lists_it()
+    {
+        // 123 is on this device, 456 is only in the catalog: both are linked, and the links work from either side.
+        _db.Execute(_db.Paths.DeviceDatabasePath, "INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, SavedAt, Status) VALUES (123, '2024-01-01', '2024-01-01', 'dddddddddddddddddddddddddddddddd', 'png', '2026-01-01T00:00:00+00:00', 1);");
+        Queue(Png(5, 5, 20), related: [123, 456]);
+        Queue(Png(5, 5, 21), related: [123, 456, 123]);
+        _store.Process(_media);
+
+        var repository = new DownloadedPostsRepository(_db.Paths.DeviceDatabasePath);
+        Assert.Equal([123L, 456L], repository.GetRelatedIds(-1));
+        Assert.Equal([123L, 456L], repository.GetRelatedIds(-2));
+        Assert.Equal([-2L, -1L], repository.GetRelatedIds(123));
+        Assert.Equal([-2L, -1L], repository.GetRelatedIds(456));
+        Assert.Null(repository.GetPost(-1)!.ParentId); // related is not parent and child
+        Assert.Empty(repository.GetChildIds(123));
+    }
+
+    [Fact]
+    public void Queued_links_are_removed_with_their_finished_upload()
+    {
+        var id = Queue(Png(5, 5, 22), related: [7]);
+        _store.Process(_media);
+        _db.Execute(_db.Paths.AppDatabasePath, $"UPDATE CustomUploads SET AddedAt = '2020-01-01T00:00:00+00:00' WHERE Id = {id};");
+
+        _store.CleanUp();
+
+        Assert.Equal(0, _db.Scalar(_db.Paths.AppDatabasePath, "SELECT COUNT(*) FROM CustomUploadLinks;"));
+        Assert.Equal([7L], new DownloadedPostsRepository(_db.Paths.DeviceDatabasePath).GetRelatedIds(-1)); // the links themselves stay
     }
 }
