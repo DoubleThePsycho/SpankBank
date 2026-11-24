@@ -259,12 +259,41 @@ public sealed partial class PostFetcher : IDisposable
         }
     }
 
-    private async Task TryDownloadPreviewAsync(CatalogPost post, string mediaRoot, CancellationToken cancellationToken)
+    /// <summary>
+    /// Gets one file of a post by its md5 from the site's CDN (the file a replacement made current), next to the post's other files.
+    /// Nothing else is tried: a replaced file is not recoverable from sources or archives the way a deleted post's is.
+    /// </summary>
+    public async Task<FetchOutcome> FetchFileAsync(string md5, string ext, string mediaRoot, CancellationToken cancellationToken)
     {
-        var preview = MediaPaths.Preview(mediaRoot, post.Md5);
+        if (md5.Length != 32 || ext.Length == 0)
+            return new FetchOutcome(FetchResult.NotAvailable, "The catalog has no file for this post.");
+
+        var path = MediaPaths.Original(mediaRoot, md5, ext);
+        if (File.Exists(path) && await Md5OfAsync(path, cancellationToken) == md5)
+            return new FetchOutcome(FetchResult.Downloaded, "Already on disk.");
+
+        var download = await DownloadAsync($"{StaticHost}/data/{md5[..2]}/{md5[2..4]}/{md5}.{ext}", path, md5, jpegOnly: false, StallTimeout, cancellationToken);
+        switch (download.Kind)
+        {
+            case DownloadKind.Ok:
+                await TryDownloadPreviewAsync(md5, mediaRoot, cancellationToken);
+                return new FetchOutcome(FetchResult.Downloaded, $"Downloaded from {SiteConfig.Name}.");
+            case DownloadKind.NotFound:
+                return new FetchOutcome(FetchResult.NotAvailable, $"{SiteConfig.Name} no longer has this file.");
+            default:
+                return new FetchOutcome(FetchResult.Failed, download.Detail);
+        }
+    }
+
+    private Task TryDownloadPreviewAsync(CatalogPost post, string mediaRoot, CancellationToken cancellationToken)
+        => TryDownloadPreviewAsync(post.Md5, mediaRoot, cancellationToken);
+
+    private async Task TryDownloadPreviewAsync(string md5, string mediaRoot, CancellationToken cancellationToken)
+    {
+        var preview = MediaPaths.Preview(mediaRoot, md5);
         if (File.Exists(preview)) return;
 
-        var url = $"{StaticHost}/data/preview/{post.Md5[..2]}/{post.Md5[2..4]}/{post.Md5}.jpg";
+        var url = $"{StaticHost}/data/preview/{md5[..2]}/{md5[2..4]}/{md5}.jpg";
         // The preview is a derived file with its own md5, so it is only checked for being a JPEG.
         await DownloadAsync(url, preview, expectedMd5: null, jpegOnly: true, StallTimeout, cancellationToken);
     }

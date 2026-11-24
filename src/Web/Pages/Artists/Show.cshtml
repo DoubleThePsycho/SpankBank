@@ -5,7 +5,7 @@
     var artist = Model.Artist;
     ViewData["Title"] = artist.Name;
     // A watched artist gets a sidebar with sections (like the settings page); one is shown at a time, picked by ?tab=.
-    if (Model.Watch is not null) ViewData["BodyClass"] = "c-artists a-show artist-shell";
+    if (Model.Watch is not null) ViewData["BodyClass"] = "c-artists a-show side-shell";
     string Hidden(string key) => key == Model.Tab ? "" : "hidden";
     string TabUrl(string key) => $"/artist/{Uri.EscapeDataString(artist.Name)}" + (key == "overview" ? "" : "?tab=" + key);
 }
@@ -60,18 +60,18 @@
         ("characters", $"Characters ({enabledCharacters} / {characters.Count})"),
         ("pools", $"Pools ({Model.WatchedPools.Count})"),
       };
-      <div class="artist-layout">
-        <div class="artist-sidebar"><nav class="artist-nav" aria-label="Artist sections">
+      <div class="side-layout">
+        <div class="side-sidebar"><nav class="side-nav" aria-label="Artist sections">
           <h1 class="category-1"><a href="/posts?tags=@Uri.EscapeDataString(artist.Name)">@artist.Name.Replace('_', ' ')</a></h1>
 
-          <ul class="artist-nav-list">
+          <ul class="side-nav-list">
             @foreach (var (key, label) in tabs)
             {
               <li><a href="@TabUrl(key)" data-section="@key" aria-current="@(key == Model.Tab ? "true" : null)">@label</a></li>
             }
           </ul>
 
-          <form class="artist-nav-select" method="get" action="/artist/@Uri.EscapeDataString(artist.Name)">
+          <form class="side-nav-select" method="get" action="/artist/@Uri.EscapeDataString(artist.Name)">
             <select name="tab" aria-label="Artist section">
               @foreach (var (key, label) in tabs)
               {
@@ -82,7 +82,7 @@
           </form>
         </nav></div>
 
-        <div class="artist-content">
+        <div class="side-content">
           @if (Model.Message is not null) { <div class="notice notice-info">@Model.Message</div> }
           @if (Model.Error is not null) { <div class="notice notice-error">@Model.Error</div> }
 

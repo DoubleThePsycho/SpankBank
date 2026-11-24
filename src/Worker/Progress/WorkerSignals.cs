@@ -14,4 +14,7 @@ public sealed class WorkerSignals
 
     /// <summary>Files the user uploaded for missing posts are waiting to be put in place.</summary>
     public Signal Imports { get; } = new();
+
+    /// <summary>The catalog may have changed the file of posts that are already here (an export was imported).</summary>
+    public Signal Replacements { get; } = new();
 }

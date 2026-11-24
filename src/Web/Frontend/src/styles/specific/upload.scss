@@ -1,6 +1,5 @@
 // /posts/upload: adding posts that are not on the site. The idea follows e621ng's uploader; the styles are ours.
 .upload-page {
-  max-width: 60rem;
 
   .hint { max-width: none; color: themed("color-text-muted"); }
   .input { margin: 0 0 0.75rem; }
@@ -38,14 +37,28 @@
     .subtitle { color: themed("color-text-muted"); font-weight: normal; }
   }
 
+  // The files' shared settings use the width: as many columns as fit.
   .upload-defaults {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+    gap: 0 1.5rem;
     padding: 0.5rem 0.75rem;
     margin-bottom: 1rem;
     background: themed("color-section");
     @include st-radius;
-    h2 { margin: 0 0 0.5rem; font-size: 1.1em; }
+    h2 { grid-column: 1 / -1; margin: 0 0 0.5rem; font-size: 1.1em; }
     input[type="text"] { width: 100%; }
   }
+
+  .upload-links {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    textarea { flex: 1 1 auto; min-width: 0; min-height: 2rem; height: 2rem; resize: vertical; }
+  }
+  .upload-links-hint { margin: 0.25rem 0 1rem; }
+
+  .side-nav .hint { margin: 0; }
 
   .upload-ratings {
     display: flex;
@@ -54,7 +67,8 @@
     label { font-weight: normal; display: inline-flex; align-items: center; gap: 0.35rem; }
   }
 
-  .upload-rows { display: flex; flex-flow: column; gap: 0.75rem; }
+  // Two or more cards side by side when the page is wide enough.
+  .upload-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr)); gap: 0.75rem; align-items: start; }
 
   .upload-row {
     display: grid;
