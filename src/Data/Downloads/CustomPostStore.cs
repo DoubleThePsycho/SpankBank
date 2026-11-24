@@ -8,10 +8,15 @@ namespace SpankBank.Data.Downloads;
 
 /// <summary>One row of <c>CustomUploads</c>: a file the user added as a post that is not on the site.</summary>
 public sealed record CustomUpload(long Id, string StagedPath, string Ext, long FileSize, string? FileName, int Rating, string Tags,
-    string? Source, long? ParentId, long? PostId, string? Error);
+    string? Source, long? ParentId, long? PostId, string? Error, int Kind = 0, string? Label = null)
+{
+    /// <summary>The file is added to existing posts as an extra file instead of becoming a post (<see cref="CustomPostStore.KindAttach"/>).</summary>
+    public bool IsAttach => Kind == CustomPostStore.KindAttach;
+}
 
-/// <summary>A post that already holds the same file. <paramref name="IsLocal"/>: it is on this device; otherwise only in the catalog.</summary>
-public sealed record DuplicateOf(long PostId, bool IsLocal);
+/// <summary>A post that already holds the same file. <paramref name="IsLocal"/>: it is on this device; otherwise only in the catalog.
+/// <paramref name="IsExtra"/>: the file is an extra file of that post, not its own.</summary>
+public sealed record DuplicateOf(long PostId, bool IsLocal, bool IsExtra = false);
 
 /// <summary>What the upload form copies from the post a new file is a version of.</summary>
 public sealed record ParentInfo(long Id, string Tags, int Rating, string? Source, int? Width, int? Height, string? Md5, string? Ext, bool IsLocal);
@@ -32,13 +37,18 @@ public sealed class CustomPostStore
     private static readonly TimeSpan StagedKeep = TimeSpan.FromDays(1);
     private static readonly TimeSpan DoneKeep = TimeSpan.FromDays(1);
 
+    public const int KindPost = 0;
+    public const int KindAttach = 1;
+
     private readonly DatabasePaths _paths;
     private readonly DownloadStore _store;
+    private readonly ExtraFilesStore _extras;
 
     public CustomPostStore(DatabasePaths paths, DownloadStore store)
     {
         _paths = paths;
         _store = store;
+        _extras = new ExtraFilesStore(paths);
     }
 
     public static bool IsToken(string? token) => token is not null && TokenPattern.IsMatch(token);
@@ -89,6 +99,52 @@ public sealed class CustomPostStore
         return id;
     }
 
+    /// <summary>Queues a file to be added to existing posts as an extra file (they keep their own file and their tags).</summary>
+    public long QueueAttach(string stagedPath, string ext, long size, string? source, string? label, IReadOnlyCollection<long> postIds)
+    {
+        using var connection = OpenApp();
+        using var transaction = connection.BeginTransaction();
+        using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = """
+            INSERT INTO CustomUploads (StagedPath, Ext, FileSize, Rating, Tags, Source, Label, Kind, AddedAt)
+            VALUES ($path, $ext, $size, 0, '', $source, $label, 1, $now);
+            SELECT last_insert_rowid();
+            """;
+        cmd.Parameters.AddWithValue("$path", stagedPath);
+        cmd.Parameters.AddWithValue("$ext", ext);
+        cmd.Parameters.AddWithValue("$size", size);
+        cmd.Parameters.AddWithValue("$source", string.IsNullOrWhiteSpace(source) ? DBNull.Value : source.Trim());
+        cmd.Parameters.AddWithValue("$label", string.IsNullOrWhiteSpace(label) ? DBNull.Value : label.Trim());
+        cmd.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("o"));
+        var id = Convert.ToInt64(cmd.ExecuteScalar());
+
+        foreach (var postId in postIds.Distinct())
+        {
+            using var link = connection.CreateCommand();
+            link.Transaction = transaction;
+            link.CommandText = "INSERT OR IGNORE INTO CustomUploadLinks (UploadId, RelatedId) VALUES ($upload, $post);";
+            link.Parameters.AddWithValue("$upload", id);
+            link.Parameters.AddWithValue("$post", postId);
+            link.ExecuteNonQuery();
+        }
+        transaction.Commit();
+        return id;
+    }
+
+    /// <summary>The posts an upload was queued for (what it is related to, or the posts it is attached to).</summary>
+    public IReadOnlyList<long> GetLinks(long uploadId)
+    {
+        using var connection = OpenApp();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT RelatedId FROM CustomUploadLinks WHERE UploadId = $id ORDER BY RelatedId;";
+        cmd.Parameters.AddWithValue("$id", uploadId);
+        using var reader = cmd.ExecuteReader();
+        var ids = new List<long>();
+        while (reader.Read()) ids.Add(reader.GetInt64(0));
+        return ids;
+    }
+
     public IReadOnlyList<CustomUpload> Get(IReadOnlyCollection<long> ids)
     {
         if (ids.Count == 0) return [];
@@ -118,7 +174,9 @@ public sealed class CustomPostStore
         using var catalog = server.CreateCommand();
         catalog.CommandText = "SELECT Id FROM Posts WHERE Md5 = $md5 LIMIT 1;";
         catalog.Parameters.AddWithValue("$md5", md5);
-        return catalog.ExecuteScalar() is long online ? new DuplicateOf(online, IsLocal: false) : null;
+        if (catalog.ExecuteScalar() is long online) return new DuplicateOf(online, IsLocal: false);
+
+        return _extras.PostsOf(md5) is { Count: > 0 } attached ? new DuplicateOf(attached[0], IsLocal: true, IsExtra: true) : null;
     }
 
     /// <summary>What to copy from a post a new file is a version of: the local copy if the device has it, else the catalog's. Null when neither knows the id.</summary>
@@ -159,9 +217,12 @@ public sealed class CustomPostStore
                 if (!File.Exists(item.StagedPath)) { Fail(item.Id, "The uploaded file is gone."); continue; }
 
                 var md5 = Md5Of(item.StagedPath);
-                if (FindDuplicate(md5) is { } duplicate)
+                var duplicate = FindDuplicate(md5);
+                // An extra file the user attaches again (to more posts) is fine; anything else that already exists is refused.
+                if (duplicate is not null && !(item.IsAttach && duplicate.IsExtra))
                 {
-                    Fail(item.Id, duplicate.IsLocal ? $"Already on this device as post #{duplicate.PostId}." : $"Already on the site as post #{duplicate.PostId}.");
+                    Fail(item.Id, duplicate.IsExtra ? $"Already attached to post #{duplicate.PostId} as an extra file."
+                        : duplicate.IsLocal ? $"Already on this device as post #{duplicate.PostId}." : $"Already on the site as post #{duplicate.PostId}.");
                     File.Delete(item.StagedPath);
                     continue;
                 }
@@ -174,6 +235,17 @@ public sealed class CustomPostStore
 
                 var size = ImageSize(destination);
                 MakePreview(destination, item.Ext, MediaPaths.Preview(mediaRoot, md5));
+
+                if (item.IsAttach)
+                {
+                    var targets = GetLinks(item.Id).Where(IsLocalPost).ToList();
+                    if (targets.Count == 0) { Fail(item.Id, "None of the posts is on this device."); File.Delete(item.StagedPath); continue; }
+                    _extras.Attach(new ExtraFile(md5, item.Ext, size?.Width, size?.Height, item.FileSize, item.Source, item.Label), targets);
+                    Done(item.Id, targets[0]);
+                    File.Delete(item.StagedPath);
+                    added++;
+                    continue;
+                }
 
                 var postId = InsertPost(item, md5, size);
                 LinkPost(item.Id, postId);
@@ -221,7 +293,7 @@ public sealed class CustomPostStore
 
     // ------------------------------------------------------------------ internals
 
-    private const string Select = "SELECT Id, StagedPath, Ext, FileSize, FileName, Rating, Tags, Source, ParentId, PostId, Error FROM CustomUploads";
+    private const string Select = "SELECT Id, StagedPath, Ext, FileSize, FileName, Rating, Tags, Source, ParentId, PostId, Error, Kind, Label FROM CustomUploads";
 
     private List<CustomUpload> Pending()
     {
@@ -250,7 +322,8 @@ public sealed class CustomPostStore
             rows.Add(new CustomUpload(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetInt64(3),
                 reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetInt32(5), reader.GetString(6),
                 reader.IsDBNull(7) ? null : reader.GetString(7), reader.IsDBNull(8) ? null : reader.GetInt64(8),
-                reader.IsDBNull(9) ? null : reader.GetInt64(9), reader.IsDBNull(10) ? null : reader.GetString(10)));
+                reader.IsDBNull(9) ? null : reader.GetInt64(9), reader.IsDBNull(10) ? null : reader.GetString(10),
+                reader.GetInt32(11), reader.IsDBNull(12) ? null : reader.GetString(12)));
         return rows;
     }
 
@@ -281,6 +354,16 @@ public sealed class CustomPostStore
         cmd.Parameters.AddWithValue("$source", (object?)item.Source ?? DBNull.Value);
         cmd.ExecuteNonQuery();
         return id;
+    }
+
+    private bool IsLocalPost(long id)
+    {
+        using var device = new SqliteConnection($"Data Source={_paths.DeviceDatabasePath};Mode=ReadOnly");
+        device.Open();
+        using var cmd = device.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM Posts WHERE Id = $id AND SavedAt IS NOT NULL;";
+        cmd.Parameters.AddWithValue("$id", id);
+        return cmd.ExecuteScalar() is not null;
     }
 
     /// <summary>Copies the upload's related posts into device PostLinks, both directions. Safe to repeat.</summary>

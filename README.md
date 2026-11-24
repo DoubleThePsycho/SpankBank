@@ -58,7 +58,9 @@ It runs as a small Docker stack on a home server or any always-on machine:
   Artist and pool lists have a *Local* (your watches) and an *Online* (the whole site) view.
 - **Favorites with nested folders**, a star on every post, and a favorites listing you can search.
 - **Blacklist** in e621 syntax: matching posts are never downloaded and are hidden in your listings.
-- **Your own posts.** Files that are not on the site (an artist's work from somewhere else) can be added on the Upload page, with
+- **Extra files.** An artist's paid or off-site versions of an image you already have can be added to its post on the Upload page
+  (one file to several posts if you like): the post keeps its own file and tags, and the post page switches between the files.
+- **Your own posts.** Files that are not on the site and belong to no post you have can be added on the Upload page, with
   tags from the catalog, a rating, a source and, optionally, the post they are a better version of (its tags are copied and the
   new post becomes its child) and any number of posts they are related to (alts). They get negative ids, belong to no watch and are never counted as strays.
 - **Delete mode and a rubbish bin.** Deleted posts are kept for 30 days and are never downloaded again. *Stray* posts

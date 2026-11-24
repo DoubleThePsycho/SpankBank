@@ -351,7 +351,35 @@ public static class DatabaseInitializer
             );
             """);
 
+        // Extra files of posts: alternative versions the user added to a post that is not theirs to replace (the post keeps its own
+        // md5). One row per file however many posts it belongs to. Application state, because the web app edits it (detach).
+        Execute(connection, """
+            CREATE TABLE IF NOT EXISTS ExtraFiles (
+                Md5      TEXT PRIMARY KEY,
+                Ext      TEXT NOT NULL,
+                Width    INTEGER,
+                Height   INTEGER,
+                FileSize INTEGER,
+                Source   TEXT,
+                Label    TEXT,
+                AddedAt  TEXT NOT NULL
+            );
+            """);
+        Execute(connection, """
+            CREATE TABLE IF NOT EXISTS PostExtraFiles (
+                PostId   INTEGER NOT NULL,
+                Md5      TEXT    NOT NULL,
+                Position INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (PostId, Md5)
+            ) WITHOUT ROWID;
+            """);
+        Execute(connection, "CREATE INDEX IF NOT EXISTS IX_PostExtraFiles_Md5 ON PostExtraFiles (Md5);");
+
         // The posts a queued custom upload is related to (copied into device PostLinks when the worker adds the post).
+        // Kind 0 = a new post (the links are the posts it is related to), 1 = an extra file for existing posts (the links are those posts).
+        EnsureColumn(connection, "CustomUploads", "Kind", "INTEGER NOT NULL DEFAULT 0");
+        EnsureColumn(connection, "CustomUploads", "Label", "TEXT");
+
         Execute(connection, """
             CREATE TABLE IF NOT EXISTS CustomUploadLinks (
                 UploadId  INTEGER NOT NULL,
