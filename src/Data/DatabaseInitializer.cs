@@ -196,6 +196,15 @@ public static class DatabaseInitializer
         // Where a custom post (one that is not on the site, negative id) came from: the page or message the user got it from.
         EnsureColumn(connection, "Posts", "Source", "TEXT");
 
+        // The picture hash of every image file on this device (a post's own file or an extra file), by md5: what the upload page's
+        // "looks like" lookup compares against. Hash is NULL for a file that could not be read as an image, so it is not tried again.
+        Execute(connection, """
+            CREATE TABLE IF NOT EXISTS ImageHashes (
+                Md5  TEXT NOT NULL PRIMARY KEY,
+                Hash INTEGER
+            ) WITHOUT ROWID;
+            """);
+
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_DevicePosts_SavedAt ON Posts (SavedAt);");
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_DevicePosts_Status ON Posts (Status);");
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_DevicePosts_Md5 ON Posts (Md5);");

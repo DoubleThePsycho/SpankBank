@@ -7,6 +7,7 @@ const EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "webp", "webm", "mp4", 
 const PARALLEL = 2;
 
 interface Duplicate { id: number; local: boolean; extra?: boolean; url: string; }
+interface Similar { id: number; similarity: number; width: number | null; height: number | null; extra: boolean; preview: string; }
 interface ParentInfo { id: number; tags: string; rating: number; source: string | null; width: number | null; height: number | null; local: boolean; preview: string | null; }
 
 interface Row {
@@ -28,6 +29,7 @@ interface Row {
   targets: ParentInfo[];
   targetsSeq: number;
   targetsProblem: boolean;  // a post id is not usable (unknown, or not downloaded)
+  similar?: Similar[];      // downloaded posts that look like this file
   attachedTo?: number[];
   dims?: { width: number; height: number };
   tagsEdited: boolean;
@@ -242,6 +244,7 @@ function init (root: HTMLElement) {
       row.token = body.token;
       row.duplicate = body.duplicate ?? undefined;
       if (!row.file) showFetched(row, body);
+      if (!row.duplicate) void lookUpSimilar(row);
     } catch (error) {
       row.failed = error instanceof Error ? error.message : String(error);
     }
@@ -279,6 +282,72 @@ function init (root: HTMLElement) {
     } else {
       thumb.textContent = body.ext.toUpperCase();
     }
+  }
+
+  // ------------------------------------------------------------------ looks like
+
+  /** Downloaded posts whose pictures resemble this file. Picking one fills in the row: the post to add the file to (attach), or the post it is a version of (new post). */
+  async function lookUpSimilar (row: Row) {
+    if (!row.token) return;
+    const box = q(row.el, ".upload-similar");
+    const list = q(row.el, ".upload-similar-list");
+    try {
+      const response = await fetch(`/posts/upload/similar/${row.token}`);
+      if (!response.ok) return;
+      const body = await response.json() as { items: Similar[]; indexed: boolean };
+      row.similar = body.items;
+      list.textContent = "";
+      if (body.items.length === 0) {
+        box.hidden = !!body.indexed;
+        if (!body.indexed) list.textContent = "the picture index is still being built; try again later.";
+        return;
+      }
+      box.hidden = false;
+      for (const item of body.items) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "upload-similar-item";
+        button.dataset.postId = String(item.id);
+        const img = document.createElement("img");
+        img.src = item.preview;
+        img.alt = "";
+        img.addEventListener("error", () => img.remove());
+        const text = document.createElement("span");
+        const size = item.width && item.height ? ` · ${item.width}×${item.height}${row.dims ? (row.dims.width * row.dims.height > item.width * item.height ? ", this file is larger" : ", this file is not larger") : ""}` : "";
+        text.textContent = `#${item.id} · ${item.similarity}%${size}`;
+        text.title = item.extra ? "Matches an extra file of this post" : "Matches this post's own file";
+        button.append(img, text);
+        button.addEventListener("click", () => pickSimilar(row, item.id));
+        list.append(button);
+      }
+      markPicked(row);
+    } catch {
+      // the suggestions are a convenience: the row works without them
+    }
+  }
+
+  function pickSimilar (row: Row, id: number) {
+    if (mode() === "attach") {
+      const field = q<HTMLInputElement>(row.el, ".upload-targets-ids");
+      const ids = parseIds(field.value);
+      const at = ids.indexOf(String(id));
+      if (at >= 0) ids.splice(at, 1); else ids.push(String(id));
+      field.value = ids.join(" ");
+      row.targetsEdited = true;
+      void lookUpTargets(row).then(() => markPicked(row));
+    } else {
+      const field = q<HTMLInputElement>(row.el, ".upload-parent-id");
+      field.value = String(id);
+      void lookUpParent(row, String(id)).then(() => markPicked(row));
+    }
+    markPicked(row);
+  }
+
+  function markPicked (row: Row) {
+    const picked = new Set(mode() === "attach"
+      ? parseIds(q<HTMLInputElement>(row.el, ".upload-targets-ids").value)
+      : [q<HTMLInputElement>(row.el, ".upload-parent-id").value.trim()]);
+    row.el.querySelectorAll<HTMLElement>(".upload-similar-item").forEach((item) => item.classList.toggle("is-picked", picked.has(item.dataset.postId ?? "")));
   }
 
   // ------------------------------------------------------------------ defaults and parents

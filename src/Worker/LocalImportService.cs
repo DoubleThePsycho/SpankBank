@@ -47,6 +47,7 @@ public sealed class LocalImportService : BackgroundService
                     _progress.ForgetRecent();
                 }
                 _custom.CleanUp();
+                if (saved > 0 || customAdded > 0) _signals.Hashes.Notify();
                 await _signals.Imports.WaitAsync(RetryInterval, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
