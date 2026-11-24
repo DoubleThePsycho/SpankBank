@@ -179,6 +179,9 @@ public sealed class CustomPostStore
         return _extras.PostsOf(md5) is { Count: > 0 } attached ? new DuplicateOf(attached[0], IsLocal: true, IsExtra: true) : null;
     }
 
+    /// <summary>The posts that have a file (by md5) as an extra file.</summary>
+    public IReadOnlyList<long> ExtraPostsOf(string md5) => _extras.PostsOf(md5);
+
     /// <summary>What to copy from a post a new file is a version of: the local copy if the device has it, else the catalog's. Null when neither knows the id.</summary>
     public ParentInfo? GetParent(long id)
     {
