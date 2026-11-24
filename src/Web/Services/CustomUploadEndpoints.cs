@@ -12,6 +12,7 @@ public static class CustomUploadEndpoints
     public sealed record UploadItem(string? Token, string? Tags, int Rating, string? Source, long? ParentId, List<long>? Related = null,
         bool Attach = false, List<long>? Targets = null, string? Label = null);
     public sealed record CommitRequest(List<UploadItem>? Items);
+    public sealed record UrlRequest(string? Url);
 
     public static void MapCustomUploads(this WebApplication app)
     {
@@ -56,21 +57,38 @@ public static class CustomUploadEndpoints
                 throw;
             }
 
-            var duplicate = store.FindDuplicate(md5);
-            return Results.Ok(new
+            return StagedResult(store, token, md5, size, ext, fileName);
+        });
+
+        // A link to a file (copied from a site that serves it without a login): the server fetches it into the same staging folder.
+        // Only public addresses are contacted (see RemoteFileFetcher); the answer is the same as for an uploaded file.
+        app.MapPost("/posts/upload/url", async (UrlRequest body, RemoteFileFetcher fetcher, CustomPostStore store, CancellationToken cancel) =>
+        {
+            if (string.IsNullOrWhiteSpace(body.Url)) return Results.Json(new { error = "Paste a link." }, statusCode: 400);
+            try
             {
-                token,
-                md5,
-                size,
-                ext,
-                duplicate = duplicate is null ? null : new
-                {
-                    id = duplicate.PostId,
-                    local = duplicate.IsLocal,
-                    extra = duplicate.IsExtra,
-                    url = duplicate.IsLocal ? $"/posts/{duplicate.PostId}" : SiteConfig.Url("posts/" + duplicate.PostId),
-                },
-            });
+                var file = await fetcher.FetchAsync(body.Url, SpankBankPaths.Current.UploadsDir, cancel);
+                return StagedResult(store, file.Token, file.Md5, file.Size, file.Ext, file.Name);
+            }
+            catch (RemoteFetchException ex)
+            {
+                return Results.Json(new { error = ex.Message }, statusCode: 400);
+            }
+        });
+
+        // A staged file, for the page's preview of a file that came from a link (the browser has no copy of it). Only names the staging
+        // step made are served, and only from the staging folder.
+        app.MapGet("/posts/upload/staged/{token}", (string token) =>
+        {
+            if (!CustomPostStore.IsToken(token)) return Results.NotFound();
+            var path = CustomPostStore.StagedPath(token);
+            if (!File.Exists(path)) return Results.NotFound();
+            var type = Path.GetExtension(token).TrimStart('.') switch
+            {
+                "jpg" => "image/jpeg", "png" => "image/png", "gif" => "image/gif", "webp" => "image/webp",
+                "webm" => "video/webm", "mp4" => "video/mp4", _ => "application/octet-stream",
+            };
+            return Results.File(path, type, enableRangeProcessing: true);
         });
 
         // What the form copies from the post a file is a version of: its tags, rating and source, and how big it is.
@@ -178,6 +196,26 @@ public static class CustomUploadEndpoints
                     targets = u.IsAttach && u.PostId is not null ? store.GetLinks(u.Id) : [],
                 }),
             });
+        });
+    }
+
+    private static IResult StagedResult(CustomPostStore store, string token, string md5, long size, string ext, string? name)
+    {
+        var duplicate = store.FindDuplicate(md5);
+        return Results.Ok(new
+        {
+            token,
+            md5,
+            size,
+            ext,
+            name,
+            duplicate = duplicate is null ? null : new
+            {
+                id = duplicate.PostId,
+                local = duplicate.IsLocal,
+                extra = duplicate.IsExtra,
+                url = duplicate.IsLocal ? $"/posts/{duplicate.PostId}" : SiteConfig.Url("posts/" + duplicate.PostId),
+            },
         });
     }
 }
