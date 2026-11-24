@@ -423,7 +423,8 @@ public sealed class CustomPostStore
         return Convert.ToHexStringLower(MD5.HashData(stream));
     }
 
-    private static (int Width, int Height)? ImageSize(string path)
+    /// <summary>Width and height of an image file from its header (no full decode); null for anything that is not an image.</summary>
+    public static (int Width, int Height)? ImageSize(string path)
     {
         try
         {

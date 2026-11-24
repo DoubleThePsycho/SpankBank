@@ -91,7 +91,7 @@ public static class CustomUploadEndpoints
             return Results.File(path, type, enableRangeProcessing: true);
         });
 
-        // "Looks like": downloaded posts whose pictures resemble a staged file (picture hash, see SimilarImages). A separate call from the
+        // "Similar": downloaded posts whose pictures resemble a staged file (picture hash, see SimilarImages). A separate call from the
         // staging so the row appears at once and the suggestions follow; hashing a big image takes a moment.
         app.MapGet("/posts/upload/similar/{token}", async (string token, SimilarImages similar, CancellationToken cancel) =>
         {
@@ -227,6 +227,8 @@ public static class CustomUploadEndpoints
     private static IResult StagedResult(CustomPostStore store, string token, string md5, long size, string ext, string? name)
     {
         var duplicate = store.FindDuplicate(md5);
+        // The resolution comes from the file's header, so a page with a thousand rows need not decode a thousand pictures to compare sizes.
+        var dims = SimilarImages.CanHash(ext) ? CustomPostStore.ImageSize(CustomPostStore.StagedPath(token)) : null;
         return Results.Ok(new
         {
             token,
@@ -234,6 +236,8 @@ public static class CustomUploadEndpoints
             size,
             ext,
             name,
+            width = dims?.Width,
+            height = dims?.Height,
             duplicate = duplicate is null ? null : new
             {
                 id = duplicate.PostId,

@@ -2,11 +2,11 @@ using Microsoft.Data.Sqlite;
 
 namespace SpankBank.Data.Downloads;
 
-/// <summary>A downloaded post holding a picture that looks like an uploaded one. <paramref name="Md5"/> is the matching file (the post's own, or an extra file).</summary>
+/// <summary>A downloaded post holding a picture that is similar to an uploaded one. <paramref name="Md5"/> is the matching file (the post's own, or an extra file).</summary>
 public sealed record SimilarPost(long PostId, int Distance, string Md5, string Ext, int? Width, int? Height, bool IsExtra);
 
 /// <summary>
-/// "Looks like": keeps a picture hash (<see cref="ImageHash"/>) for every image file on this device and finds the ones near the hash of an
+/// "Similar": keeps a picture hash (<see cref="ImageHash"/>) for every image file on this device and finds the ones near the hash of an
 /// uploaded file. The worker fills the table (<see cref="IndexMissing"/>, from the small previews, so a pass over the whole library is
 /// cheap); the web app asks <see cref="Find"/>, which compares against all hashes held in memory (a quarter of a million 64-bit numbers
 /// take a few milliseconds).
@@ -167,7 +167,7 @@ public sealed class SimilarImages
         }
     }
 
-    /// <summary>How many files have a hash (what "looks like" can find); the web app uses it to say the index is still being built.</summary>
+    /// <summary>How many files have a hash (what the similar lookup can find); the web app uses it to say the index is still being built.</summary>
     public int IndexedCount() => Hashes().Length;
 
     private SqliteConnection OpenDevice(bool write)
