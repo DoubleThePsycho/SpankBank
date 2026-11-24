@@ -46,6 +46,7 @@ export default defineConfig({
         settings: `${root}src/settings.ts`,
         flash: `${root}src/flash.ts`,
         importer: `${root}src/importer.ts`,
+        upload: `${root}src/upload.ts`,
       },
       output: {
         entryFileNames: "[name].js",

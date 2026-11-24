@@ -182,6 +182,9 @@ public static class DatabaseInitializer
         EnsureColumn(connection, "Posts", "FavCount", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(connection, "Posts", "IsDeleted", "INTEGER NOT NULL DEFAULT 0");
 
+        // Where a custom post (one that is not on the site, negative id) came from: the page or message the user got it from.
+        EnsureColumn(connection, "Posts", "Source", "TEXT");
+
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_DevicePosts_SavedAt ON Posts (SavedAt);");
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_DevicePosts_Status ON Posts (Status);");
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_DevicePosts_Md5 ON Posts (Md5);");
@@ -315,6 +318,25 @@ public static class DatabaseInitializer
                 FileName   TEXT,
                 AddedAt    TEXT    NOT NULL,
                 Error      TEXT
+            );
+            """);
+
+        // Posts the user adds that are not on the site (negative ids): the web app stages the file and adds a row with what the user
+        // entered, the worker files it, gives it the next negative id and sets PostId. Error is set when the file cannot be used.
+        Execute(connection, """
+            CREATE TABLE IF NOT EXISTS CustomUploads (
+                Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                StagedPath  TEXT    NOT NULL,
+                Ext         TEXT    NOT NULL,
+                FileSize    INTEGER NOT NULL,
+                FileName    TEXT,
+                Rating      INTEGER NOT NULL DEFAULT 0,
+                Tags        TEXT    NOT NULL DEFAULT '',
+                Source      TEXT,
+                ParentId    INTEGER,
+                AddedAt     TEXT    NOT NULL,
+                PostId      INTEGER,
+                Error       TEXT
             );
             """);
 

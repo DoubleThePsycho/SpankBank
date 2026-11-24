@@ -1,0 +1,75 @@
+@page "/posts/upload"
+@model SpankBank.Web.Pages.Posts.UploadModel
+@* The idea (drop zone, previews, a parent post field) follows e621ng's uploader (app/views/uploads/new.html.erb); the markup is ours. *@
+@{
+    ViewData["Title"] = "Upload";
+    ViewData["BodyClass"] = "c-custom-upload a-new";
+}
+@section SecondaryNav {
+  <partial name="_AreaNav" model='"posts"' />
+}
+<div id="c-custom-upload" class="container-fluid"><div id="a-new" class="upload-page">
+  <h1>Upload</h1>
+  <p class="hint">Adds posts that are not on @SpankBank.Core.SiteConfig.Name, such as an artist's work from somewhere else. They get negative ids, stay out of the stray posts and belong to no watch.
+    Tags have to exist in the @SpankBank.Core.SiteConfig.Name catalog. A file that is a better version of an existing post can name it as its parent: the tags are copied from it.</p>
+
+  <div id="upload-app" data-upload-app>
+    <label class="upload-drop" id="upload-drop" for="upload-files">
+      <input type="file" id="upload-files" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/webm,video/mp4,.png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.swf">
+      <span class="title">Choose images or videos to add</span>
+      <span class="subtitle"><u>Browse for files</u> or drag and drop</span>
+    </label>
+
+    <section class="upload-defaults">
+      <h2>For every file</h2>
+      <div class="input">
+        <label for="upload-tags">Tags</label>
+        <textarea id="upload-tags" rows="3" spellcheck="false" autocomplete="off" data-autocomplete="tag-edit" placeholder="artist_name character_name solo"></textarea>
+        <p class="hint">Files whose own tags you have not changed follow this box. A file with a parent gets the parent's tags and these.</p>
+      </div>
+      <div class="input">
+        <label>Rating</label>
+        <div class="upload-ratings">
+          <label><input type="radio" name="upload-rating" value="0" checked> Safe</label>
+          <label><input type="radio" name="upload-rating" value="1"> Questionable</label>
+          <label><input type="radio" name="upload-rating" value="2"> Explicit</label>
+        </div>
+      </div>
+      <div class="input">
+        <label for="upload-source">Source</label>
+        <input type="text" id="upload-source" autocomplete="off" placeholder="Where the file came from (a link or a name)">
+      </div>
+    </section>
+
+    <div id="upload-rows" class="upload-rows"></div>
+
+    <div class="upload-actions">
+      <button type="button" class="st-button primary" id="upload-submit" disabled>Add posts</button>
+      <span id="upload-summary" class="upload-summary"></span>
+    </div>
+  </div>
+</div></div>
+
+<template id="upload-row-template">
+  <article class="upload-row">
+    <div class="upload-thumb"></div>
+    <div class="upload-body">
+      <div class="upload-head">
+        <strong class="upload-name"></strong>
+        <span class="upload-meta"></span>
+        <button type="button" class="st-button upload-remove">Remove</button>
+      </div>
+      <div class="upload-notice" hidden></div>
+      <div class="upload-version">
+        <label>Version of post # <input type="text" class="upload-parent-id" inputmode="numeric" autocomplete="off" placeholder="optional"></label>
+        <span class="upload-parent-info"></span>
+      </div>
+      <div class="input"><textarea class="upload-row-tags" rows="2" spellcheck="false" autocomplete="off" data-autocomplete="tag-edit" aria-label="Tags"></textarea></div>
+      <div class="upload-fields">
+        <select class="upload-row-rating" aria-label="Rating"><option value="0">Safe</option><option value="1">Questionable</option><option value="2">Explicit</option></select>
+        <input type="text" class="upload-row-source" autocomplete="off" placeholder="Source" aria-label="Source">
+      </div>
+    </div>
+  </article>
+</template>
+<script type="module" src="~/dist/upload.js" asp-append-version="true"></script>

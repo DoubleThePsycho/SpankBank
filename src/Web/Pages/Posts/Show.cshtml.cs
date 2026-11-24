@@ -66,6 +66,10 @@ public class ShowModel : PageModel
 
     public DownloadedPostDetail Post { get; private set; } = null!;
     public PostCatalogExtras? Extras { get; private set; }
+
+    /// <summary>The post's sources: the catalog's for a post of the site, the ones the user entered for their own.</summary>
+    public IReadOnlyList<string> Sources
+        => Post.IsCustom ? Post.Source?.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [] : Extras?.Sources ?? [];
     public IReadOnlyList<(string CssName, string Header, IReadOnlyList<TagInfo> Tags)> TagGroups { get; private set; } = [];
     public IReadOnlyList<long> ChildIds { get; private set; } = [];
     public bool ParentIsLocal { get; private set; }

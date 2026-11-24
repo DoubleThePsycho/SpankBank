@@ -5,7 +5,7 @@
     var path = Context.Request.Path.Value ?? "";
     (string Text, string Url)[] items = Model switch
     {
-        "posts" => [("Listing", "/posts"), ("Favorites", "/posts/favorites"), ("Bin", "/bin")],
+        "posts" => [("Listing", "/posts"), ("Favorites", "/posts/favorites"), ("Upload", "/posts/upload"), ("Bin", "/bin")],
         "status" => [("Overview", "/status"), ("Downloads", "/status/downloads")],
         "tags" => [("Tags", "/tags"), ("Searches", "/tags/searches")],
         "artists" => [("Local", "/artists/local"), ("Online", "/artists/online")],
