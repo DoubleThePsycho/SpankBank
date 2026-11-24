@@ -1,0 +1,41 @@
+@model SpankBank.Web.Pages.Artists.ShowModel
+@using SpankBank.Core.Models
+@{ var artist = Model.Artist; }
+    <table class="striped artist-info-table">
+      <tbody>
+        <tr><th>Other names:</th><td>@(artist.OtherNames.Count == 0 ? "-" : string.Join(", ", artist.OtherNames))</td></tr>
+        <tr><th>Posts online:</th><td>@artist.PostCount.ToString("N0") (<a href="@(SiteConfig.Url("posts?tags=" + Uri.EscapeDataString(artist.Name)))" rel="nofollow noopener">view</a>, <a href="@(SiteConfig.Url("artists/show_or_new?name=" + Uri.EscapeDataString(artist.Name)))" rel="nofollow noopener">artist page</a>)</td></tr>
+        <tr><th>Posts local:</th><td>@Model.DownloadedCount.ToString("N0") @if (Model.DownloadedCount > 0) { <text>(<a href="/posts?tags=@Uri.EscapeDataString(artist.Name)">view</a>)</text> }</td></tr>
+        @if (Model.Watch is { } statsWatch)
+        {
+          <tr>
+            <th>Post stats:</th>
+            <td>
+              <span class="post-stats">
+                <span class="count-db" title="Posts in the @SiteConfig.Name exports"><svg-icon name="database" width="16" height="16" /> @(statsWatch.Matched ? statsWatch.MatchCount.ToString("N0") : "-") <span class="stat-label">in the exports</span></span>
+                <span class="count-downloaded" title="Downloaded from @SiteConfig.Name"><svg-icon name="download" width="16" height="16" /> @Model.Stats.Downloaded.ToString("N0") <span class="stat-label">downloaded</span></span>
+                <span class="count-restored" title="Restored from a source site or the Wayback Machine"><svg-icon name="history" width="16" height="16" /> @Model.Stats.Restored.ToString("N0") <span class="stat-label">restored</span></span>
+                <span class="count-lost" title="Deleted on @SiteConfig.Name and not recoverable. Click to see them and add your own files"><a href="/artist/@Uri.EscapeDataString(artist.Name)/missing"><svg-icon name="skull" width="16" height="16" /> @Model.Stats.Lost.ToString("N0") <span class="stat-label">lost</span></a></span>
+                <span class="count-pending" title="Still to be fetched: not tried yet or waiting for a retry. Click to see them and add your own files"><a href="/artist/@Uri.EscapeDataString(artist.Name)/missing"><svg-icon name="hourglass" width="16" height="16" /> @Model.Stats.Pending.ToString("N0") <span class="stat-label">pending</span></a></span>
+              </span>
+            </td>
+          </tr>
+        }
+        <tr>
+          <th>Watching:</th>
+          <td>
+            @if (Model.Watch is { } watch)
+            {
+              <text>@(watch.Enabled ? "Enabled" : "Not enabled"): @(watch.Matched ? $"{watch.MatchText} posts matched" : "waiting to be matched"). <a href="/artist/@Uri.EscapeDataString(artist.Name)?tab=watch">Settings</a></text>
+            }
+            else
+            {
+              <form method="post" asp-page-handler="Watch" asp-route-name="@artist.Name" style="display:inline">
+                <input type="hidden" name="name" value="@artist.Name">
+                <button type="submit" class="st-button">Watch this artist</button>
+              </form>
+            }
+          </td>
+        </tr>
+      </tbody>
+    </table>

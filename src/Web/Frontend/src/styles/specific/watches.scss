@@ -131,7 +131,7 @@
 }
 
 // ---- Artist page: watch settings. Not from e621ng. ----
-.artist-watch, .artist-side {
+.artist-watch, .artist-characters-tab {
 
   .artist-watch-head {
     display: flex;
@@ -160,11 +160,7 @@
   }
 
   .artist-characters {
-    padding: 0.5rem 0.75rem;
-    background: themed("color-section");
-    @include st-radius;
-
-    summary { cursor: pointer; font-weight: bold; font-size: 1.1em; .count { font-weight: normal; color: themed("color-text-muted"); margin-left: 0.5rem; } }
+    h2 { margin: 0; .count { font-weight: normal; font-size: 0.75em; color: themed("color-text-muted"); margin-left: 0.5rem; } }
     .hint { margin: 0.5rem 0; max-width: none; }
 
     // The add box and the filter box use the whole width, one row each.
@@ -174,7 +170,8 @@
       gap: 0.5rem;
       margin: 0 0 0.5rem;
       form { margin: 0; }
-      input[type="text"], input[type="search"] { flex: 1 1 auto; min-width: 0; max-width: none; width: auto; padding: 0.35em 0.5em; box-sizing: border-box; }
+      input[type="text"], input[type="search"] { flex: 1 1 auto; min-width: 0; max-width: none; width: auto; height: 2rem; padding: 0 0.5em; box-sizing: border-box; font-size: 1rem; }
+      .st-button { flex: none; white-space: nowrap; }
     }
 
     .character-table-wrap {
@@ -194,7 +191,6 @@
     }
   }
 
-  // The artist's table and settings on the left, the character list on the right when there is room.
   .artist-filters-form {
     margin-top: 0;
     h3 { margin: 0 0 0.25rem; }
@@ -267,7 +263,8 @@ $count-orange: #e8924a;
   @media (max-width: 40rem) {
     &.artists-table .col-num { display: none; } // the aliases column is the first to go on a phone
     .col-count { padding-left: 0.5rem; padding-right: 0.5rem; }
-    .col-status { min-width: 6.5rem; padding-left: 0.5rem; padding-right: 0.5rem; }
+    .col-status { min-width: 0; padding-left: 0.5rem; padding-right: 0.5rem; }
+    .status-pill { min-width: 4.5rem; padding-left: 0.5rem; padding-right: 0.5rem; }
   }
 
   .count-db { color: themed("color-text"); }
@@ -311,15 +308,95 @@ $count-orange: #e8924a;
   nav.pagination { margin: 0; }
 }
 
+// e621ng's phone rules make every form input 18pt and every form button 160%, which suits its own forms. Ours are sized by
+// their own styles, so the artist page and the status pills take them back.
+body.resp .artist-layout form {
+  input[type="text"], input[type="search"], input[type="number"] { font-size: 1rem; }
+  button, input[type="button"], input[type="submit"] { font-size: 1rem; }
+}
+body.resp .status-pill { font-size: 0.85rem; }
+
+// ---- Artist page sections: a sidebar like the settings page, one section shown at a time. Not from e621ng. ----
+// The theme's foreground is projected onto the content area and the sidebar stays on the flat background, as on the settings page.
+body.artist-shell {
+  #page { background: themed("color-foreground"); padding: 0; }
+  #page, #c-artists, #a-show { display: flex; flex-flow: column; flex: 1; }
+  #c-artists { padding: 0; }
+  #page #news { margin: 0; }
+}
+
 .artist-layout {
   display: grid;
+  grid-template-areas: "sidebar" "content";
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: start;
-  @media (min-width: 75rem) { &.has-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  grid-template-rows: min-content 1fr;
+  flex: 1;
 
-  .artist-watch { margin-top: 1.5rem; }
-  .artist-side { margin-top: 0; @media (min-width: 75rem) { margin-top: 0; } }
+  [hidden] { display: none !important; }
+
+  // Spans the full height, so the separator reaches the bottom; the nav inside it is what sticks.
+  .artist-sidebar {
+    grid-area: sidebar;
+    padding: 0.5rem 0.75rem;
+    box-shadow: inset 0 -0.25rem 0.25rem -0.25rem themed("color-background");
+  }
+
+  .artist-nav {
+    display: flex;
+    flex-flow: column;
+    gap: 1em;
+
+    h1 { font-size: 1.16667em; line-height: 1.5rem; overflow-wrap: anywhere; }
+    select { width: 100%; box-sizing: border-box; border-radius: 0.25rem; padding: 0.5em; font-family: inherit; font-size: 1.05em; }
+  }
+
+  .artist-nav-list {
+    display: none;
+    flex-flow: column;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    a {
+      display: block;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.25rem;
+      font-size: 1rem;
+      line-height: 1rem;
+      &[aria-current="true"] { background: themed("color-section"); color: themed("color-text"); }
+    }
+  }
+
+  .artist-nav-select { display: flex; gap: 0.5rem; margin: 0; }
+
+  .artist-content {
+    grid-area: content;
+    min-width: 0;
+    padding: 0.5rem 0.75rem themed("content-padding-bottom");
+    background-color: themed("color-foreground");
+    background-image: themed("image-foreground");
+    background-position: themed("image-foreground-position");
+    background-repeat: themed("image-foreground-repeat");
+    background-size: themed("image-foreground-size");
+  }
+
+  .artist-section > h2:first-child { margin-top: 0; }
+  .recent-posts { margin-top: 1.5rem; h2 { margin: 0 0 0.5rem; } }
+
+  @include window-larger-than(50rem) {
+    grid-template-areas: "sidebar content";
+    grid-template-columns: 19rem minmax(0, 1fr);
+    grid-template-rows: 1fr;
+
+    .artist-sidebar {
+      box-shadow: inset -0.25rem 0 0.25rem -0.25rem themed("color-background");
+      padding: 0.25rem 0.75rem 0.5rem 0.5rem;
+    }
+    .artist-nav { position: sticky; top: 0.25rem; }
+    .artist-nav-list { display: flex; }
+    .artist-nav-select { display: none; }
+    .artist-content { border-radius: 0 0.25rem 0.25rem 0; }
+  }
 }
 
 // Post stats row on the artist page: the same icons and colours as the list's count columns.
