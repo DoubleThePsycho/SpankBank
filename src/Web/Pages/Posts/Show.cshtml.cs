@@ -43,6 +43,7 @@ public class ShowModel : PageModel
     /// <summary>What the sidebar's File line says.</summary>
     public string FileLabel => Post.Status switch
     {
+        LocalPostStatus.Custom when Post.IsCustom => "Your own upload",
         LocalPostStatus.Custom => "Manual upload (edited)",
         LocalPostStatus.Recovered when ManualUpload => "Manual upload (original)",
         LocalPostStatus.Recovered => $"Recovered ({(Post.RestoredFrom is { Length: > 0 } from ? (from.StartsWith("the ", StringComparison.OrdinalIgnoreCase) ? from[4..] : from) : "Wayback Machine")})",
@@ -66,6 +67,10 @@ public class ShowModel : PageModel
 
     public DownloadedPostDetail Post { get; private set; } = null!;
     public PostCatalogExtras? Extras { get; private set; }
+
+    /// <summary>The post's sources: the catalog's for a post of the site, the ones the user entered for their own.</summary>
+    public IReadOnlyList<string> Sources
+        => Post.IsCustom ? Post.Source?.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [] : Extras?.Sources ?? [];
     public IReadOnlyList<(string CssName, string Header, IReadOnlyList<TagInfo> Tags)> TagGroups { get; private set; } = [];
     public IReadOnlyList<long> ChildIds { get; private set; } = [];
     public bool ParentIsLocal { get; private set; }

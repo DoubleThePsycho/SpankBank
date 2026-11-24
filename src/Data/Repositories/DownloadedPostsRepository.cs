@@ -66,7 +66,7 @@ public sealed class DownloadedPostsRepository
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
             SELECT Id, Md5, FileExt, Rating, Score, ImageWidth, ImageHeight, FileSize, TagString, Description,
-                   ParentId, CreatedAt, SavedAt, Status, Duration, RestoredFrom
+                   ParentId, CreatedAt, SavedAt, Status, Duration, RestoredFrom, Source
             FROM Posts WHERE Id = $id AND SavedAt IS NOT NULL;
             """;
         cmd.Parameters.AddWithValue("$id", id);
@@ -89,7 +89,8 @@ public sealed class DownloadedPostsRepository
             SavedAt: DateTimeOffset.Parse(reader.GetString(12)),
             Status: (LocalPostStatus)reader.GetInt32(13),
             Duration: reader.IsDBNull(14) ? null : reader.GetDouble(14),
-            RestoredFrom: reader.IsDBNull(15) ? null : reader.GetString(15));
+            RestoredFrom: reader.IsDBNull(15) ? null : reader.GetString(15),
+            Source: reader.IsDBNull(16) ? null : reader.GetString(16));
     }
 
     /// <summary>Ids of downloaded posts whose parent is the given post.</summary>
@@ -133,4 +134,10 @@ public sealed record DownloadedPostDetail(
     DateTimeOffset SavedAt,
     LocalPostStatus Status,
     double? Duration,
-    string? RestoredFrom = null);
+    string? RestoredFrom = null,
+    /// <summary>Where a custom post (negative id) came from; posts of the site keep their sources in the catalog.</summary>
+    string? Source = null)
+{
+    /// <summary>A post the user added that is not on the site.</summary>
+    public bool IsCustom => Id < 0;
+}

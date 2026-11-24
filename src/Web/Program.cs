@@ -43,6 +43,7 @@ var watchesRepository = new WatchesRepository(paths.AppDatabasePath, paths.Serve
 builder.Services.AddSingleton(watchesRepository);
 builder.Services.AddSingleton(new DownloadStore(paths));
 builder.Services.AddSingleton(sp => new SpankBank.Data.Downloads.LocalImportStore(paths, sp.GetRequiredService<DownloadStore>()));
+builder.Services.AddSingleton(sp => new SpankBank.Data.Downloads.CustomPostStore(paths, sp.GetRequiredService<DownloadStore>()));
 builder.Services.AddSingleton(new ImportChecker(paths));
 builder.Services.AddSingleton<DeletionReasonLookup>(); // the importer's check asks the site why deleted posts were deleted
 var settingsRepository = new SettingsRepository(paths.AppDatabasePath);
@@ -197,6 +198,8 @@ app.MapPost("/status/downloads/import/{id:long}", async (long id, HttpRequest re
     await worker.NotifyAsync("import");
     return Results.Ok(new { id, original = LocalImportStore.IsOriginal(md5, catalogMd5), md5 });
 });
+
+app.MapCustomUploads();
 
 // Thumbnails of binned posts, read from <media>/.bin (the media folder's static route never serves dot folders).
 app.MapGet("/bin/preview/{id:long}", (long id, SpankBank.Data.RubbishBin.BinStore bin) =>
