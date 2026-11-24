@@ -229,20 +229,9 @@
       @if (Model.ExtraFiles.Count > 0)
       {
         <div class="post-files">
-          <div class="post-files-title">Files (@(Model.ExtraFiles.Count + 1)) <span class="hint">the post's own, and the ones you added</span></div>
-          <div class="post-files-strip">
-            <a class="post-file@(Model.ViewedExtra is null ? " is-current" : "")" href="/posts/@Model.PrimaryPost.Id" title="The post's own file">
-              @if (Model.FileThumb(Model.PrimaryPost.Md5, Model.PrimaryPost.FileExt) is { } own) { <img src="@own" alt=""> } else { <span class="post-file-blank">@Model.PrimaryPost.FileExt.ToUpperInvariant()</span> }
-              <span class="post-file-label">Original</span>
-            </a>
-            @foreach (var extra in Model.ExtraFiles)
-            {
-              <a class="post-file@(Model.ViewedExtra?.Md5 == extra.Md5 ? " is-current" : "")" href="/posts/@Model.PrimaryPost.Id?file=@extra.Md5" title="@(extra.Label ?? extra.Md5)">
-                @if (Model.FileThumb(extra.Md5, extra.Ext) is { } thumb) { <img src="@thumb" alt=""> } else { <span class="post-file-blank">@extra.Ext.ToUpperInvariant()</span> }
-                @if (extra.Label is { Length: > 0 }) { <span class="post-file-label">@extra.Label</span> }
-                <span class="post-file-label">@(extra.Width is { } w && extra.Height is { } h ? $"{w}×{h}" : extra.Ext.ToUpperInvariant())</span>
-              </a>
-            }
+          <div class="post-files-title">Files (@(Model.ExtraFiles.Count + 1)) <span class="hint">the post's own, the site's replacements and the ones you added</span></div>
+          <div class="post-files-cards">
+            @foreach (var card in Model.FileCards) { <partial name="_FileCard" model="card" /> }
           </div>
           @if (Model.ViewedExtra is { } viewing)
           {

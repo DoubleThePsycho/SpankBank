@@ -337,4 +337,35 @@ public class CustomPostTests : IDisposable
         Assert.Equal([123L], search.Search("md5:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", 1, 50).Items.Select(i => i.Id).ToArray());
         Assert.Equal([123L], search.Search($"md5:{Md5(data)}", 1, 50).Items.Select(i => i.Id).ToArray());
     }
+
+    [Fact]
+    public void An_extra_file_can_be_chosen_as_the_main_one_and_the_choice_goes_with_it()
+    {
+        LocalPost(123);
+        var first = Png(6, 4, 40);
+        var second = Png(7, 5, 41);
+        QueueAttach(first, [123]);
+        QueueAttach(second, [123]);
+        _store.Process(_media);
+        var extras = new ExtraFilesStore(_db.Paths);
+
+        Assert.Null(extras.GetMain(123)); // the post's own file is the default
+
+        extras.SetMain(123, Md5(second));
+        Assert.Equal(Md5(second), extras.GetMain(123));
+
+        extras.SetMain(123, Md5(first)); // choosing another replaces the choice
+        Assert.Equal(Md5(first), extras.GetMain(123));
+
+        extras.SetMain(123, new string('9', 32)); // not a file of this post: back to the post's own
+        Assert.Null(extras.GetMain(123));
+
+        extras.SetMain(123, Md5(first));
+        extras.SetMain(123, null);
+        Assert.Null(extras.GetMain(123));
+
+        extras.SetMain(123, Md5(first));
+        extras.Detach(123, Md5(first)); // a detached file cannot stay the main one
+        Assert.Null(extras.GetMain(123));
+    }
 }
