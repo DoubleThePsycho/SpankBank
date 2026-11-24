@@ -17,4 +17,7 @@ public sealed class WorkerSignals
 
     /// <summary>The catalog may have changed the file of posts that are already here (an export was imported).</summary>
     public Signal Replacements { get; } = new();
+
+    /// <summary>New image files arrived that need a picture hash (see <c>ImageHashService</c>).</summary>
+    public Signal Hashes { get; } = new();
 }
