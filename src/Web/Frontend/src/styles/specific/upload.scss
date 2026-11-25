@@ -56,7 +56,8 @@
       border-radius: 0;
       line-height: 1.2;
       text-align: center;
-      svg { flex: none; width: 2.75rem; height: 2.75rem; margin: 0; position: static; fill: none; stroke: currentColor; stroke-width: 1.5; }
+      > * { flex: none; }
+      svg { width: 2.75rem; height: 2.75rem; margin: 0; position: static; fill: none; stroke: currentColor; stroke-width: 1.5; }
     }
   }
 
