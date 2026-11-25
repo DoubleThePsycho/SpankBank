@@ -105,7 +105,15 @@
     border-left: 3px solid themed("color-link");
     background: themed("color-background");
     &[hidden] { display: none; }
-    .upload-proposal-text { flex: 1 1 12rem; min-width: 0; }
+    .upload-approve { margin-left: auto; }
+    .upload-proposal-text {
+      flex: 0 1 auto;
+      min-width: 0;
+      width: auto;
+      border-collapse: collapse;
+      th, td { padding: 0 0.6rem 0 0; text-align: left; font-weight: normal; border: 0; }
+      th { color: themed("color-text-muted"); white-space: nowrap; }
+    }
   }
   .upload-row[data-state="proposed"] { box-shadow: inset 3px 0 0 themed("color-link"); }
 
@@ -208,6 +216,7 @@
 
   // "Similar": downloaded posts whose pictures resemble the file; a click fills in the post field.
   .upload-similar {
+    grid-column: 1 / -1; // its own row under the cards and the fields
     display: flex;
     flex-wrap: wrap;
     align-items: center;

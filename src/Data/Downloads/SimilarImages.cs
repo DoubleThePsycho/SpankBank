@@ -2,8 +2,8 @@ using Microsoft.Data.Sqlite;
 
 namespace SpankBank.Data.Downloads;
 
-/// <summary>A downloaded post holding a picture that is similar to an uploaded one. <paramref name="Md5"/> is the matching file (the post's own, or an extra file).</summary>
-public sealed record SimilarPost(long PostId, int Distance, string Md5, string Ext, int? Width, int? Height, bool IsExtra);
+/// <summary>A downloaded post whose own file is similar to an uploaded picture. <paramref name="FileSize"/> is that file's size in bytes.</summary>
+public sealed record SimilarPost(long PostId, int Distance, string Md5, string Ext, int? Width, int? Height, long? FileSize);
 
 /// <summary>
 /// "Similar": keeps a picture hash (<see cref="ImageHash"/>) for every image file on this device and finds the ones near the hash of an
@@ -98,8 +98,9 @@ public sealed class SimilarImages
     // ------------------------------------------------------------------ the web app: look up
 
     /// <summary>
-    /// The downloaded posts whose pictures are within <paramref name="maxDistance"/> bits of <paramref name="hash"/>, nearest first, one
-    /// entry per post. <paramref name="excludeMd5"/> (the uploaded file itself, if it happens to be known) is left out.
+    /// The downloaded posts whose own pictures are within <paramref name="maxDistance"/> bits of <paramref name="hash"/>, nearest first.
+    /// A picture that only matches an extra file of a post (an alt already attached) does not count for that post; it can still be
+    /// found on another post whose own file it matches. <paramref name="excludeMd5"/> (the uploaded file itself, if it happens to be known) is left out.
     /// </summary>
     public IReadOnlyList<SimilarPost> Find(long hash, int limit = 6, int maxDistance = ImageHash.DefaultMaxDistance, string? excludeMd5 = null)
     {
@@ -109,7 +110,7 @@ public sealed class SimilarImages
             .Select(h => (h.Md5, Distance: ImageHash.Distance(hash, h.Hash)))
             .Where(h => h.Distance <= maxDistance && !string.Equals(h.Md5, excludeMd5, StringComparison.OrdinalIgnoreCase))
             .OrderBy(h => h.Distance).ThenBy(h => h.Md5, StringComparer.Ordinal)
-            .Take(60)
+            .Take(200)
             .ToList();
         if (near.Count == 0) return [];
 
@@ -120,29 +121,19 @@ public sealed class SimilarImages
         var names = near.Select((_, i) => $"$m{i}").ToList();
         for (var i = 0; i < near.Count; i++) cmd.Parameters.AddWithValue(names[i], near[i].Md5);
         var inList = string.Join(",", names);
-        // A post's own file, and the posts an extra file is attached to.
         cmd.CommandText = $"""
-            SELECT d.Id, LOWER(d.Md5), d.FileExt, d.ImageWidth, d.ImageHeight, 0 FROM Posts d
-              WHERE d.SavedAt IS NOT NULL AND LOWER(d.Md5) IN ({inList})
-            UNION ALL
-            SELECT d.Id, LOWER(x.Md5), e.Ext, e.Width, e.Height, 1 FROM app.PostExtraFiles x
-              JOIN app.ExtraFiles e ON e.Md5 = x.Md5
-              JOIN Posts d ON d.Id = x.PostId AND d.SavedAt IS NOT NULL
-              WHERE LOWER(x.Md5) IN ({inList});
+            SELECT d.Id, LOWER(d.Md5), d.FileExt, d.ImageWidth, d.ImageHeight, d.FileSize FROM Posts d
+              WHERE d.SavedAt IS NOT NULL AND LOWER(d.Md5) IN ({inList});
             """;
         using (var reader = cmd.ExecuteReader())
             while (reader.Read())
             {
                 var md5 = reader.GetString(1);
                 found.Add(new SimilarPost(reader.GetInt64(0), distances[md5], md5, reader.IsDBNull(2) ? "" : reader.GetString(2),
-                    reader.IsDBNull(3) ? null : reader.GetInt32(3), reader.IsDBNull(4) ? null : reader.GetInt32(4), reader.GetInt32(5) == 1));
+                    reader.IsDBNull(3) ? null : reader.GetInt32(3), reader.IsDBNull(4) ? null : reader.GetInt32(4), reader.IsDBNull(5) ? null : reader.GetInt64(5)));
             }
 
-        // One entry per post: its nearest file.
-        return found.OrderBy(f => f.Distance).ThenBy(f => f.IsExtra).ThenBy(f => Math.Abs(f.PostId))
-            .GroupBy(f => f.PostId).Select(g => g.First())
-            .OrderBy(f => f.Distance).ThenBy(f => Math.Abs(f.PostId))
-            .Take(limit).ToList();
+        return found.OrderBy(f => f.Distance).ThenBy(f => Math.Abs(f.PostId)).Take(limit).ToList();
     }
 
     private (string Md5, long Hash)[] Hashes()

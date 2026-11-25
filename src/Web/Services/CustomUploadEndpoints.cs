@@ -116,7 +116,7 @@ public static class CustomUploadEndpoints
                 similarity = (int)Math.Round(ImageHash.Similarity(s.Distance) * 100),
                 width = s.Width,
                 height = s.Height,
-                extra = s.IsExtra,
+                size = s.FileSize,
                 preview = MediaPaths.PreviewUrl(s.Md5),
             });
             return Results.Ok(new { items, indexed = similar.IndexedCount() > 0 });
