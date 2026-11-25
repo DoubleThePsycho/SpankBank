@@ -20,27 +20,36 @@
     label { font-weight: normal; display: inline-flex; align-items: center; gap: 0.4rem; }
   }
 
+  // The drop area: the text on the left, a square folder button on the right.
   .upload-drop {
     display: flex;
-    flex-flow: column;
     align-items: center;
-    gap: 0.25rem;
-    padding: 1.5rem 1rem;
+    gap: 1rem;
+    padding: 1rem;
     margin-bottom: 1rem;
-    text-align: center;
     cursor: pointer;
     border: 2px dashed themed("color-text-muted");
     @include st-radius;
     &:hover, &[data-dragging="true"] { background: themed("color-section"); }
     input[type="file"] { display: none; }
+    code { font-size: 0.9em; }
+    .upload-drop-text { flex: 1 1 auto; min-width: 0; display: flex; flex-flow: column; gap: 0.25rem; }
     .title { font-size: 1.15rem; font-weight: bold; }
     .subtitle { color: themed("color-text-muted"); font-weight: normal; }
-  }
-
-  .upload-drop {
-    input[type="file"] { display: none; }
-    code { font-size: 0.9em; }
-    .st-button { margin-top: 0.5rem; }
+    .upload-command { cursor: text; user-select: all; overflow-wrap: anywhere; color: themed("color-text"); }
+    .upload-folder-button {
+      flex: none;
+      width: 6.5rem;
+      height: 6.5rem;
+      line-height: 1.2;
+      display: flex;
+      flex-flow: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0;
+      svg { flex: none; width: 2.75rem; height: 2.75rem; margin: 0; position: static; fill: none; stroke: currentColor; stroke-width: 1.5; }
+    }
   }
 
   // A folder of files: filter buttons with counts, and the approve-all button.
@@ -133,8 +142,9 @@
   .upload-links {
     display: flex;
     gap: 0.5rem;
-    align-items: flex-start;
+    align-items: stretch; // the button is as tall as the box, also when the box is resized
     textarea { flex: 1 1 auto; min-width: 0; min-height: 2rem; height: 2rem; resize: vertical; }
+    .st-button { flex: none; white-space: nowrap; }
   }
   .upload-links-hint { margin: 0.25rem 0 1rem; }
 
@@ -248,7 +258,8 @@
     gap: 0.25rem 0.75rem;
     label { font-weight: normal; display: inline-flex; align-items: center; gap: 0.35rem; }
     .upload-parent-id { width: 8rem; }
-    .upload-related-ids, .upload-targets-ids { width: 16rem; max-width: 100%; }
+    .upload-related-ids { width: 16rem; max-width: 100%; }
+    .upload-targets-ids { width: 8rem; max-width: 100%; }
     .upload-targets-info { color: themed("color-text-muted"); &.is-error { color: #e0605e; } &:empty { display: none; } }
     .upload-related-info { color: themed("color-text-muted"); &.is-error { color: #e0605e; } }
     .upload-parent-info {
@@ -270,14 +281,25 @@
     gap: 0.5rem 1rem;
     .input { flex: 1 1 100%; margin: 0; }
     .upload-fields { display: contents; }
-    .upload-row-source, .upload-row-label { flex: 1 1 12rem; min-width: 0; width: auto; }
+    .upload-row-source, .upload-row-label { flex: 1 1 8rem; min-width: 0; width: auto; }
+    .upload-targets { flex: none; flex-wrap: nowrap; label { white-space: nowrap; } }
   }
+  // Adding to existing posts: post id, source and label are one line (they wrap on a phone).
+  [data-mode="attach"] .upload-form { flex-wrap: nowrap; }
+  @include window-smaller-than(40rem) { [data-mode="attach"] .upload-form { flex-wrap: wrap; } }
 
   .upload-actions {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    margin: 1rem 0;
+    // Above the list and kept in view while scrolling: with a thousand files the end of the list is a long way down.
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 0 0.75rem;
+    padding: 0.5rem 0.75rem;
+    background: themed("color-section");
+    @include st-radius;
     .st-button:disabled { opacity: 0.4; cursor: not-allowed; }
   }
 
