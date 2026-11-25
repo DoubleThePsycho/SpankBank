@@ -129,7 +129,16 @@
 
 <template id="upload-row-template">
   <article class="upload-row">
-    <div class="upload-thumb"></div>
+    <div class="upload-cards">
+      <article class="thumbnail upload-card">
+        <div class="upload-thumb"></div>
+        <div class="thm-desc"><span class="thm-desc-a"><span class="thm-desc-m upload-res" title="The file you are adding"></span></span></div>
+      </article>
+      <article class="thumbnail upload-card upload-card-post" hidden>
+        <a class="thm-link" target="_blank" rel="noopener" title="The post it is proposed for"><picture><img alt=""></picture></a>
+        <div class="thm-desc"><span class="thm-desc-a"><span class="thm-desc-m upload-card-post-res"></span></span></div>
+      </article>
+    </div>
     <div class="upload-body">
       <div class="upload-head">
         <strong class="upload-name"></strong>
@@ -139,15 +148,16 @@
       <div class="upload-origin" hidden></div>
       <div class="upload-notice" hidden></div>
       <div class="upload-proposal" hidden>
-        <img class="upload-proposal-thumb" alt="" hidden>
-        <span class="upload-proposal-text"></span>
+        <table class="upload-proposal-text">
+          <tr><th>Proposed:</th><td><a class="upload-proposal-post" target="_blank" rel="noopener"></a></td></tr>
+          <tr><th>Similarity:</th><td class="upload-proposal-similarity"></td></tr>
+          <tr><th>Upload is:</th><td class="upload-proposal-size"></td></tr>
+        </table>
         <button type="button" class="st-button primary upload-approve">Approve</button>
         <button type="button" class="st-button upload-reject">Not this</button>
       </div>
-      <div class="upload-similar" hidden>
-        <span class="upload-similar-title">Similar</span>
-        <span class="upload-similar-list"></span>
-      </div>
+    </div>
+    <div class="upload-form">
       <div class="upload-version only-post">
         <label>Version of post # <input type="text" class="upload-parent-id" inputmode="numeric" autocomplete="off" placeholder="optional"></label>
         <span class="upload-parent-info"></span>
@@ -166,6 +176,10 @@
         <input type="text" class="upload-row-source" autocomplete="off" placeholder="Source" aria-label="Source">
         <input type="text" class="upload-row-label only-attach" autocomplete="off" placeholder="Label" aria-label="Label">
       </div>
+    </div>
+    <div class="upload-similar" hidden>
+      <span class="upload-similar-title">Similar</span>
+      <span class="upload-similar-list"></span>
     </div>
   </article>
 </template>

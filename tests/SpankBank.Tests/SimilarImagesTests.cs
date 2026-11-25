@@ -134,7 +134,7 @@ public class SimilarImagesTests : IDisposable
     }
 
     [Fact]
-    public void Find_returns_the_posts_that_look_like_the_file_nearest_first_one_entry_per_post()
+    public void Find_returns_the_posts_whose_own_file_looks_like_the_upload_nearest_first_and_ignores_extra_files()
     {
         LocalPost(1, Md5('a'));   // picture A
         LocalPost(2, Md5('b'));   // picture B
@@ -142,7 +142,7 @@ public class SimilarImagesTests : IDisposable
         Draw(Original(Md5('a')), 400, 300, 0);
         Draw(Original(Md5('b')), 400, 300, 1);
         Draw(Original(Md5('c')), 200, 150, 0);
-        // an extra file of post 2 that is picture A: the post matches through it
+        // an extra file of post 2 that is picture A: post 2 is not a match through it (its own picture is B)
         Draw(Original(Md5('f')), 800, 600, 0);
         _db.Execute(_db.Paths.AppDatabasePath, $"INSERT INTO ExtraFiles (Md5, Ext, Width, Height, AddedAt) VALUES ('{Md5('f')}', 'png', 800, 600, '2026-01-01');");
         _db.Execute(_db.Paths.AppDatabasePath, $"INSERT INTO PostExtraFiles (PostId, Md5, Position) VALUES (2, '{Md5('f')}', 0);");
@@ -152,10 +152,8 @@ public class SimilarImagesTests : IDisposable
         Draw(upload, 2400, 1800, 0);
         var found = _similar.Find(ImageHash.Compute(upload)!.Value);
 
-        Assert.Equal([1L, 2L, 3L], found.Select(f => f.PostId).Order().ToArray());
+        Assert.Equal([1L, 3L], found.Select(f => f.PostId).Order().ToArray());
         Assert.All(found, f => Assert.True(f.Distance <= ImageHash.DefaultMaxDistance));
-        Assert.True(found.Single(f => f.PostId == 2).IsExtra); // post 2's own picture is B; it matches through the extra file
-        Assert.Equal(Md5('f'), found.Single(f => f.PostId == 2).Md5);
         Assert.Equal(found.OrderBy(f => f.Distance).Select(f => f.PostId), found.Select(f => f.PostId));
     }
 
