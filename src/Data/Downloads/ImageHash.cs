@@ -4,12 +4,15 @@ using SkiaSharp;
 namespace SpankBank.Data.Downloads;
 
 /// <summary>
-/// A 64-bit "difference hash" of a picture: the image is shrunk to 9x8 grey pixels and each bit says whether a pixel is brighter than
-/// its right-hand neighbour. The same picture at another size or compression gives (nearly) the same bits, so the number of bits that
+/// A 64-bit "difference hash" of a picture: the image is shrunk (by averaging, every source pixel counts) to 9x8 grey pixels and each bit
+/// says whether a pixel is brighter than its right-hand neighbour. The same picture at another size or compression gives (nearly) the same bits, so the number of bits that
 /// differ between two hashes tells how alike two pictures look. Used to suggest which post an uploaded file is a version of.
 /// </summary>
 public static class ImageHash
 {
+    /// <summary>Bumped when the way a hash is made changes; the stored hashes of another version are dropped and made again.</summary>
+    public const int Version = 2;
+
     /// <summary>Hashes that differ in this many bits or fewer are shown as "similar" (of 64).</summary>
     public const int DefaultMaxDistance = 10;
 
@@ -24,9 +27,8 @@ public static class ImageHash
         using (source)
         {
             if (source.Width < 2 || source.Height < 2) return null;
-            using var small = source.Resize(new SKImageInfo(9, 8, SKColorType.Rgba8888, SKAlphaType.Unpremul), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
-            if (small is null) return null;
-            return FromGrey(Grey(small));
+            using var rgba = source.Copy(SKColorType.Rgba8888);
+            return rgba is null ? null : FromGrey(Grey(rgba));
         }
     }
 
@@ -42,27 +44,63 @@ public static class ImageHash
 
     private const int MinDetailBits = 6;
 
+    /// <summary>Two neighbouring cells count as different only when their brightness differs by more than this (of 255): flat areas give a steady 0, not rounding noise.</summary>
+    private const double Margin = 0.5;
+
     /// <summary>Bits that differ between two hashes, 0 to 64.</summary>
     public static int Distance(long a, long b) => BitOperations.PopCount((ulong)(a ^ b));
 
     /// <summary>How alike two hashes are, 0 to 1.</summary>
     public static double Similarity(int distance) => 1.0 - distance / 64.0;
 
-    /// <summary>The 9x8 grid as brightness values, transparent pixels drawn on white (a PNG with an alpha channel must not hash by its hidden colours).</summary>
-    private static double[,] Grey(SKBitmap small)
+    /// <summary>
+    /// The 9x8 grid as brightness values: each cell is the average of the source pixels it covers (partial pixels weighted), with transparent
+    /// pixels drawn on white (a PNG with an alpha channel must not hash by its hidden colours). Skia's own shrink to 9x8 skips pixels and
+    /// made even a lossless copy at another size differ by about 6 of 64 bits.
+    /// </summary>
+    private static double[,] Grey(SKBitmap image)
     {
-        var grid = new double[9, 8];
-        for (var y = 0; y < 8; y++)
-            for (var x = 0; x < 9; x++)
+        const int Columns = 9, Rows = 8;
+        var width = image.Width;
+        var height = image.Height;
+        var pixels = image.GetPixelSpan();
+        var premultiplied = image.AlphaType != SKAlphaType.Unpremul;
+        var sum = new double[Columns, Rows];
+        var weight = new double[Columns, Rows];
+
+        for (var y = 0; y < height; y++)
+        {
+            double top = y * Rows / (double)height, bottom = (y + 1) * Rows / (double)height;
+            int firstRow = (int)top, lastRow = Math.Min(Rows - 1, (int)bottom);
+            for (var x = 0; x < width; x++)
             {
-                var pixel = small.GetPixel(x, y);
-                var alpha = pixel.Alpha / 255.0;
-                var red = pixel.Red * alpha + 255 * (1 - alpha);
-                var green = pixel.Green * alpha + 255 * (1 - alpha);
-                var blue = pixel.Blue * alpha + 255 * (1 - alpha);
-                grid[x, y] = 0.299 * red + 0.587 * green + 0.114 * blue;
+                var i = (y * width + x) * 4;
+                var alpha = pixels[i + 3] / 255.0;
+                var white = 255 * (1 - alpha);
+                var scale = premultiplied ? 1.0 : alpha;
+                var grey = 0.299 * (pixels[i] * scale + white) + 0.587 * (pixels[i + 1] * scale + white) + 0.114 * (pixels[i + 2] * scale + white);
+
+                double left = x * Columns / (double)width, right = (x + 1) * Columns / (double)width;
+                int firstColumn = (int)left, lastColumn = Math.Min(Columns - 1, (int)right);
+                for (var row = firstRow; row <= lastRow; row++)
+                {
+                    var rowCover = Math.Min(bottom, row + 1) - Math.Max(top, row);
+                    if (rowCover <= 0) continue;
+                    for (var column = firstColumn; column <= lastColumn; column++)
+                    {
+                        var cover = (Math.Min(right, column + 1) - Math.Max(left, column)) * rowCover;
+                        if (cover <= 0) continue;
+                        sum[column, row] += grey * cover;
+                        weight[column, row] += cover;
+                    }
+                }
             }
-        return grid;
+        }
+
+        for (var row = 0; row < Rows; row++)
+            for (var column = 0; column < Columns; column++)
+                sum[column, row] /= weight[column, row] > 0 ? weight[column, row] : 1;
+        return sum;
     }
 
     /// <summary>The hash of a 9x8 grid of brightness values (public so tests can build pictures without an image file).</summary>
@@ -73,7 +111,7 @@ public static class ImageHash
             for (var x = 0; x < 8; x++)
             {
                 bits <<= 1;
-                if (grid[x, y] > grid[x + 1, y]) bits |= 1;
+                if (grid[x, y] > grid[x + 1, y] + Margin) bits |= 1;
             }
         return (long)bits;
     }
