@@ -11,7 +11,7 @@ const COMMIT_CHUNK = 100;
 const POLL_CHUNK = 200;
 
 interface Duplicate { id: number; local: boolean; extra?: boolean; url: string; posts?: number[]; }
-interface Similar { id: number; distance: number; similarity: number; width: number | null; height: number | null; extra: boolean; preview: string; }
+interface Similar { id: number; distance: number; similarity: number; width: number | null; height: number | null; size: number | null; preview: string; }
 interface ParentInfo { id: number; tags: string; rating: number; source: string | null; width: number | null; height: number | null; local: boolean; preview: string | null; }
 
 type Group = "bigger" | "equal" | "smaller" | "other" | "known";
@@ -38,6 +38,7 @@ interface Row {
   related: ParentInfo[];
   seq: number;          // the order the files were added in: rows keep it inside their group
   group?: Group;
+  shown?: Similar;      // the post whose card sits next to the upload (a proposal)
   similarKey?: string;  // what the Similar list was last drawn for
   relatedSeq: number;   // the latest lookup wins
   targets: ParentInfo[];
@@ -95,6 +96,8 @@ function init (root: HTMLElement) {
   input.addEventListener("change", () => { void add(Array.from(input.files ?? [])); input.value = ""; });
   folderInput.addEventListener("change", () => { void add(Array.from(folderInput.files ?? [])); folderInput.value = ""; });
   folderButton.addEventListener("click", (event) => { event.preventDefault(); folderInput.click(); });
+  // The gallery-dl command is there to be selected and copied: a click on it must not open the file chooser.
+  drop.addEventListener("click", (event) => { if ((event.target as Element).closest(".upload-command")) event.preventDefault(); });
   drop.addEventListener("dragover", (event) => { event.preventDefault(); drop.dataset.dragging = "true"; });
   drop.addEventListener("dragleave", () => { delete drop.dataset.dragging; });
   drop.addEventListener("drop", (event) => {
@@ -248,7 +251,7 @@ function init (root: HTMLElement) {
     const row: Row = { meta: source.meta, proposed: false, seq: ++rowCounter, file, url: source.url, name, size, el, objectUrl: null, staging: false, related: [], relatedSeq: 0, targets: [], targetsSeq: 0, targetsProblem: false, tagsEdited: false, ratingEdited: false, sourceEdited: false, relatedEdited: false, targetsEdited: false, labelEdited: false };
     el.dataset.seq = String(row.seq);
     q(el, ".upload-name").textContent = name;
-    q(el, ".upload-meta").textContent = file ? humanSize(size) : "link";
+    paintMeta(row);
     showOrigin(el, source.meta);
 
     const thumb = q(el, ".upload-thumb");
@@ -261,7 +264,7 @@ function init (root: HTMLElement) {
       img.loading = "lazy"; // a folder can hold a thousand pictures: only the ones near the screen are decoded
       img.decoding = "async";
       img.src = row.objectUrl;
-      img.addEventListener("load", () => { row.dims = { width: img.naturalWidth, height: img.naturalHeight }; q(el, ".upload-meta").textContent = `${img.naturalWidth}×${img.naturalHeight} · ${humanSize(file.size)}`; showParent(row); void lookUpTargets(row); });
+      img.addEventListener("load", () => { row.dims = { width: img.naturalWidth, height: img.naturalHeight }; paintRes(row); showParent(row); void lookUpTargets(row); });
       thumb.append(img);
     } else if (/^video\//.test(file.type)) {
       row.objectUrl = URL.createObjectURL(file);
@@ -372,7 +375,7 @@ function init (root: HTMLElement) {
       row.duplicate = body.duplicate ?? undefined;
       if (body.width && body.height) {
         row.dims = { width: body.width, height: body.height };
-        q(row.el, ".upload-meta").textContent = `${body.width}×${body.height} · ${humanSize(body.size)}`;
+        paintRes(row);
         showParent(row);
         void lookUpTargets(row);
       }
@@ -390,7 +393,7 @@ function init (root: HTMLElement) {
     row.name = body.name ?? row.name;
     row.size = body.size;
     q(row.el, ".upload-name").textContent = row.name;
-    q(row.el, ".upload-meta").textContent = humanSize(body.size);
+    paintMeta(row);
 
     const thumb = q(row.el, ".upload-thumb");
     thumb.textContent = "";
@@ -401,7 +404,7 @@ function init (root: HTMLElement) {
       img.src = src;
       img.addEventListener("load", () => {
         row.dims = { width: img.naturalWidth, height: img.naturalHeight };
-        q(row.el, ".upload-meta").textContent = `${img.naturalWidth}×${img.naturalHeight} · ${humanSize(body.size)}`;
+        paintRes(row);
         showParent(row);
         void lookUpTargets(row);
       });
@@ -463,7 +466,6 @@ function init (root: HTMLElement) {
       const text = document.createElement("span");
       const size = item.width && item.height ? ` · ${item.width}×${item.height}${row.dims ? " · " + sizeNote(row.dims, item.width, item.height) : ""}` : "";
       text.textContent = `#${item.id} · ${item.similarity}%${size}`;
-      text.title = item.extra ? "Matches an extra file of this post" : "Matches this post's own file";
       button.append(img, text);
       button.addEventListener("click", () => pickSimilar(row, item.id));
       list.append(button);
@@ -485,18 +487,41 @@ function init (root: HTMLElement) {
     void lookUpTargets(row).then(() => paintProposal(row));
   }
 
+  /** The file size of the upload, and next to it the size of the file it would sit beside (new vs current) while a post is proposed. */
+  function paintMeta (row: Row) {
+    const mine = row.size > 0 ? humanSize(row.size) : "link";
+    const theirs = row.shown?.size ? humanSize(row.shown.size) : undefined;
+    const meta = q(row.el, ".upload-meta");
+    meta.textContent = theirs ? `${mine} vs ${theirs}` : mine;
+    meta.title = theirs ? "New file vs the post's current file" : "";
+  }
+
+  /** The resolution under the uploaded file's card. */
+  function paintRes (row: Row) {
+    q(row.el, ".upload-res").textContent = row.dims ? `${row.dims.width}×${row.dims.height}` : "";
+  }
+
   /** The proposal bar of a row: the post, how alike it is, and the two ways to answer. */
   function paintProposal (row: Row) {
     if (row.similar && row.similarKey !== String(proposedId(row) ?? "")) renderSimilar(row);
     const bar = q(row.el, ".upload-proposal");
     const best = row.similar?.find((item) => String(item.id) === parseIds(q<HTMLInputElement>(row.el, ".upload-targets-ids").value)[0]);
     bar.hidden = !(mode() === "attach" && row.proposed && best && row.queueId === undefined && row.postId === undefined);
+    // The proposed post's picture next to the upload, drawn as a post card (crop setting and size like every card).
+    const card = q(row.el, ".upload-card-post");
+    card.hidden = bar.hidden || !best;
+    const shown = card.hidden ? undefined : best;
+    if (row.shown !== shown) { row.shown = shown; paintMeta(row); }
     if (bar.hidden || !best) return;
-    const thumb = q<HTMLImageElement>(bar, ".upload-proposal-thumb");
-    thumb.hidden = false;
-    thumb.src = best.preview;
-    const size = best.width && best.height ? ` · ${best.width}×${best.height}${row.dims ? " · " + sizeNote(row.dims, best.width, best.height) : ""}` : "";
-    q(bar, ".upload-proposal-text").textContent = `Proposed: post #${best.id} · ${best.similarity}% similar${size}${best.extra ? " · matches an extra file of this post" : ""}`;
+    const link = q<HTMLAnchorElement>(card, "a.thm-link");
+    link.href = `/posts/${best.id}`;
+    q<HTMLImageElement>(link, "img").src = best.preview;
+    q(card, ".upload-card-post-res").textContent = best.width && best.height ? `${best.width}×${best.height}` : "";
+    const post = q<HTMLAnchorElement>(bar, ".upload-proposal-post");
+    post.href = `/posts/${best.id}`;
+    post.textContent = `#${best.id}`;
+    q(bar, ".upload-proposal-similarity").textContent = `${best.similarity}%`;
+    q(bar, ".upload-proposal-size").textContent = row.dims && best.width && best.height ? sizeNote(row.dims, best.width, best.height).replace(/^Upload is /, "") : "?";
   }
 
   function pickSimilar (row: Row, id: number) {
@@ -611,10 +636,7 @@ function init (root: HTMLElement) {
       info.classList.add("is-error");
       info.textContent = problems.join(" ");
     } else {
-      info.textContent = row.targets.map((t) => {
-        const larger = row.dims && t.width && t.height ? " · " + sizeNote(row.dims, t.width, t.height) : "";
-        return `#${t.id}${t.width && t.height ? ` · ${t.width}×${t.height}${larger}` : ""}`;
-      }).join(", ");
+      info.textContent = ""; // the cards and the proposal table already say what the post is
     }
     refresh();
   }

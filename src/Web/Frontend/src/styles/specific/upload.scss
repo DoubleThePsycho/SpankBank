@@ -20,27 +20,45 @@
     label { font-weight: normal; display: inline-flex; align-items: center; gap: 0.4rem; }
   }
 
+  // The drop area: the text on the left, a square folder button on the right that fills the area's full height, flush with the outline.
   .upload-drop {
     display: flex;
-    flex-flow: column;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 1.5rem 1rem;
+    align-items: stretch;
+    gap: 1rem;
+    padding: 0 0 0 1rem;
     margin-bottom: 1rem;
-    text-align: center;
+    overflow: hidden;
     cursor: pointer;
     border: 2px dashed themed("color-text-muted");
     @include st-radius;
     &:hover, &[data-dragging="true"] { background: themed("color-section"); }
     input[type="file"] { display: none; }
+    code { font-size: 0.9em; }
+    .upload-drop-text { flex: 1 1 auto; min-width: 0; display: flex; flex-flow: column; justify-content: center; gap: 0.25rem; padding: 1rem 0; }
     .title { font-size: 1.15rem; font-weight: bold; }
     .subtitle { color: themed("color-text-muted"); font-weight: normal; }
-  }
-
-  .upload-drop {
-    input[type="file"] { display: none; }
-    code { font-size: 0.9em; }
-    .st-button { margin-top: 0.5rem; }
+    .upload-command { cursor: text; user-select: all; overflow-wrap: anywhere; color: themed("color-text"); }
+    .upload-folder-button {
+      flex: none;
+      align-self: stretch;
+      height: auto;
+      width: auto;
+      aspect-ratio: 1;
+      min-width: 7rem;
+      display: flex;
+      flex-flow: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      line-height: 1.2;
+      text-align: center;
+      > * { flex: none; }
+      svg { width: 2.75rem; height: 2.75rem; margin: 0; position: static; fill: none; stroke: currentColor; stroke-width: 1.5; }
+    }
   }
 
   // A folder of files: filter buttons with counts, and the approve-all button.
@@ -105,8 +123,15 @@
     border-left: 3px solid themed("color-link");
     background: themed("color-background");
     &[hidden] { display: none; }
-    .upload-proposal-thumb { height: 2.5rem; width: 2.5rem; object-fit: cover; @include st-radius; &[hidden] { display: none; } }
-    .upload-proposal-text { flex: 1 1 12rem; min-width: 0; }
+    .upload-approve { margin-left: auto; }
+    .upload-proposal-text {
+      flex: 0 1 auto;
+      min-width: 0;
+      width: auto;
+      border-collapse: collapse;
+      th, td { padding: 0 0.6rem 0 0; text-align: left; font-weight: normal; border: 0; }
+      th { color: themed("color-text-muted"); white-space: nowrap; }
+    }
   }
   .upload-row[data-state="proposed"] { box-shadow: inset 3px 0 0 themed("color-link"); }
 
@@ -126,8 +151,9 @@
   .upload-links {
     display: flex;
     gap: 0.5rem;
-    align-items: flex-start;
+    align-items: stretch; // the button is as tall as the box, also when the box is resized
     textarea { flex: 1 1 auto; min-width: 0; min-height: 2rem; height: 2rem; resize: vertical; }
+    .st-button { flex: none; white-space: nowrap; }
   }
   .upload-links-hint { margin: 0.25rem 0 1rem; }
 
@@ -141,11 +167,11 @@
   }
 
   // Two or more cards side by side when the page is wide enough.
-  .upload-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr)); gap: 0.75rem; align-items: start; }
+  .upload-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46rem, 100%), 1fr)); gap: 0.75rem; align-items: start; }
 
   .upload-row {
     display: grid;
-    grid-template-columns: 8rem minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 0.75rem;
     padding: 0.6rem;
     background: themed("color-section");
@@ -153,18 +179,39 @@
     &.is-done { opacity: 0.7; }
   }
 
+  // The upload and (when one is proposed) its post as two post cards side by side: the card size and the crop setting apply like on
+  // the listing, and the resolution sits under each so the two can be compared at a glance.
+  .upload-cards {
+    --thumb-image-size: 9rem;
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    article.upload-card {
+      &[hidden] { display: none; }
+      .thm-desc {
+        grid-template-columns: 1fr;
+        text-align: center;
+        color: themed("color-text");
+        background-color: themed("color-background");
+      }
+    }
+  }
+
   .upload-thumb {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 8rem;
+    width: var(--thumb-image-size);
+    aspect-ratio: 1;
+    box-sizing: border-box;
     overflow: hidden;
     color: themed("color-text-muted");
     font-weight: bold;
-    background: themed("color-background");
-    @include st-radius;
-    img, video { max-width: 100%; max-height: 100%; object-fit: contain; }
+    background: #0003;
+    @include st-radius-top;
+    img, video { width: 100%; height: 100%; object-fit: cover; }
   }
+  body[data-st-contain="true"] .upload-thumb video { object-fit: contain; }
 
   .upload-body { min-width: 0; display: flex; flex-flow: column; gap: 0.5rem; }
 
@@ -188,6 +235,7 @@
 
   // "Similar": downloaded posts whose pictures resemble the file; a click fills in the post field.
   .upload-similar {
+    grid-column: 1 / -1; // its own row under the cards and the fields
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -219,8 +267,9 @@
     gap: 0.25rem 0.75rem;
     label { font-weight: normal; display: inline-flex; align-items: center; gap: 0.35rem; }
     .upload-parent-id { width: 8rem; }
-    .upload-related-ids, .upload-targets-ids { width: 16rem; max-width: 100%; }
-    .upload-targets-info { color: themed("color-text-muted"); &.is-error { color: #e0605e; } }
+    .upload-related-ids { width: 16rem; max-width: 100%; }
+    .upload-targets-ids { width: 8rem; max-width: 100%; }
+    .upload-targets-info { color: themed("color-text-muted"); &.is-error { color: #e0605e; } &:empty { display: none; } }
     .upload-related-info { color: themed("color-text-muted"); &.is-error { color: #e0605e; } }
     .upload-parent-info {
       display: inline-flex;
@@ -232,25 +281,39 @@
     }
   }
 
-  .upload-fields {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.5rem;
+  // The fields are one row of their own under the cards (wrapping when there are many, as in "Make new posts"), above the Similar row.
+  .upload-form {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    .input { flex: 1 1 100%; margin: 0; }
+    .upload-fields { display: contents; }
+    .upload-row-source, .upload-row-label { flex: 1 1 8rem; min-width: 0; width: auto; }
+    .upload-targets { flex: none; flex-wrap: nowrap; label { white-space: nowrap; } }
   }
-  [data-mode="attach"] .upload-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  // Adding to existing posts: post id, source and label are one line (they wrap on a phone).
+  [data-mode="attach"] .upload-form { flex-wrap: nowrap; }
+  @include window-smaller-than(40rem) { [data-mode="attach"] .upload-form { flex-wrap: wrap; } }
 
   .upload-actions {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    margin: 1rem 0;
+    // Above the list and kept in view while scrolling: with a thousand files the end of the list is a long way down.
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 0 0.75rem;
+    padding: 0.5rem 0.75rem;
+    background: themed("color-section");
+    @include st-radius;
     .st-button:disabled { opacity: 0.4; cursor: not-allowed; }
   }
 
   @include window-smaller-than(40rem) {
     .upload-row { grid-template-columns: minmax(0, 1fr); }
-    .upload-thumb { height: 10rem; }
-    .upload-fields { grid-template-columns: minmax(0, 1fr); }
   }
 }
 
