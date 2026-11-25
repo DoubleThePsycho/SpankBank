@@ -129,7 +129,16 @@
 
 <template id="upload-row-template">
   <article class="upload-row">
-    <div class="upload-thumb"></div>
+    <div class="upload-cards">
+      <article class="thumbnail upload-card">
+        <div class="upload-thumb"></div>
+        <div class="thm-desc"><span class="thm-desc-a"><span class="thm-desc-m upload-res" title="The file you are adding"></span></span></div>
+      </article>
+      <article class="thumbnail upload-card upload-card-post" hidden>
+        <a class="thm-link" target="_blank" rel="noopener" title="The post it is proposed for"><picture><img alt=""></picture></a>
+        <div class="thm-desc"><span class="thm-desc-a"><span class="thm-desc-m upload-card-post-res"></span></span></div>
+      </article>
+    </div>
     <div class="upload-body">
       <div class="upload-head">
         <strong class="upload-name"></strong>
@@ -139,7 +148,6 @@
       <div class="upload-origin" hidden></div>
       <div class="upload-notice" hidden></div>
       <div class="upload-proposal" hidden>
-        <img class="upload-proposal-thumb" alt="" hidden>
         <span class="upload-proposal-text"></span>
         <button type="button" class="st-button primary upload-approve">Approve</button>
         <button type="button" class="st-button upload-reject">Not this</button>
