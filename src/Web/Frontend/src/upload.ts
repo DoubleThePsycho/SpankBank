@@ -96,6 +96,8 @@ function init (root: HTMLElement) {
   input.addEventListener("change", () => { void add(Array.from(input.files ?? [])); input.value = ""; });
   folderInput.addEventListener("change", () => { void add(Array.from(folderInput.files ?? [])); folderInput.value = ""; });
   folderButton.addEventListener("click", (event) => { event.preventDefault(); folderInput.click(); });
+  // The gallery-dl command is there to be selected and copied: a click on it must not open the file chooser.
+  drop.addEventListener("click", (event) => { if ((event.target as Element).closest(".upload-command")) event.preventDefault(); });
   drop.addEventListener("dragover", (event) => { event.preventDefault(); drop.dataset.dragging = "true"; });
   drop.addEventListener("dragleave", () => { delete drop.dataset.dragging; });
   drop.addEventListener("drop", (event) => {

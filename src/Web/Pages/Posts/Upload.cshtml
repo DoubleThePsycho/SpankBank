@@ -34,10 +34,13 @@
     <label class="upload-drop" id="upload-drop" for="upload-files">
       <input type="file" id="upload-files" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/webm,video/mp4,.png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.swf,.json,application/json">
       <input type="file" id="upload-folder" webkitdirectory multiple>
-      <span class="title">Choose images or videos to add</span>
-      <span class="subtitle"><u>Browse for files</u> or drag and drop, a whole folder too</span>
-      <span class="subtitle">A <code>.json</code> file named like its picture (<code>name.png.json</code>, as gallery-dl writes them) fills in the source, title and tags.</span>
-      <button type="button" class="st-button" id="upload-folder-button">Choose a folder</button>
+      <span class="upload-drop-text">
+        <span class="title">Choose images or videos to add</span>
+        <span class="subtitle"><u>Browse for files</u> or drag and drop, a whole folder too</span>
+        <span class="subtitle">A <code>.json</code> file named like its picture (<code>name.png.json</code>, as gallery-dl writes them) fills in the source, title and tags.</span>
+        <span class="subtitle">SubscribeStar: <code class="upload-command">gallery-dl --cookies-from-browser firefox --write-metadata "https://subscribestar.art/&lt;artist-name-here&gt;"</code></span>
+      </span>
+      <button type="button" class="st-button upload-folder-button" id="upload-folder-button" title="Choose a folder"><svg-icon name="folder_open" width="40" height="40" /><span>Folder</span></button>
     </label>
 
     <div class="upload-links">
@@ -82,6 +85,11 @@
       </div>
     </section>
 
+    <div class="upload-actions">
+      <button type="button" class="st-button primary" id="upload-submit" disabled>Add posts</button>
+      <span id="upload-summary" class="upload-summary"></span>
+    </div>
+
     <div id="upload-toolbar" class="upload-toolbar" hidden>
       <div class="upload-filters" role="group" aria-label="Show">
         <button type="button" class="upload-filter" data-filter="all">All <span data-count="all"></span></button>
@@ -117,11 +125,6 @@
         <summary><span class="upload-group-title">Already here (<span class="upload-group-count">0</span>)</span></summary>
         <div class="upload-rows"></div>
       </details>
-    </div>
-
-    <div class="upload-actions">
-      <button type="button" class="st-button primary" id="upload-submit" disabled>Add posts</button>
-      <span id="upload-summary" class="upload-summary"></span>
     </div>
     </div>
   </div>
