@@ -204,6 +204,18 @@ public static class DatabaseInitializer
                 Hash INTEGER
             ) WITHOUT ROWID;
             """);
+        // Hashes made another way (ImageHash.Version) are no use for comparing: drop them, the worker makes them again.
+        Execute(connection, "CREATE TABLE IF NOT EXISTS ImageHashVersion (Version INTEGER NOT NULL);");
+        using (var check = connection.CreateCommand())
+        {
+            check.CommandText = "SELECT Version FROM ImageHashVersion LIMIT 1;";
+            if (check.ExecuteScalar() is not long stored || stored != Downloads.ImageHash.Version)
+            {
+                Execute(connection, "DELETE FROM ImageHashes;");
+                Execute(connection, "DELETE FROM ImageHashVersion;");
+                Execute(connection, $"INSERT INTO ImageHashVersion (Version) VALUES ({Downloads.ImageHash.Version});");
+            }
+        }
 
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_DevicePosts_SavedAt ON Posts (SavedAt);");
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_DevicePosts_Status ON Posts (Status);");
