@@ -20,34 +20,42 @@
     label { font-weight: normal; display: inline-flex; align-items: center; gap: 0.4rem; }
   }
 
-  // The drop area: the text on the left, a square folder button on the right.
+  // The drop area: the text on the left, a square folder button on the right that fills the area's full height, flush with the outline.
   .upload-drop {
     display: flex;
-    align-items: center;
+    align-items: stretch;
     gap: 1rem;
-    padding: 1rem;
+    padding: 0 0 0 1rem;
     margin-bottom: 1rem;
+    overflow: hidden;
     cursor: pointer;
     border: 2px dashed themed("color-text-muted");
     @include st-radius;
     &:hover, &[data-dragging="true"] { background: themed("color-section"); }
     input[type="file"] { display: none; }
     code { font-size: 0.9em; }
-    .upload-drop-text { flex: 1 1 auto; min-width: 0; display: flex; flex-flow: column; gap: 0.25rem; }
+    .upload-drop-text { flex: 1 1 auto; min-width: 0; display: flex; flex-flow: column; justify-content: center; gap: 0.25rem; padding: 1rem 0; }
     .title { font-size: 1.15rem; font-weight: bold; }
     .subtitle { color: themed("color-text-muted"); font-weight: normal; }
     .upload-command { cursor: text; user-select: all; overflow-wrap: anywhere; color: themed("color-text"); }
     .upload-folder-button {
       flex: none;
-      width: 6.5rem;
-      height: 6.5rem;
-      line-height: 1.2;
+      align-self: stretch;
+      height: auto;
+      width: auto;
+      aspect-ratio: 1;
+      min-width: 7rem;
       display: flex;
       flex-flow: column;
       align-items: center;
       justify-content: center;
       gap: 0.4rem;
+      margin: 0;
       padding: 0;
+      border: 0;
+      border-radius: 0;
+      line-height: 1.2;
+      text-align: center;
       svg { flex: none; width: 2.75rem; height: 2.75rem; margin: 0; position: static; fill: none; stroke: currentColor; stroke-width: 1.5; }
     }
   }
