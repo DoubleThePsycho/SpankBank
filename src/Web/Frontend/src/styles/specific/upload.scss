@@ -249,7 +249,7 @@
     label { font-weight: normal; display: inline-flex; align-items: center; gap: 0.35rem; }
     .upload-parent-id { width: 8rem; }
     .upload-related-ids, .upload-targets-ids { width: 16rem; max-width: 100%; }
-    .upload-targets-info { color: themed("color-text-muted"); &.is-error { color: #e0605e; } }
+    .upload-targets-info { color: themed("color-text-muted"); &.is-error { color: #e0605e; } &:empty { display: none; } }
     .upload-related-info { color: themed("color-text-muted"); &.is-error { color: #e0605e; } }
     .upload-parent-info {
       display: inline-flex;
@@ -261,12 +261,17 @@
     }
   }
 
-  .upload-fields {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.5rem;
+  // The fields are one row of their own under the cards (wrapping when there are many, as in "Make new posts"), above the Similar row.
+  .upload-form {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    .input { flex: 1 1 100%; margin: 0; }
+    .upload-fields { display: contents; }
+    .upload-row-source, .upload-row-label { flex: 1 1 12rem; min-width: 0; width: auto; }
   }
-  [data-mode="attach"] .upload-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 
   .upload-actions {
     display: flex;
@@ -278,7 +283,6 @@
 
   @include window-smaller-than(40rem) {
     .upload-row { grid-template-columns: minmax(0, 1fr); }
-    .upload-fields { grid-template-columns: minmax(0, 1fr); }
   }
 }
 

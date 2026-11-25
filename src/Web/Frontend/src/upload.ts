@@ -634,10 +634,7 @@ function init (root: HTMLElement) {
       info.classList.add("is-error");
       info.textContent = problems.join(" ");
     } else {
-      info.textContent = row.targets.map((t) => {
-        const larger = row.dims && t.width && t.height ? " · " + sizeNote(row.dims, t.width, t.height) : "";
-        return `#${t.id}${t.width && t.height ? ` · ${t.width}×${t.height}${larger}` : ""}`;
-      }).join(", ");
+      info.textContent = ""; // the cards and the proposal table already say what the post is
     }
     refresh();
   }
