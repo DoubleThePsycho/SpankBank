@@ -19,18 +19,31 @@ public static class ImageHash
     /// <summary>The hash of an image file, or null when it cannot be decoded as one (video, flash, a broken file).</summary>
     public static long? Compute(string path)
     {
-        SKBitmap? source;
-        try { source = SKBitmap.Decode(path); }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException) { return null; }
-        if (source is null) return null;
-
-        using (source)
+        try
         {
-            if (source.Width < 2 || source.Height < 2) return null;
-            using var rgba = source.Copy(SKColorType.Rgba8888);
-            return rgba is null ? null : FromGrey(Grey(rgba));
+            using var codec = SKCodec.Create(path);
+            if (codec is null || codec.Info.Width < 2 || codec.Info.Height < 2) return null;
+
+            // Decode straight to RGBA, and for formats that can (jpeg, webp) at a fraction of the size: a hash of 9x8 cells needs no
+            // 50-megapixel bitmap in memory, and a thousand uploads at once must not take gigabytes.
+            var size = codec.Info.Size;
+            var shortSide = Math.Min(size.Width, size.Height);
+            if (shortSide >= 2 * MinDecodeSide)
+            {
+                var scaled = codec.GetScaledDimensions(Math.Max(MinDecodeSide / (float)shortSide, 1f / 8));
+                if (scaled.Width >= 2 && scaled.Height >= 2) size = scaled;
+            }
+            var info = new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+            using var bitmap = new SKBitmap(info);
+            return codec.GetPixels(info, bitmap.GetPixels()) is SKCodecResult.Success or SKCodecResult.IncompleteInput
+                ? FromGrey(Grey(bitmap))
+                : null;
         }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException) { return null; }
     }
+
+    /// <summary>Pictures are decoded at no less than this many pixels on the short side when the format can decode smaller.</summary>
+    private const int MinDecodeSide = 256;
 
     /// <summary>
     /// Whether a hash says anything: a plain picture (one colour, a smooth fade) has (nearly) all bits the same and would "look like" every

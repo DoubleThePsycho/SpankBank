@@ -14,6 +14,8 @@ public static class CustomUploadEndpoints
     public sealed record CommitRequest(List<UploadItem>? Items);
     public sealed record UrlRequest(string? Url);
 
+    private static readonly SemaphoreSlim HashGate = new(2);
+
     public static void MapCustomUploads(this WebApplication app)
     {
         // One file as the raw request body, with its name in X-File-Name. Staged under <data>/uploads (the web app never writes the
@@ -100,7 +102,11 @@ public static class CustomUploadEndpoints
             if (!File.Exists(path)) return Results.NotFound();
             if (!SimilarImages.CanHash(Path.GetExtension(token).TrimStart('.'))) return Results.Ok(new { items = Array.Empty<object>(), indexed = true });
 
-            var hash = await Task.Run(() => ImageHash.Compute(path), cancel);
+            // One at a time (two at most): a folder of a thousand pictures asks for a thousand lookups at once, and each decodes a picture.
+            await HashGate.WaitAsync(cancel);
+            long? hash;
+            try { hash = await Task.Run(() => ImageHash.Compute(path), cancel); }
+            finally { HashGate.Release(); }
             if (hash is not { } value) return Results.Ok(new { items = Array.Empty<object>(), indexed = true });
 
             var items = similar.Find(value, limit: 6).Select(s => new
