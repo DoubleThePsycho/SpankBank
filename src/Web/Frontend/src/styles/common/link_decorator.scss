@@ -4,3 +4,8 @@
   height: 1em;
   margin-right: 4px; 
 }
+
+// Favicons of deleted sources (e621ng pull request 2864); the source links here do not show favicons or strike deleted ones yet.
+del .link-decoration {
+  filter: grayscale(0.75);
+}

@@ -19,7 +19,7 @@
       @if (Model.Message is not null) { <div class="notice notice-info">@Model.Message</div> }
       @if (Model.Error is not null) { <div class="notice notice-error">@Model.Error</div> }
 
-      <h1 class="category-1"><a href="/posts?tags=@Uri.EscapeDataString(artist.Name)">@artist.Name.Replace('_', ' ')</a></h1>
+      <h1 class="category-1"><a href="/posts?tags=@Uri.EscapeDataString(artist.Name)">@artist.Name.Replace('_', ' ')</a> <button type="button" class="copy-button" title="Copy artist name to clipboard" data-copy-text="@artist.Name" data-copy-label="artist name"><svg-icon name="copy" width="16" height="16" /></button></h1>
       <partial name="_ArtistInfo" model="Model" />
 
       @if (Model.Characters.Count > 0)
@@ -62,7 +62,7 @@
       };
       <div class="side-layout">
         <div class="side-sidebar"><nav class="side-nav" aria-label="Artist sections">
-          <h1 class="category-1"><a href="/posts?tags=@Uri.EscapeDataString(artist.Name)">@artist.Name.Replace('_', ' ')</a></h1>
+          <h1 class="category-1"><a href="/posts?tags=@Uri.EscapeDataString(artist.Name)">@artist.Name.Replace('_', ' ')</a> <button type="button" class="copy-button" title="Copy artist name to clipboard" data-copy-text="@artist.Name" data-copy-label="artist name"><svg-icon name="copy" width="16" height="16" /></button></h1>
 
           <ul class="side-nav-list">
             @foreach (var (key, label) in tabs)
