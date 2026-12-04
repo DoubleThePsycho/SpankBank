@@ -26,6 +26,9 @@ services:
     # Built from this checkout; there is no registry to pull from.
     pull_policy: never
     restart: unless-stopped
+    # A hard memory ceiling: a runaway job (a huge image decode, say) gets this container killed and restarted
+    # instead of the kernel's OOM killer picking something on the host. Raise it if your machine has the room.
+    mem_limit: 5g
     user: "1000:1000"
     # ${...} is filled in from .env by Compose itself; only what is listed here reaches the container.
     environment:
@@ -46,6 +49,8 @@ services:
       dockerfile: docker/web.Dockerfile
     pull_policy: never
     restart: unless-stopped
+    # The similar-picture lookups decode uploads in the web process (at most two at once); see the worker's note above.
+    mem_limit: 3g
     user: "1000:1000"
     environment:
       SITE_HOST: ${SITE_HOST:?Set SITE_HOST in .env (for example e621.net)}

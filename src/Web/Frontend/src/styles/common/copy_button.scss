@@ -1,0 +1,21 @@
+// Copy-to-clipboard button, see core/CopyButton.ts (from e621ng's common/copy_button.scss, plus the .copied state)
+.copy-button {
+  display: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0.25rem;
+  color: themed("color-text-muted");
+  opacity: 0.5;
+  cursor: pointer;
+  vertical-align: middle;
+
+  &:hover, &:active, &.copied {
+    color: themed("color-link-hover");
+    opacity: 1;
+  }
+}
+
+html.clipboard-supported .copy-button {
+  display: inline-flex;
+}
