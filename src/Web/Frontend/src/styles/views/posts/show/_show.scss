@@ -124,6 +124,9 @@ body.c-posts.a-show-seq {
     background-size: themed("image-foreground-size", "unset");
 
     #description {
+      max-width: 50rem;
+      box-sizing: border-box;
+
       background: themed("color-section");
       border-left-color: themed("color-section-lighten-5");
     }

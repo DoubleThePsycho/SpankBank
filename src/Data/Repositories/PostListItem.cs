@@ -36,7 +36,8 @@ public sealed record PostListItem(
         get
         {
             if (!IsAnimated || Duration is not > 0) return null;
-            var t = TimeSpan.FromSeconds(Math.Round(Duration.Value));
+            // Seconds are floored, but a sub-second clip still reads 0:01 (as e621ng's duration_text).
+            var t = TimeSpan.FromSeconds(Math.Max(Math.Floor(Duration.Value), 1));
             return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
         }
     }

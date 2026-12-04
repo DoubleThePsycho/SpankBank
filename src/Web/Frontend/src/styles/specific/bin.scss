@@ -19,7 +19,7 @@
 
 .thumbnail.mode-removed { display: none; }
 
-// Video length on a thumbnail, opposite the file type badge. Not from e621ng.
+// Video length on a thumbnail, opposite the file type badge (e621ng pull request 2657: tabular digits, hidden with the type badges).
 article.thumbnail .thm-duration {
   position: absolute;
   z-index: 5;
@@ -29,6 +29,7 @@ article.thumbnail .thm-duration {
   font-size: 0.5rem;
   line-height: 0.5rem;
   padding: 0.25rem;
+  font-variant-numeric: tabular-nums;
   font-weight: bold;
 
   background-color: themed("color-section");
@@ -36,6 +37,7 @@ article.thumbnail .thm-duration {
 
   @include st-radius-left;
 }
+article.thumbnail.no-type-badges .thm-duration { display: none; }
 
 // The rubbish bin: the post listing's thumbnails, with a Restore button in the stats handle (its rating cell stays).
 article.thumbnail .thm-desc form, article.thumbnail form.thm-desc { margin: 0; }
