@@ -14,7 +14,10 @@ public enum DeletionKind
     LowEffortEdit,
 }
 
-/// <summary>Reads e621's deletion reasons (post flags of type "deletion", from <c>/post_flags.json</c>).</summary>
+/// <summary>
+/// Reads the site's deletion reasons: the records of <c>/post_deletions.json</c> (e621ng since late November 2026), or, from a site
+/// that has not moved deletions out of flags yet, the post flags of type "deletion" from <c>/post_flags.json</c>.
+/// </summary>
 public static partial class DeletionReasons
 {
     public static DeletionKind Classify(string? reason)
@@ -41,8 +44,9 @@ public static partial class DeletionReasons
     };
 
     /// <summary>
-    /// The reason of each requested post's latest deletion flag (null when it has none), from a <c>post_flags.json</c> answer.
-    /// Null when the answer is not a list of flags (an error object, an HTML page).
+    /// The reason of each requested post's latest deletion (null when it has none), from a <c>post_deletions.json</c> answer or a
+    /// legacy <c>post_flags.json</c> one. A deletion that was undone (<c>is_undeleted</c>) does not count, and neither does a plain
+    /// flag (legacy answers carry a <c>type</c>). Null when the answer is not a list (an error object, an HTML page).
     /// </summary>
     public static IReadOnlyDictionary<long, string?>? Parse(string json, IEnumerable<long> requested)
     {
@@ -51,16 +55,18 @@ public static partial class DeletionReasons
             using var document = JsonDocument.Parse(json);
             if (document.RootElement.ValueKind != JsonValueKind.Array) return null;
 
-            var latest = new Dictionary<long, (long FlagId, string Reason)>();
-            foreach (var flag in document.RootElement.EnumerateArray())
+            var latest = new Dictionary<long, (long RecordId, string Reason)>();
+            foreach (var record in document.RootElement.EnumerateArray())
             {
-                if (flag.ValueKind != JsonValueKind.Object
-                    || !flag.TryGetProperty("post_id", out var post) || !post.TryGetInt64(out var postId)
-                    || !flag.TryGetProperty("id", out var idElement) || !idElement.TryGetInt64(out var flagId)
-                    || !flag.TryGetProperty("type", out var type) || type.GetString() != "deletion"
-                    || !flag.TryGetProperty("reason", out var reason) || reason.ValueKind != JsonValueKind.String) continue;
+                if (record.ValueKind != JsonValueKind.Object
+                    || !record.TryGetProperty("post_id", out var post) || !post.TryGetInt64(out var postId)
+                    || !record.TryGetProperty("id", out var idElement) || !idElement.TryGetInt64(out var recordId)
+                    || !record.TryGetProperty("reason", out var reason) || reason.ValueKind != JsonValueKind.String) continue;
+                // Legacy flag answers say what each flag is; deletion records have no type.
+                if (record.TryGetProperty("type", out var type) && type.GetString() != "deletion") continue;
+                if (record.TryGetProperty("is_undeleted", out var undone) && undone.ValueKind == JsonValueKind.True) continue;
 
-                if (!latest.TryGetValue(postId, out var known) || flagId > known.FlagId) latest[postId] = (flagId, reason.GetString()!);
+                if (!latest.TryGetValue(postId, out var known) || recordId > known.RecordId) latest[postId] = (recordId, reason.GetString()!);
             }
 
             return requested.Distinct().ToDictionary(id => id, id => latest.TryGetValue(id, out var found) ? found.Reason : null);
