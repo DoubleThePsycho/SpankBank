@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SpankBank.Core.Models;
 using SpankBank.Data;
@@ -19,22 +20,14 @@ public partial class LocalModel : WatchPageModel
 
     public WatchPage<WatchedPoolItem> Pools { get; private set; } = new([], 0, 1, 1);
     public ListView View { get; private set; } = new("/pools/local", null, null, 1, "id", true);
-    public bool ShowDisabled { get; private set; }
+    public PoolQuery Query { get; private set; } = PoolQuery.From(new QueryCollection());
     public int DisabledCount { get; private set; }
 
-    // The folded search form: pool name (or id) and the artist a pool was added for.
-    public string? Name { get; private set; }
-    public string? Artist { get; private set; }
-    public bool SearchActive => !string.IsNullOrWhiteSpace(Name) || !string.IsNullOrWhiteSpace(Artist);
-
-    public void OnGet(string? sort = null, string? dir = null, string? show = null)
+    public void OnGet(string? sort = null, string? dir = null)
     {
-        ShowDisabled = show == "disabled";
-        Name = Request.Query["name"].ToString().Trim();
-        Artist = Request.Query["artist"].ToString().Trim();
-        var extra = (ShowDisabled ? "&show=disabled" : "") + (string.IsNullOrEmpty(Name) ? "" : "&name=" + Uri.EscapeDataString(Name)) + (string.IsNullOrEmpty(Artist) ? "" : "&artist=" + Uri.EscapeDataString(Artist));
-        View = new ListView("/pools/local", sort, dir, int.TryParse(Request.Query["page"], out var page) ? page : 1, defaultSort: "id", defaultDescending: true, extraQuery: extra);
-        Pools = Watches.GetPoolPage(View.Sort, View.Descending, View.Page, ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize)), ShowDisabled, Name, Artist);
+        Query = PoolQuery.From(Request.Query);
+        View = new ListView("/pools/local", sort, dir, int.TryParse(Request.Query["page"], out var page) ? page : 1, defaultSort: "id", defaultDescending: true, extraQuery: Query.Extra(PoolScope.Local));
+        Pools = Watches.GetPoolPage(View.Sort, View.Descending, View.Page, ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize)), Query.ShowDisabled, Query.Name, Query.Artist);
         DisabledCount = Watches.CountDisabledPools();
     }
 
@@ -55,16 +48,21 @@ public partial class LocalModel : WatchPageModel
         _ => null,
     };
 
-    public IActionResult OnPostAdd(string? pool)
+    /// <param name="returnUrl">The page the dialog was opened on (the gallery shares it); the list when missing.</param>
+    public IActionResult OnPostAdd(string? pool, string? returnUrl)
     {
         var match = pool is null ? null : PoolReference().Match(pool.Trim());
+        IActionResult result;
         if (match is null || !match.Success)
-            return Fail("Enter a pool ID or a pool URL.");
-
-        var id = match.Groups["id"].Value;
-        return Watches.Add(WatchedItemType.Pool, id, $"Pool #{id}") is null
-            ? Fail($"Pool #{id} is already watched.")
-            : Done($"Added pool #{id}.");
+            result = Fail("Enter a pool ID or a pool URL.");
+        else
+        {
+            var id = match.Groups["id"].Value;
+            result = Watches.Add(WatchedItemType.Pool, id, $"Pool #{id}") is null
+                ? Fail($"Pool #{id} is already watched.")
+                : Done($"Added pool #{id}.");
+        }
+        return returnUrl is not null && Url.IsLocalUrl(returnUrl) && result is RedirectToPageResult ? LocalRedirect(returnUrl) : result;
     }
 
     public IActionResult OnPostRename(long id, string? name)

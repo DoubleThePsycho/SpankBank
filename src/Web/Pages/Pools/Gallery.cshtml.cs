@@ -33,20 +33,18 @@ public class GalleryModel : PageModel
     public int PageNumber { get; private set; } = 1;
     public int LastPage { get; private set; } = 1;
 
-    // online search fields
-    public string? Name { get; private set; }
-    public string? Description { get; private set; }
-    public string? Category { get; private set; }
-    public string? Status { get; private set; }
-    public string Order { get; private set; } = "updated";
+    public PoolQuery Query { get; private set; } = PoolQuery.From(new Microsoft.AspNetCore.Http.QueryCollection());
+    public int DisabledCount { get; private set; }
 
-    /// <summary>The folded search form is open while a search is active.</summary>
-    public bool SearchActive => !string.IsNullOrWhiteSpace(Name) || (!IsLocal && (!string.IsNullOrWhiteSpace(Description) || Category is not null || Status is not null || Order != "updated"));
+    // Shown by the shared layout; the Add pool dialog (local scope) comes back here with its answer.
+    [TempData] public string? Message { get; set; }
+    [TempData] public string? Error { get; set; }
 
     public IActionResult OnGet(string scope)
     {
         if (scope is not (Routes.Local or Routes.Online)) return NotFound();
         Scope = scope;
+        Query = PoolQuery.From(Request.Query);
         PageNumber = int.TryParse(Request.Query["page"], out var page) && page > 0 ? page : 1;
 
         if (IsLocal) LoadLocal(); else LoadOnline();
@@ -56,15 +54,15 @@ public class GalleryModel : PageModel
 
     private void LoadLocal()
     {
-        Name = Request.Query["name"].ToString().Trim();
-        var pools = _watches.GetAll(WatchedItemType.Pool)
-            .Where(w => NameFilter.Matches(Name, w.DisplayName) || w.SourceValue == Name)
-            .OrderBy(w => w.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList();
-        Total = pools.Count;
-        PageNumber = Math.Min(PageNumber, Math.Max(1, (int)((Total + PageSize - 1) / PageSize)));
+        // The same pools, search and paging as the list (sorted by name), shown as covers.
+        var found = _watches.GetPoolPage("name", false, PageNumber, PageSize, Query.ShowDisabled, Query.Name, Query.Artist);
+        Total = found.Total;
+        DisabledCount = _watches.CountDisabledPools();
+        PageNumber = Math.Min(PageNumber, found.LastPage);
+        if (PageNumber != found.Page) found = _watches.GetPoolPage("name", false, PageNumber, PageSize, Query.ShowDisabled, Query.Name, Query.Artist);
 
         var cards = new List<Card>();
-        foreach (var watch in pools.Skip((PageNumber - 1) * PageSize).Take(PageSize))
+        foreach (var watch in found.Items.Select(i => i.Entry))
         {
             var details = long.TryParse(watch.SourceValue, out var id) ? _catalog.GetPool(id) : null;
             var ids = details?.PostIds ?? [];
@@ -80,21 +78,14 @@ public class GalleryModel : PageModel
 
     private void LoadOnline()
     {
-        var query = Request.Query;
-        Name = query["name"].ToString();
-        Description = query["description"].ToString();
-        Category = query["category"].ToString() is "series" or "collection" ? query["category"].ToString() : null;
-        Status = query["status"].ToString() is "active" or "inactive" ? query["status"].ToString() : null;
-        Order = query["order"].ToString() is "name" or "created" or "count" ? query["order"].ToString() : "updated";
-
-        bool? active = Status == "active" ? true : Status == "inactive" ? false : null;
-        var result = _catalog.SearchPools(Name, Description, Category, active, Order, PageNumber, PageSize);
+        bool? active = Query.Status == "active" ? true : Query.Status == "inactive" ? false : null;
+        var result = _catalog.SearchPools(Query.Name, Query.Description, Query.Category, active, Query.Order, PageNumber, PageSize);
         Total = result.Total;
         var lastPage = (int)Math.Max(1, (Total + PageSize - 1) / PageSize);
         if (PageNumber > lastPage)
         {
             PageNumber = lastPage;
-            result = _catalog.SearchPools(Name, Description, Category, active, Order, PageNumber, PageSize);
+            result = _catalog.SearchPools(Query.Name, Query.Description, Query.Category, active, Query.Order, PageNumber, PageSize);
         }
 
         var covers = _catalog.CoverMd5s(result.Rows.Select(r => r.Id).ToList());
@@ -105,8 +96,5 @@ public class GalleryModel : PageModel
             $"{r.PostCount:N0} posts{(watched.Contains(r.Id.ToString()) ? " · local" : "")}")).ToList();
     }
 
-    public string PageUrl(int page)
-        => IsLocal
-            ? $"/pools/local/gallery?page={page}" + (string.IsNullOrEmpty(Name) ? "" : "&name=" + Uri.EscapeDataString(Name))
-            : $"/pools/online/gallery?page={page}&name={Uri.EscapeDataString(Name ?? "")}&description={Uri.EscapeDataString(Description ?? "")}&category={Category}&status={Status}&order={Order}";
+    public string PageUrl(int page) => $"/pools/{Scope}/gallery?page={page}{Query.Extra(IsLocal ? PoolScope.Local : PoolScope.Online)}";
 }

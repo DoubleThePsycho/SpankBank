@@ -256,6 +256,7 @@ $count-orange: #e8924a;
   .col-status { text-align: left; padding-left: 1rem; padding-right: 1rem; }
   th.col-status a { justify-content: flex-start; }
   .col-auto { width: 1%; white-space: nowrap; text-align: right; }
+  td.nowrap { white-space: nowrap; }
 
   tr.is-off td:not(.col-status) { opacity: 0.55; }
 
@@ -297,6 +298,8 @@ $count-orange: #e8924a;
   &.is-enabled { background: #2b7a3d; }
   &.is-disabled { background: #a83a3a; }
   &:hover { filter: brightness(1.15); }
+  // A label shaped like a pill, not a button (the online pools list marks the pools you watch).
+  &.is-static { cursor: default; &:hover { filter: none; } }
 }
 
 .table-scroll { overflow-x: auto; max-width: 100%; }
