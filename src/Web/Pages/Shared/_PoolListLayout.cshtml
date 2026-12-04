@@ -1,0 +1,49 @@
+@using SpankBank.Web.Services
+@* The outer HTML of every pool list and gallery (local, online, suggested): header, folded search form, notices and, for
+   local pools, the Add pool dialog. The page sets ViewData["PoolList"] (a PoolListFrame); whether "Add pool" is offered is
+   decided in one place, PoolListFrame.CanAdd. *@
+@{
+    Layout = "_Layout";
+    var frame = (PoolListFrame)ViewData["PoolList"]!;
+    var here = Context.Request.Path.Value ?? "/pools/local";
+}
+@section SecondaryNav {
+  <partial name="_AreaNav" model='"pools"' />
+}
+@section Scripts {
+  <script type="module" src="~/dist/watches.js" asp-append-version="true"></script>
+}
+<div id="c-pools" class="container-fluid">
+  <div id="a-@frame.PageId">
+    <partial name="_ListHeader" model='new ListHeaderModel(frame.Title, frame.SearchActive, frame.CanAdd ? "Add pool" : null, HasSearch: frame.HasSearch)' />
+    @if (frame.HasSearch) { <partial name="_PoolSearch" model="frame" /> }
+
+    @if (frame.Message is not null) { <div class="notice notice-info">@frame.Message</div> }
+    @if (frame.Error is not null) { <div class="notice notice-error">@frame.Error</div> }
+
+    @RenderBody()
+
+    @if (frame.CanAdd)
+    {
+      <p class="hint">
+        @if (frame.Query.ShowDisabled) { <a href="@here">Hide disabled pools</a> }
+        else if (frame.DisabledCount > 0) { <a href="@here?show=disabled">Show @frame.DisabledCount.ToString("N0") disabled pool@(frame.DisabledCount == 1 ? "" : "s")</a> }
+      </p>
+
+      <div class="st-overlay hidden" id="modal-add" role="dialog" aria-modal="true" aria-labelledby="modal-add-title" tabindex="-1">
+        <div class="st-overlay-wrapper">
+          <button type="button" class="st-button close-button" aria-label="Close">&times;</button>
+          <form method="post" asp-page="/Pools/Local" asp-page-handler="Add" class="simple_form">
+            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)">
+            <h1 id="modal-add-title">Add pool</h1>
+            <div class="input">
+              <label for="add-pool">Pool ID or URL</label>
+              <input type="text" name="pool" id="add-pool" autocomplete="off" required>
+            </div>
+            <button type="submit" class="st-button submit">Add</button>
+          </form>
+        </div>
+      </div>
+    }
+  </div>
+</div>

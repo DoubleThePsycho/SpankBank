@@ -1,0 +1,51 @@
+@model SpankBank.Web.Services.PoolListFrame
+@* The folded search form of the pool pages (the Search button in the header opens it; it is open while a search is active).
+   Local pools search by name and artist, online pools by the fields of e621ng's pools search. It submits to the page it is on. *@
+@{
+    var query = Model.Query;
+    var view = Model.View;
+}
+<div class="search-dropdown" id="searchform" hidden="@(!Model.SearchActive)">
+  <form method="get" action="@Context.Request.Path" class="simple_form inline-form">
+    <div class="input string">
+      <label for="name">Name</label><input type="text" id="name" name="name" value="@query.Name" autocomplete="off">
+      @if (Model.Scope == SpankBank.Web.Services.PoolScope.Local) { <p class="hint">Use * for wildcard; a pool id works too</p> }
+    </div>
+    @if (Model.Scope == SpankBank.Web.Services.PoolScope.Local)
+    {
+      <div class="input string"><label for="artist">Artist</label><input type="text" id="artist" name="artist" value="@query.Artist" autocomplete="off"><p class="hint">The artist a pool was added for</p></div>
+      @if (query.ShowDisabled) { <input type="hidden" name="show" value="disabled"> }
+      @if (view is not null) { <input type="hidden" name="sort" value="@view.Sort"><input type="hidden" name="dir" value="@(view.Descending ? "desc" : "asc")"> }
+    }
+    else
+    {
+      <div class="input string"><label for="description">Description</label><input type="text" id="description" name="description" value="@query.Description"></div>
+      <div class="input select">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          <option value="">Any</option>
+          <option value="active" selected="@(query.Status == "active")">Active</option>
+          <option value="inactive" selected="@(query.Status == "inactive")">Inactive</option>
+        </select>
+      </div>
+      <div class="input select">
+        <label for="category">Category</label>
+        <select id="category" name="category">
+          <option value="">Any</option>
+          <option value="series" selected="@(query.Category == "series")">Series</option>
+          <option value="collection" selected="@(query.Category == "collection")">Collection</option>
+        </select>
+      </div>
+      <div class="input select">
+        <label for="order">Order</label>
+        <select id="order" name="order">
+          <option value="updated" selected="@(query.Order == "updated")">Last updated</option>
+          <option value="name" selected="@(query.Order == "name")">Name</option>
+          <option value="created" selected="@(query.Order == "created")">Recently created</option>
+          <option value="count" selected="@(query.Order == "count")">Post count</option>
+        </select>
+      </div>
+    }
+    <input type="submit" value="Search" class="st-button">
+  </form>
+</div>
