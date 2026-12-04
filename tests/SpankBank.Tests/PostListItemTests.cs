@@ -16,7 +16,8 @@ public class PostListItemTests
 
     [Theory]
     [InlineData(45.2, "0:45")]
-    [InlineData(59.6, "1:00")]
+    [InlineData(59.6, "0:59")]
+    [InlineData(0.4, "0:01")]
     [InlineData(125, "2:05")]
     [InlineData(3723, "1:02:03")]
     public void Duration_is_shown_as_minutes_and_seconds(double seconds, string text) => Assert.Equal(text, Item("webm", null, seconds).DurationText);
