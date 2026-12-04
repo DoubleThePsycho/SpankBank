@@ -30,6 +30,56 @@ public class WatchListTests : IDisposable
     private void Match(long watch, params long[] posts) { foreach (var p in posts) App($"INSERT INTO WatchMatches (WatchedItemId, PostId) VALUES ({watch}, {p});"); }
     private void Failed(long post, string error) => App($"INSERT INTO DownloadAttempts (PostId, Attempts, LastAttemptAt, NextAttemptAt, LastError) VALUES ({post}, 1, '2026-01-01', '2026-02-01', '{error}');");
 
+    private void Deleted(long post, string? kind, string reason = "Duplicate or inferior version of another post (post #1)")
+    {
+        Server($"INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, IsDeleted) VALUES ({post}, '2024-01-01', '2024-01-01', 'd{post}', 'png', 1);");
+        App($"INSERT INTO DeletionReasons (PostId, Reason, Kind, CheckedAt) VALUES ({post}, '{reason}', {(kind is null ? "NULL" : $"'{kind}'")}, '2026-01-01');");
+    }
+
+    [Fact]
+    public void Posts_deleted_as_inferior_or_low_effort_are_unwanted_not_lost_or_pending()
+    {
+        var a = Artist("alpha");
+        App("INSERT INTO Settings (Key, Value) VALUES ('Download.SkipInferiorDeleted', 'true');");
+        Match(a, 1, 2, 3, 4, 5);
+        Deleted(1, "inferior");                                   // never tried: would have been pending
+        Deleted(2, "edit"); Failed(2, "Deleted on e621 and not found in the Wayback Machine."); // would have been lost
+        Deleted(3, null, "Paysite content");                      // another reason: still pending
+        Local(4, 1); Deleted(4, "inferior");                      // already here: counts as downloaded
+        Server("INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, IsDeleted) VALUES (5, '2024-01-01', '2024-01-01', 'd5', 'png', 0);"); // 5 is not deleted at all: pending
+
+        var stats = _watches.GetPostStats(WatchedItemType.Artist)[a];
+        Assert.Equal(new WatchPostStats(Downloaded: 1, Restored: 0, Lost: 0, Pending: 2, Unwanted: 2), stats);
+
+        Assert.Equal([1L, 2L], _watches.GetMissingPosts(a, 1, 50, unwanted: true).Items.Select(p => p.Id).OrderBy(i => i));
+        Assert.Equal([3L, 5L], _watches.GetMissingPosts(a, 1, 50).Items.Select(p => p.Id).OrderBy(i => i));
+        Assert.Contains("inferior", _watches.GetMissingPosts(a, 1, 50, unwanted: true).Items.First(p => p.Id == 1).DeletionReason);
+    }
+
+    [Fact]
+    public void Nothing_is_unwanted_while_the_skip_setting_is_off()
+    {
+        var a = Artist("alpha");
+        Match(a, 1);
+        Deleted(1, "inferior");
+
+        Assert.Equal(new WatchPostStats(0, 0, 0, Pending: 1, Unwanted: 0), _watches.GetPostStats(WatchedItemType.Artist)[a]);
+        Assert.Empty(_watches.GetMissingPosts(a, 1, 50, unwanted: true).Items);
+    }
+
+    [Fact]
+    public void A_post_that_came_back_on_the_site_is_not_unwanted()
+    {
+        var a = Artist("alpha");
+        App("INSERT INTO Settings (Key, Value) VALUES ('Download.SkipInferiorDeleted', 'true');");
+        Match(a, 1);
+        Deleted(1, "inferior");
+        Server("UPDATE Posts SET IsDeleted = 0 WHERE Id = 1;");
+
+        Assert.Equal(0, _watches.GetPostStats(WatchedItemType.Artist)[a].Unwanted);
+        Assert.Equal(1, _watches.GetPostStats(WatchedItemType.Artist)[a].Pending);
+    }
+
     [Fact]
     public void Stats_split_downloaded_restored_and_lost()
     {
@@ -68,6 +118,20 @@ public class WatchListTests : IDisposable
 
         Device("UPDATE Posts SET SavedAt = NULL WHERE Id = 1;"); // hidden by the bin
         Assert.Equal(0, _watches.GetPostStats(WatchedItemType.Artist)[a].Downloaded);
+    }
+
+    [Fact]
+    public void The_artist_page_sorts_by_status_and_by_unwanted_posts()
+    {
+        var a = Artist("alpha"); var b = Artist("bravo"); var c = Artist("charlie");
+        App($"UPDATE WatchedItems SET Enabled = 0 WHERE Id = {b};");
+        App("INSERT INTO Settings (Key, Value) VALUES ('Download.SkipInferiorDeleted', 'true');");
+        Match(c, 1, 2); Match(a, 3);
+        Deleted(1, "inferior"); Deleted(2, "edit"); Deleted(3, "inferior");
+
+        Assert.Equal(["bravo", "alpha", "charlie"], Names(_watches.GetArtistPage("status", false, 1, 10)));
+        Assert.Equal(["alpha", "charlie", "bravo"], Names(_watches.GetArtistPage("status", true, 1, 10)));
+        Assert.Equal(["charlie", "alpha", "bravo"], Names(_watches.GetArtistPage("unwanted", true, 1, 10)));
     }
 
     [Fact]

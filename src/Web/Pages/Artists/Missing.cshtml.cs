@@ -7,7 +7,7 @@ using SpankBank.Web.Services;
 
 namespace SpankBank.Web.Pages.Artists;
 
-/// <summary>The artist's lost and pending posts, with an upload box for files from the user's own PC.</summary>
+/// <summary>The artist's lost and pending posts (and, on their own list, the unwanted ones: deleted as an inferior version or low-effort edit).</summary>
 public class MissingModel : PageModel
 {
     private readonly WatchesRepository _watches;
@@ -23,8 +23,10 @@ public class MissingModel : PageModel
     public WatchPostStats Stats { get; private set; } = WatchPostStats.None;
     public WatchPage<MissingPost> Posts { get; private set; } = new([], 0, 1, 1);
     public int PageNumber { get; private set; } = 1;
+    /// <summary>Showing the unwanted posts (<c>?show=unwanted</c>) instead of the lost and pending ones.</summary>
+    public bool ShowUnwanted { get; private set; }
 
-    public string PageUrl(int page) => $"/artist/{Uri.EscapeDataString(Name)}/missing?page={page}";
+    public string PageUrl(int page) => $"/artist/{Uri.EscapeDataString(Name)}/missing?{(ShowUnwanted ? "show=unwanted&" : "")}page={page}";
 
     public IActionResult OnGet(string name)
     {
@@ -32,9 +34,10 @@ public class MissingModel : PageModel
         if (watch is null) return NotFound();
 
         Name = watch.SourceValue;
+        ShowUnwanted = string.Equals(Request.Query["show"], "unwanted", StringComparison.OrdinalIgnoreCase);
         PageNumber = int.TryParse(Request.Query["page"], out var page) ? Math.Max(1, page) : 1;
         Stats = _watches.GetPostStats(WatchedItemType.Artist, [watch.Id]).GetValueOrDefault(watch.Id, WatchPostStats.None);
-        Posts = _watches.GetMissingPosts(watch.Id, PageNumber, ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize)));
+        Posts = _watches.GetMissingPosts(watch.Id, PageNumber, ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize)), ShowUnwanted);
         return Page();
     }
 

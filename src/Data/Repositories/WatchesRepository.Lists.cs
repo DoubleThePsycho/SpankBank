@@ -8,10 +8,12 @@ namespace SpankBank.Data.Repositories;
 /// <param name="Downloaded">Originals fetched from e621.</param>
 /// <param name="Restored">Recovered from a source site (Inkbunny...) or the Wayback Machine (the original, or only e621's sample).</param>
 /// <param name="Lost">Deleted on e621 and not found anywhere, so they cannot be had.</param>
-/// <param name="Pending">Still to be fetched: not tried yet or waiting out a retry (not blacklisted, binned or lost).</param>
-public sealed record WatchPostStats(int Downloaded, int Restored, int Lost, int Pending = 0)
+/// <param name="Pending">Still to be fetched: not tried yet or waiting out a retry (not blacklisted, binned, lost or unwanted).</param>
+/// <param name="Unwanted">Deleted on the site as an inferior version / duplicate or a low-effort edit, and not on this device. Only counted while the
+/// "skip inferior versions" download setting is on; they are not also counted as lost or pending.</param>
+public sealed record WatchPostStats(int Downloaded, int Restored, int Lost, int Pending = 0, int Unwanted = 0)
 {
-    public static readonly WatchPostStats None = new(0, 0, 0, 0);
+    public static readonly WatchPostStats None = new(0, 0, 0, 0, 0);
     public int Local => Downloaded + Restored;
 }
 
@@ -34,12 +36,21 @@ public sealed partial class WatchesRepository
     // Failures the downloader records for a post that e621 deleted and no archive has.
     internal const string LostCondition = "(x.LastError LIKE 'Deleted on % and not found%' OR x.LastError LIKE 'The catalog has no file%')";
 
+    // Unwanted: still deleted on the site with a reason of kind inferior / edit (table DeletionReasons, alias r), while the download
+    // setting that skips them is on. Needs srv attached and "m" = WatchMatches.
+    // COALESCE: a missing setting row gives NULL, and NOT NULL is NULL (not true).
+    internal const string UnwantedCondition = """
+        COALESCE(r.Kind IS NOT NULL
+         AND (SELECT Value FROM Settings WHERE Key = 'Download.SkipInferiorDeleted') = 'true'
+         AND EXISTS (SELECT 1 FROM srv.Posts sp WHERE sp.Id = m.PostId AND sp.IsDeleted = 1), 0)
+        """;
+
     /// <summary>
     /// Per watch of a type: how many of its matched posts are downloaded, restored (Wayback) or lost. One pass over the matches.
     /// </summary>
     public Dictionary<long, WatchPostStats> GetPostStats(WatchedItemType type, IReadOnlyCollection<long>? watchIds = null)
     {
-        using var connection = OpenWithDevice();
+        using var connection = OpenWithDevice(attachServer: true);
         using var cmd = connection.CreateCommand();
         var idFilter = "";
         if (watchIds is { Count: > 0 })
@@ -55,21 +66,23 @@ public sealed partial class WatchesRepository
             SELECT m.WatchedItemId,
                    COALESCE(SUM(d.Status = 1), 0),
                    COALESCE(SUM(d.Status IN (2, 3, 4)), 0),
-                   COALESCE(SUM(d.Id IS NULL AND x.PostId IS NOT NULL), 0),
-                   COALESCE(SUM(d.Id IS NULL AND x.PostId IS NULL AND b.PostId IS NULL AND g.PostId IS NULL), 0)
+                   COALESCE(SUM(d.Id IS NULL AND x.PostId IS NOT NULL AND NOT {UnwantedCondition}), 0),
+                   COALESCE(SUM(d.Id IS NULL AND x.PostId IS NULL AND b.PostId IS NULL AND g.PostId IS NULL AND NOT {UnwantedCondition}), 0),
+                   COALESCE(SUM(d.Id IS NULL AND {UnwantedCondition} AND (x.PostId IS NOT NULL OR (b.PostId IS NULL AND g.PostId IS NULL))), 0)
             FROM WatchMatches m
             JOIN WatchedItems w ON w.Id = m.WatchedItemId AND w.ItemType = $type{idFilter}
             LEFT JOIN dev.Posts d ON d.Id = m.PostId AND d.SavedAt IS NOT NULL
             LEFT JOIN DownloadAttempts x ON x.PostId = m.PostId AND {LostCondition}
             LEFT JOIN BlockedPosts b ON b.PostId = m.PostId
             LEFT JOIN DeletedPosts g ON g.PostId = m.PostId
+            LEFT JOIN DeletionReasons r ON r.PostId = m.PostId
             GROUP BY m.WatchedItemId;
             """;
         cmd.Parameters.AddWithValue("$type", (int)type);
         var stats = new Dictionary<long, WatchPostStats>();
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
-            stats[reader.GetInt64(0)] = new WatchPostStats(reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4));
+            stats[reader.GetInt64(0)] = new WatchPostStats(reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5));
         return stats;
     }
 
@@ -103,6 +116,8 @@ public sealed partial class WatchesRepository
             "restored" => i => i.Stats.Restored,
             "lost" => i => i.Stats.Lost,
             "pending" => i => i.Stats.Pending,
+            "unwanted" => i => i.Stats.Unwanted,
+            "status" => i => i.Entry.Enabled,
             _ => i => i.Entry.SourceValue.ToLowerInvariant(),
         };
         var ordered = descending ? items.OrderByDescending(key) : items.OrderBy(key);
