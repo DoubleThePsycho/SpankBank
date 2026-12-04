@@ -17,6 +17,7 @@ public sealed class DeletionReasonLookup : IDisposable
     private DateTimeOffset _next = DateTimeOffset.MinValue;
     private DateTimeOffset _blockedUntil = DateTimeOffset.MinValue;
     private TimeSpan _backoff = TimeSpan.FromMinutes(1);
+    private bool _legacyFlags; // the site has no /post_deletions.json (it still keeps deletions in the post flags)
 
     public DeletionReasonLookup()
     {
@@ -41,10 +42,20 @@ public sealed class DeletionReasonLookup : IDisposable
         if (wait > TimeSpan.Zero) await Task.Delay(wait, cancellationToken);
         _next = DateTimeOffset.UtcNow + MinInterval;
 
-        var url = SiteConfig.Url($"post_flags.json?search%5Bpost_id%5D={string.Join(',', postIds)}&limit=320");
+        var endpoint = _legacyFlags ? "post_flags.json" : "post_deletions.json";
+        var url = SiteConfig.Url($"{endpoint}?search%5Bpost_id%5D={string.Join(',', postIds)}&limit=320");
         try
         {
-            using var response = await _http.GetAsync(url, cancellationToken);
+            var response = await _http.GetAsync(url, cancellationToken);
+            // Sites that have not moved deletions out of the flags yet have no /post_deletions.json: ask the flags from now on.
+            if (!_legacyFlags && response.StatusCode == HttpStatusCode.NotFound)
+            {
+                response.Dispose();
+                _legacyFlags = true;
+                url = SiteConfig.Url($"post_flags.json?search%5Bpost_id%5D={string.Join(',', postIds)}&limit=320");
+                response = await _http.GetAsync(url, cancellationToken);
+            }
+            using var _ = response;
             // A site that closed and redirects elsewhere must not answer for this one.
             if (response.RequestMessage?.RequestUri is { } final && !SiteConfig.IsSiteHost(final.Host))
             {
@@ -65,10 +76,13 @@ public sealed class DeletionReasonLookup : IDisposable
             var result = DeletionReasons.Parse(await response.Content.ReadAsStringAsync(cancellationToken), postIds);
             if (result is null)
             {
-                Notice?.Invoke("Deletion reasons: the answer was not a list of flags.");
+                Notice?.Invoke("Deletion reasons: the answer was not a list of deletions.");
                 return Block();
             }
             _backoff = TimeSpan.FromMinutes(1);
+            // A site that changes where it keeps deletions answers with an empty list: say so instead of quietly finding no reasons.
+            if (postIds.Count >= 20 && result.Values.All(reason => reason is null))
+                Notice?.Invoke($"Deletion reasons: none of {postIds.Count} deleted posts had a deletion record on {SiteConfig.Name}; has its API changed?");
             return result;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)

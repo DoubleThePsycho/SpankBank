@@ -30,6 +30,8 @@ public static class WorkerSettingsKeys
 
     /// <summary>"true" once the posts that were lost before sources were tried have been queued for another look.</summary>
     public const string SourcesRetried = "Download.SourcesRetried";
+    /// <summary>"true" once the deletion reasons that came back empty (while the lookup asked the post flags, after the site moved deletions to /post_deletions.json) have been asked again.</summary>
+    public const string DeletionReasonsRechecked = "Download.DeletionReasonsRechecked";
     /// <summary>"false" pauses the downloader (default: on).</summary>
     public const string DownloadEnabled = "Download.Enabled";
     /// <summary>Most files fetched per UTC day (default 2000), so a new watch cannot hammer the site in one go.</summary>

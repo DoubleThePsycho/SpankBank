@@ -48,6 +48,12 @@ public sealed class DownloadService : BackgroundService
             _settings.Set(WorkerSettingsKeys.SourcesRetried, "true");
             _logger.LogInformation("{Count:N0} post(s) marked lost have a source to try and will be looked at again.", again);
         }
+        if (_settings.Get(WorkerSettingsKeys.DeletionReasonsRechecked) != "true")
+        {
+            var forgotten = _store.ForgetUnknownDeletionReasons();
+            _settings.Set(WorkerSettingsKeys.DeletionReasonsRechecked, "true");
+            _logger.LogInformation("{Count:N0} deleted post(s) without a known deletion reason will be looked up again.", forgotten);
+        }
         var inSession = false;
         var savedThisSession = 0;
 
