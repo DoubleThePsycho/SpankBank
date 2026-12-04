@@ -14,7 +14,7 @@
   {
     if (spacer)
     {
-      <a class="page spacer" href="@Model.Url(0)" title="Go to a page"><svg-icon name="ellipsis" /></a>
+      <button type="button" class="page spacer link" title="Jump to page" aria-label="Jump to page"><svg-icon name="ellipsis" /></button>
     }
     else if (pg == Model.Current)
     {
