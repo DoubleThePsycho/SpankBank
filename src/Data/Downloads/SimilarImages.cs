@@ -28,8 +28,8 @@ public sealed class SimilarImages
     // ------------------------------------------------------------------ the worker: fill the table
 
     /// <summary>
-    /// Hashes the image files that have no hash yet (up to <paramref name="limit"/> per call). The preview is used when there is one, the
-    /// original otherwise. A file that is not on disk is left for a later pass; one that cannot be read as an image is recorded without a
+    /// Hashes the image files that have no hash yet (up to <paramref name="limit"/> per call). The preview is used when there is one, then the
+    /// sample (posts only recovered as a sample have no original), then the original. A file that is not on disk is left for a later pass; one that cannot be read as an image is recorded without a
     /// hash so it is not tried again. Returns how many rows were written.
     /// </summary>
     public int IndexMissing(string mediaRoot, int limit, CancellationToken cancellationToken = default)
@@ -50,6 +50,8 @@ public sealed class SimilarImages
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var path = MediaPaths.Preview(mediaRoot, md5);
+                // A post that is only a sample (the original could not be recovered) has neither: its downsized sample is what there is.
+                if (!File.Exists(path)) path = MediaPaths.Sample(mediaRoot, md5);
                 if (!File.Exists(path)) path = MediaPaths.Original(mediaRoot, md5, ext);
                 if (!File.Exists(path)) { skipped.Add(md5); continue; }
 
