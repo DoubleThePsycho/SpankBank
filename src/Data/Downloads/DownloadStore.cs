@@ -164,6 +164,19 @@ public sealed class DownloadStore
         return ids;
     }
 
+    /// <summary>
+    /// Forgets the deletion "reasons" that were found to be none, so the posts are looked up again (a lookup that asked the wrong
+    /// place answered "no reason" for them). Posts with a reason keep it.
+    /// </summary>
+    public int ForgetUnknownDeletionReasons()
+    {
+        using var connection = new SqliteConnection($"Data Source={_paths.AppDatabasePath}");
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "DELETE FROM DeletionReasons WHERE Reason IS NULL;";
+        return cmd.ExecuteNonQuery();
+    }
+
     /// <summary>The remembered deletion reason of a post (null when none was found or it was not looked up yet).</summary>
     public string? GetDeletionReason(long postId)
     {

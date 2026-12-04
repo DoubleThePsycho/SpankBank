@@ -106,6 +106,20 @@ public class DownloadStoreTests : IDisposable
     }
 
     [Fact]
+    public void Reasons_that_came_back_empty_can_be_forgotten_so_the_posts_are_looked_up_again()
+    {
+        MarkDeletedInExport(1, 2);
+        _store.MarkSaved(Post(1), LocalPostStatus.Downloaded);
+        _store.MarkSaved(Post(2), LocalPostStatus.Downloaded);
+        _store.SaveDeletionReasons(new Dictionary<long, string?> { [1] = "Paysite/commercial content", [2] = null });
+
+        Assert.Equal(1, _store.ForgetUnknownDeletionReasons());
+
+        Assert.Equal([2L], _store.LocalDeletedPostsNeedingReason(10).ToArray());
+        Assert.Equal("Paysite/commercial content", _store.GetDeletionReason(1));
+    }
+
+    [Fact]
     public void A_deleted_post_without_any_reason_is_still_recovered_and_low_effort_edits_are_skipped()
     {
         MarkDeletedInExport(1, 2);

@@ -39,6 +39,26 @@ public class DeletionReasonsTests
         Assert.Null(reasons[4]); // no flags at all
     }
 
+    [Fact]
+    public void Deletion_records_of_the_new_api_give_the_reason_and_an_undone_deletion_does_not_count()
+    {
+        const string json = """
+            [
+              {"id":5,"post_id":1,"reason":"Paysite/commercial content","is_undeleted":true},
+              {"id":9,"post_id":1,"reason":"Duplicate or inferior version of another post (post #9)","is_undeleted":false},
+              {"id":7,"post_id":2,"reason":"Irrelevant to site (Human only)","is_undeleted":true},
+              {"id":8,"post_id":3,"reason":"Irrelevant to site (Human only)","is_undeleted":false,"undeleted_at":null}
+            ]
+            """;
+
+        var reasons = DeletionReasons.Parse(json, [1, 2, 3, 4])!;
+
+        Assert.Equal("Duplicate or inferior version of another post (post #9)", reasons[1]);
+        Assert.Null(reasons[2]); // the only deletion was undone
+        Assert.Equal("Irrelevant to site (Human only)", reasons[3]);
+        Assert.Null(reasons[4]);
+    }
+
     [Theory]
     [InlineData("""{"success":false,"reason":"found unpermitted parameter"}""")]
     [InlineData("<html>Please wait</html>")]

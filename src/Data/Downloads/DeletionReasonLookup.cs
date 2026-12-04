@@ -17,6 +17,8 @@ public sealed class DeletionReasonLookup : IDisposable
     private DateTimeOffset _next = DateTimeOffset.MinValue;
     private DateTimeOffset _blockedUntil = DateTimeOffset.MinValue;
     private TimeSpan _backoff = TimeSpan.FromMinutes(1);
+    private bool _canaryDone;
+    private bool _legacyFlags; // the site has no /post_deletions.json (it still keeps deletions in the post flags)
 
     public DeletionReasonLookup()
     {
@@ -41,10 +43,27 @@ public sealed class DeletionReasonLookup : IDisposable
         if (wait > TimeSpan.Zero) await Task.Delay(wait, cancellationToken);
         _next = DateTimeOffset.UtcNow + MinInterval;
 
-        var url = SiteConfig.Url($"post_flags.json?search%5Bpost_id%5D={string.Join(',', postIds)}&limit=320");
+        if (!_legacyFlags && !_canaryDone)
+        {
+            _canaryDone = true;
+            await CheckEndpointAsync(cancellationToken);
+            _next = DateTimeOffset.UtcNow + MinInterval;
+        }
+
+        var endpoint = _legacyFlags ? "post_flags.json" : "post_deletions.json";
+        var url = SiteConfig.Url($"{endpoint}?search%5Bpost_id%5D={string.Join(',', postIds)}&limit=320");
         try
         {
-            using var response = await _http.GetAsync(url, cancellationToken);
+            var response = await _http.GetAsync(url, cancellationToken);
+            // Sites that have not moved deletions out of the flags yet have no /post_deletions.json: ask the flags from now on.
+            if (!_legacyFlags && response.StatusCode == HttpStatusCode.NotFound)
+            {
+                response.Dispose();
+                _legacyFlags = true;
+                url = SiteConfig.Url($"post_flags.json?search%5Bpost_id%5D={string.Join(',', postIds)}&limit=320");
+                response = await _http.GetAsync(url, cancellationToken);
+            }
+            using var _ = response;
             // A site that closed and redirects elsewhere must not answer for this one.
             if (response.RequestMessage?.RequestUri is { } final && !SiteConfig.IsSiteHost(final.Host))
             {
@@ -65,7 +84,7 @@ public sealed class DeletionReasonLookup : IDisposable
             var result = DeletionReasons.Parse(await response.Content.ReadAsStringAsync(cancellationToken), postIds);
             if (result is null)
             {
-                Notice?.Invoke("Deletion reasons: the answer was not a list of flags.");
+                Notice?.Invoke("Deletion reasons: the answer was not a list of deletions.");
                 return Block();
             }
             _backoff = TimeSpan.FromMinutes(1);
@@ -75,6 +94,26 @@ public sealed class DeletionReasonLookup : IDisposable
         {
             Notice?.Invoke($"Deletion reasons: {ex.Message}");
             return Block();
+        }
+    }
+
+    /// <summary>
+    /// Once per run: the newest deletions of the site, to tell if the endpoint still holds any. A post with no record is normal (old
+    /// deletions have none), so a batch of them proves nothing, but an endpoint with no deletions at all means the API moved again.
+    /// </summary>
+    private async Task CheckEndpointAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await _http.GetAsync(SiteConfig.Url("post_deletions.json?limit=1"), cancellationToken);
+            if (!response.IsSuccessStatusCode) return;
+            using var document = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            if (document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array && document.RootElement.GetArrayLength() == 0)
+                Notice?.Invoke($"Deletion reasons: {SiteConfig.Name}'s post_deletions.json lists no deletions at all; has its API changed?");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException && !cancellationToken.IsCancellationRequested)
+        {
+            // only a check: the real lookup reports its own trouble
         }
     }
 
