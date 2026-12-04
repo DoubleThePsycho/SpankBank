@@ -252,7 +252,9 @@ $count-orange: #e8924a;
   th.col-num, th.col-id { text-align: right; a { justify-content: flex-end; } }
   .sort-mark { display: inline-block; width: 1em; flex: none; font-size: 0.75em; text-align: center; }
   // A fixed-width cell, so switching a status never moves the other columns.
-  .col-status { text-align: center; min-width: 8.5rem; padding-left: 1.25rem; padding-right: 1.25rem; }
+  // (the pill has a fixed width). Left-aligned like the count headers; the header's sort caret has its own reserved space.
+  .col-status { text-align: left; padding-left: 1rem; padding-right: 1rem; }
+  th.col-status a { justify-content: flex-start; }
   .col-auto { width: 1%; white-space: nowrap; text-align: right; }
 
   tr.is-off td:not(.col-status) { opacity: 0.55; }
@@ -276,7 +278,7 @@ $count-orange: #e8924a;
   .count-found { color: #9aa5b1; }
   .count-enabled { color: #4db6e5; }
   .count-custom { color: #c792ea; }
-  th.count-db a, th.count-downloaded a, th.count-restored a, th.count-lost a, th.count-pending a, th.count-found a, th.count-enabled a, th.count-custom a { color: inherit; }
+  th.count-db a, th.count-downloaded a, th.count-restored a, th.count-lost a, th.count-pending a, th.count-unwanted a, th.count-found a, th.count-enabled a, th.count-custom a { color: inherit; }
 
   .watch-row-actions form { display: inline; margin: 0; }
 }

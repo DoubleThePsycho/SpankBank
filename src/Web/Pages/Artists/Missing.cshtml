@@ -18,7 +18,7 @@
       <span class="count-pending"><svg-icon name="hourglass" width="16" height="16" /> <strong>@Model.Stats.Pending.ToString("N0") pending</strong></span>: not downloaded yet or waiting for a retry; when deleted and not found anywhere they become lost.
       @if (Model.Stats.Unwanted > 0 || Model.ShowUnwanted)
       {
-        <span class="count-unwanted"><svg-icon name="thumbs_down" width="16" height="16" /> <strong>@Model.Stats.Unwanted.ToString("N0") unwanted</strong></span><text>: deleted on @SiteConfig.Name as an inferior version, duplicate or low-effort edit, so they are left alone (Settings &rarr; Downloads).</text>
+        <span class="count-unwanted"><svg-icon name="copy_x" width="16" height="16" /> <strong>@Model.Stats.Unwanted.ToString("N0") unwanted</strong></span><text>: deleted on @SiteConfig.Name as an inferior version, duplicate or low-effort edit, so they are left alone (Settings &rarr; Downloads).</text>
       }
       Files you have on your PC can be added on <a href="/status/downloads">Status &rarr; Downloads</a>.
     </p>
@@ -53,7 +53,7 @@
                 <td>
                   @if (Model.ShowUnwanted)
                   {
-                    <span class="count-unwanted"><svg-icon name="thumbs_down" width="14" height="14" /> Unwanted</span>
+                    <span class="count-unwanted"><svg-icon name="copy_x" width="14" height="14" /> Unwanted</span>
                   }
                   else
                   {

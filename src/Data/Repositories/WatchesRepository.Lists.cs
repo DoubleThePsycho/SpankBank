@@ -116,6 +116,8 @@ public sealed partial class WatchesRepository
             "restored" => i => i.Stats.Restored,
             "lost" => i => i.Stats.Lost,
             "pending" => i => i.Stats.Pending,
+            "unwanted" => i => i.Stats.Unwanted,
+            "status" => i => i.Entry.Enabled,
             _ => i => i.Entry.SourceValue.ToLowerInvariant(),
         };
         var ordered = descending ? items.OrderByDescending(key) : items.OrderBy(key);

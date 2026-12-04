@@ -121,6 +121,20 @@ public class WatchListTests : IDisposable
     }
 
     [Fact]
+    public void The_artist_page_sorts_by_status_and_by_unwanted_posts()
+    {
+        var a = Artist("alpha"); var b = Artist("bravo"); var c = Artist("charlie");
+        App($"UPDATE WatchedItems SET Enabled = 0 WHERE Id = {b};");
+        App("INSERT INTO Settings (Key, Value) VALUES ('Download.SkipInferiorDeleted', 'true');");
+        Match(c, 1, 2); Match(a, 3);
+        Deleted(1, "inferior"); Deleted(2, "edit"); Deleted(3, "inferior");
+
+        Assert.Equal(["bravo", "alpha", "charlie"], Names(_watches.GetArtistPage("status", false, 1, 10)));
+        Assert.Equal(["alpha", "charlie", "bravo"], Names(_watches.GetArtistPage("status", true, 1, 10)));
+        Assert.Equal(["charlie", "alpha", "bravo"], Names(_watches.GetArtistPage("unwanted", true, 1, 10)));
+    }
+
+    [Fact]
     public void The_artist_page_sorts_by_any_column_and_pages()
     {
         var c = Artist("charlie", 5); var a = Artist("alpha", 50); var b = Artist("bravo", 20);
