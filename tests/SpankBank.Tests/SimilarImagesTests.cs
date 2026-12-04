@@ -134,6 +134,19 @@ public class SimilarImagesTests : IDisposable
     }
 
     [Fact]
+    public void A_post_that_is_only_a_sample_is_hashed_from_the_sample()
+    {
+        LocalPost(1, Md5('a'));
+        var sample = MediaPaths.Sample(_media, Md5('a'));
+        Draw(sample, 300, 225, 0); // no original and no preview on disk
+        Assert.Equal(1, _similar.IndexMissing(_media, 100));
+
+        var upload = Path.Combine(_media, "upload.png");
+        Draw(upload, 2400, 1800, 0);
+        Assert.Equal([1L], _similar.Find(ImageHash.Compute(upload)!.Value).Select(f => f.PostId).ToArray());
+    }
+
+    [Fact]
     public void Find_returns_the_posts_whose_own_file_looks_like_the_upload_nearest_first_and_ignores_extra_files()
     {
         LocalPost(1, Md5('a'));   // picture A
