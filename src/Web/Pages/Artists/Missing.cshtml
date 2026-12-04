@@ -2,8 +2,9 @@
 @model SpankBank.Web.Pages.Artists.MissingModel
 @using SpankBank.Core.Models
 @{
-    ViewData["Title"] = $"Missing posts - {Model.Name.Replace('_', ' ')}";
+    ViewData["Title"] = $"{(Model.ShowUnwanted ? "Unwanted" : "Missing")} posts - {Model.Name.Replace('_', ' ')}";
     var artistUrl = "/artist/" + Uri.EscapeDataString(Model.Name);
+    var missingUrl = artistUrl + "/missing";
 }
 @section SecondaryNav {
   <partial name="_AreaNav" model='"artists"' />
@@ -15,12 +16,23 @@
     <p class="hint">
       <span class="count-lost"><svg-icon name="skull" width="16" height="16" /> <strong>@Model.Stats.Lost.ToString("N0") lost</strong></span>: deleted on @SiteConfig.Name and no archive or source has the file.
       <span class="count-pending"><svg-icon name="hourglass" width="16" height="16" /> <strong>@Model.Stats.Pending.ToString("N0") pending</strong></span>: not downloaded yet or waiting for a retry; when deleted and not found anywhere they become lost.
+      @if (Model.Stats.Unwanted > 0 || Model.ShowUnwanted)
+      {
+        <span class="count-unwanted"><svg-icon name="thumbs_down" width="16" height="16" /> <strong>@Model.Stats.Unwanted.ToString("N0") unwanted</strong></span><text>: deleted on @SiteConfig.Name as an inferior version, duplicate or low-effort edit, so they are left alone (Settings &rarr; Downloads).</text>
+      }
       Files you have on your PC can be added on <a href="/status/downloads">Status &rarr; Downloads</a>.
     </p>
+    @if (Model.Stats.Unwanted > 0 || Model.ShowUnwanted)
+    {
+      <p class="missing-switch">
+        @if (Model.ShowUnwanted) { <a href="@missingUrl">Lost and pending (@((Model.Stats.Lost + Model.Stats.Pending).ToString("N0")))</a><text> | </text><strong>Unwanted (@Model.Stats.Unwanted.ToString("N0"))</strong> }
+        else { <strong>Lost and pending (@((Model.Stats.Lost + Model.Stats.Pending).ToString("N0")))</strong><text> | </text><a href="@missingUrl?show=unwanted">Unwanted (@Model.Stats.Unwanted.ToString("N0"))</a> }
+      </p>
+    }
 
     @if (Model.Posts.Total == 0)
     {
-      <p>No lost or pending posts.</p>
+      <p>@(Model.ShowUnwanted ? "No unwanted posts." : "No lost or pending posts.")</p>
     }
     else
     {
@@ -39,9 +51,17 @@
                 <td>@(post.CreatedAt.Length >= 10 ? post.CreatedAt[..10] : post.CreatedAt)</td>
                 <td>@post.Ext.ToUpperInvariant() @(post.Width is { } w && post.Height is { } h ? $"{w}x{h}" : "") <span class="muted">@MissingModel.Size(post.FileSize)</span></td>
                 <td>
-                  <span class="@(post.IsLost ? "count-lost" : "count-pending")"><svg-icon name="@(post.IsLost ? "skull" : "hourglass")" width="14" height="14" /> @(post.IsLost ? "Lost" : "Pending")</span>
+                  @if (Model.ShowUnwanted)
+                  {
+                    <span class="count-unwanted"><svg-icon name="thumbs_down" width="14" height="14" /> Unwanted</span>
+                  }
+                  else
+                  {
+                    <span class="@(post.IsLost ? "count-lost" : "count-pending")"><svg-icon name="@(post.IsLost ? "skull" : "hourglass")" width="14" height="14" /> @(post.IsLost ? "Lost" : "Pending")</span>
+                  }
                   @if (post.ImportError is { } importError) { <span class="missing-error">Upload failed: @importError</span> }
                   else if (post.QueuedImport) { <span class="missing-queued">Your file is waiting to be filed</span> }
+                  else if (Model.ShowUnwanted) { if (post.DeletionReason is { Length: > 0 } reason) { <span class="muted">@SpankBank.Data.Downloads.DeletionReasons.PlainText(reason)</span> } }
                   else if (post.IsLost) { <span class="muted">@post.LastError</span> }
                   else if (post.LastError is null) { <span class="muted">Not tried yet</span> }
                 </td>

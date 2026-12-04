@@ -272,6 +272,7 @@ $count-orange: #e8924a;
   .count-restored { color: $count-yellow; }
   .count-lost { color: $count-red; }
   .count-pending { color: $count-orange; }
+  .count-unwanted { color: themed("color-text-muted"); }
   .count-found { color: #9aa5b1; }
   .count-enabled { color: #4db6e5; }
   .count-custom { color: #c792ea; }
@@ -327,6 +328,7 @@ $count-orange: #e8924a;
   .count-restored { color: $count-yellow; }
   .count-lost { color: $count-red; }
   .count-pending { color: $count-orange; }
+  .count-unwanted { color: themed("color-text-muted"); }
 }
 
 // On a phone the stats would wrap inside the narrow value cell, so they become five columns of icon and number without
@@ -429,5 +431,6 @@ div#c-tags div#a-index table.striped.tags-table {
 #a-missing {
   .count-lost { color: $count-red; }
   .count-pending { color: $count-orange; }
+  .count-unwanted { color: themed("color-text-muted"); }
   svg { vertical-align: middle; }
 }
