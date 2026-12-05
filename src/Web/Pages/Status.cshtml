@@ -1,13 +1,21 @@
 @page "/status"
 @model SpankBank.Web.Pages.StatusModel
+@using SpankBank.Web.Services
 @{
     ViewData["Title"] = "Status";
+    DateTimeOffset? When(string? text) => DateTimeOffset.TryParse(text, out var at) ? at : null;
+    var (lastText, lastMismatch) = RunResult.Split(Model.LastRunResult);
 }
 @section SecondaryNav {
   <partial name="_AreaNav" model='"status"' />
 }
 <div id="c-status" class="container"><div id="a-index">
-  <h1>Status</h1>
+  <div class="watches-header">
+    <h1>Status</h1>
+    <div class="header-actions">
+      <form method="post"><button type="submit" class="st-button" title="Update from @SiteConfig.Name now">Update now</button></form>
+    </div>
+  </div>
 
   @if (Model.Message is not null)
   {
@@ -19,33 +27,50 @@
     <div class="status-run" hidden></div>
   </section>
 
-  <form method="post" class="status-actions">
-    <button type="submit" class="st-button">Update from @SiteConfig.Name now</button>
-  </form>
-
-  <table class="striped">
+  <table class="striped status-facts">
     <tbody>
-      <tr><th>Last run started</th><td>@(Model.LastRunStartedAt ?? "never")</td></tr>
-      <tr><th>Last run completed</th><td>@(Model.LastRunCompletedAt ?? "never")</td></tr>
-      <tr><th>Last result</th><td>@(Model.LastRunResult ?? "-")</td></tr>
-      <tr><th>Daily run (UTC)</th><td>@Model.DailyRunTimeUtc</td></tr>
+      <tr><th>Last run started</th><td><stamp at="@When(Model.LastRunStartedAt)" /></td></tr>
+      <tr><th>Last run completed</th><td><stamp at="@When(Model.LastRunCompletedAt)" /></td></tr>
+      <tr>
+        <th>Last result</th>
+        <td>
+          @if (lastText.Length == 0) { <text>-</text> }
+          else
+          {
+            <ul class="result-lines">
+              @foreach (var line in RunResult.Sentences(lastText)) { <li>@line</li> }
+            </ul>
+            @if (lastMismatch is not null) { <partial name="_ChecksumButton" model="lastMismatch" /> }
+          }
+        </td>
+      </tr>
+      <tr><th>Daily run</th><td>@Model.DailyRunTimeUtc UTC</td></tr>
       <tr><th>Posts in catalog</th><td>@Model.PostCount.ToString("N0")</td></tr>
       <tr><th>Stray posts</th><td>@if (Model.StrayCount == 0) { <text>none</text> } else { <a href="/posts?tags=stray%3Atrue">@Model.StrayCount.ToString("N0")</a> <span class="hint">downloaded, but no watch matches them and they are not favorites. <a href="/bin">Move them to the bin</a></span> }</td></tr>
     </tbody>
   </table>
 
   <h2 style="margin-top: 1.5em;">Recent imports</h2>
-  <table class="striped">
-    <thead><tr><th>Type</th><th>File</th><th>Started</th><th>Rows</th><th>Result</th></tr></thead>
+  <table class="striped watches-table imports-table table-cards">
+    <thead><tr><th>Type</th><th>File</th><th>Started</th><th class="col-num">Rows</th><th>Result</th></tr></thead>
     <tbody>
       @foreach (var entry in Model.Imports)
       {
+        var file = System.IO.Path.GetFileName(entry.SourcePath);
+        var (errorText, mismatch) = RunResult.Split(entry.ErrorMessage, file);
         <tr>
-          <td>@entry.ImportType</td>
-          <td>@System.IO.Path.GetFileName(entry.SourcePath)</td>
-          <td>@entry.StartedAt.ToString("u")</td>
-          <td>@entry.RowsProcessed.ToString("N0")</td>
-          <td>@(entry.Succeeded ? "ok" : entry.ErrorMessage)</td>
+          <td data-field="type">@(char.ToUpperInvariant(entry.ImportType[0]) + entry.ImportType[1..].Replace('_', ' '))</td>
+          <td data-field="file">@file</td>
+          <td data-field="started"><stamp at="@entry.StartedAt" /></td>
+          <td class="col-num" data-field="rows">@entry.RowsProcessed.ToString("N0")</td>
+          <td data-field="result" class="@(entry.Succeeded ? "result-ok" : "result-failed")">
+            @if (entry.Succeeded) { <text>OK</text> }
+            else
+            {
+              @(errorText.Length == 0 ? "Failed" : errorText)
+              @if (mismatch is not null) { <partial name="_ChecksumButton" model="mismatch" /> }
+            }
+          </td>
         </tr>
       }
       @if (Model.Imports.Count == 0)
@@ -54,5 +79,17 @@
       }
     </tbody>
   </table>
+
+  <div class="st-overlay hidden" id="modal-checksum" role="dialog" aria-modal="true" aria-labelledby="modal-checksum-title" tabindex="-1">
+    <div class="st-overlay-wrapper">
+      <button type="button" class="st-button close-button" aria-label="Close">&times;</button>
+      <div class="simple_form">
+        <h1 id="modal-checksum-title">Checksum mismatch</h1>
+        <p class="hint">The downloaded file does not match the checksum the site published for it.</p>
+        <div class="input"><label>Expected</label><code class="checksum" id="checksum-expected"></code></div>
+        <div class="input"><label>Got</label><code class="checksum" id="checksum-got"></code></div>
+      </div>
+    </div>
+  </div>
 </div></div>
 <script type="module" src="~/dist/status.js" asp-append-version="true"></script>

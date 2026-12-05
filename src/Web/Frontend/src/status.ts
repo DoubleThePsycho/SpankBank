@@ -143,3 +143,45 @@ if (section) {
   };
   void tick();
 }
+
+// ---- Times and the checksum dialog -----------------------------------------------------------------
+// <time data-stamp> elements are written in UTC by the server; show them in the reader's own time ("Today 06:33").
+function localStamps (): void {
+  const now = new Date();
+  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const days = (date: Date) => Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
+  const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+  const dayName = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+  const dayNameYear = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const full = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+
+  document.querySelectorAll<HTMLTimeElement>("time[data-stamp]").forEach((element) => {
+    const date = new Date(element.dateTime);
+    if (Number.isNaN(date.getTime())) return;
+    const ago = days(date);
+    const day = ago === 0 ? "Today" : ago === 1 ? "Yesterday"
+      : (date.getFullYear() === now.getFullYear() ? dayName : dayNameYear).format(date);
+    element.textContent = `${day} ${clock.format(date)}`;
+    element.title = `${full.format(date)} (${element.title})`;
+  });
+}
+localStamps();
+
+const checksumDialog = document.getElementById("modal-checksum");
+document.addEventListener("click", (event) => {
+  const target = event.target as HTMLElement;
+  const button = target.closest<HTMLElement>("button[data-checksum]");
+  if (button && checksumDialog) {
+    document.getElementById("checksum-expected")!.textContent = button.dataset.expected ?? "";
+    document.getElementById("checksum-got")!.textContent = button.dataset.got ?? "";
+    checksumDialog.classList.remove("hidden");
+    return;
+  }
+  if (checksumDialog && target.closest("#modal-checksum button.close-button")) checksumDialog.classList.add("hidden");
+});
+document.addEventListener("mousedown", (event) => {
+  if (event.target === checksumDialog) checksumDialog?.classList.add("hidden");
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") checksumDialog?.classList.add("hidden");
+});
