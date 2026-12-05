@@ -15,6 +15,21 @@ public sealed record WatchPostStats(int Downloaded, int Restored, int Lost, int 
 {
     public static readonly WatchPostStats None = new(0, 0, 0, 0, 0);
     public int Local => Downloaded + Restored;
+
+    /// <summary>How many pages of a pool this device lacks: the export's page count (or the matched posts, when that is larger) minus the local ones.</summary>
+    public int MissingOf(int pagesInExport) => Math.Max(0, Math.Max(pagesInExport, Local + Lost + Pending + Unwanted) - Local);
+
+    /// <summary>"Nothing left to fetch": no page is local, and every missing one is lost or unwanted (none is still waiting).</summary>
+    public bool IsStuck(int pagesInExport) => Local == 0 && Pending == 0 && MissingOf(pagesInExport) > 0;
+
+    /// <summary>The pool search's "pages" filter: <c>partial</c> (some pages missing, some here), <c>none</c> (no page here) or <c>stuck</c> (none here and none left to fetch).</summary>
+    public bool MatchesPages(string pages, int pagesInExport) => pages switch
+    {
+        "partial" => Local > 0 && MissingOf(pagesInExport) > 0,
+        "none" => Local == 0 && MissingOf(pagesInExport) > 0,
+        "stuck" => IsStuck(pagesInExport),
+        _ => true,
+    };
 }
 
 /// <param name="Found">Character tags discovered automatically (not added by hand).</param>
@@ -132,7 +147,8 @@ public sealed partial class WatchesRepository
     /// <param name="includeDisabled">Disabled pool watches are left out of the list unless asked for.</param>
     /// <param name="name">Only pools whose name matches (see <see cref="NameFilter"/>); a pool id matches too.</param>
     /// <param name="artist">Only pools added for an artist whose name matches.</param>
-    public WatchPage<WatchedPoolItem> GetPoolPage(string? sort, bool descending, int page, int pageSize, bool includeDisabled, string? name = null, string? artist = null)
+    /// <param name="pages">Only pools by their pages on this device: partial, none or stuck (see <see cref="WatchPostStats.MatchesPages"/>).</param>
+    public WatchPage<WatchedPoolItem> GetPoolPage(string? sort, bool descending, int page, int pageSize, bool includeDisabled, string? name = null, string? artist = null, string? pages = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Max(1, pageSize);
@@ -151,6 +167,23 @@ public sealed partial class WatchesRepository
         const string poolName = "lower(replace(COALESCE(NULLIF(w.LocalName, ''), p.Name, w.DisplayName), '_', ' '))";
         if (!NameFilter.IsEmpty(name)) where += $" AND ({poolName} LIKE $name ESCAPE '\\' OR w.SourceValue = $nameExact)";
         if (!NameFilter.IsEmpty(artist)) where += " AND lower(replace(COALESCE(w.Origin, ''), '_', ' ')) LIKE $artist ESCAPE '\\'";
+
+        if (pages is "partial" or "none" or "stuck")
+        {
+            // Only the stats know which pages are here, so find the matching pools first and let the query keep just those.
+            var matching = new List<long>();
+            var allStats = GetPostStats(WatchedItemType.Pool);
+            using (var pick = OpenWithDevice(attachServer: true))
+            using (var cmd = pick.CreateCommand())
+            {
+                cmd.CommandText = $"SELECT w.Id, COALESCE(p.PostCount, 0) FROM WatchedItems w LEFT JOIN srv.Pools p ON p.Id = CAST(w.SourceValue AS INTEGER) WHERE {where};";
+                AddPoolFilters(cmd, name, artist);
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                    if (allStats.GetValueOrDefault(reader.GetInt64(0), WatchPostStats.None).MatchesPages(pages, reader.GetInt32(1))) matching.Add(reader.GetInt64(0));
+            }
+            where += matching.Count == 0 ? " AND 0" : $" AND w.Id IN ({string.Join(',', matching)})";
+        }
 
         using var connection = OpenWithDevice(attachServer: true);
         int total;

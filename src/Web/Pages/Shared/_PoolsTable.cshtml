@@ -55,7 +55,14 @@
           @if (Model.ShowArtist) { <td data-field="artist">@(SpankBank.Web.Pages.Pools.LocalModel.OriginArtist(pool.Origin) ?? "-")</td> }
           <td data-field="type">@(pool.Pool?.Category ?? "-")</td>
           <td class="col-count count-db sep">@(pool.Pool is null ? "-" : item.PagesInExport.ToString("N0"))</td>
-          <td class="col-count count-downloaded">@item.Stats.Local.ToString("N0")</td>
+          @{
+              // Pages this device lacks: orange when some are missing, red when none is here (red and struck-through when nothing is left to fetch).
+              var missing = pool.Pool is null ? 0 : item.Stats.MissingOf(item.PagesInExport);
+              var pagesClass = missing == 0 ? "" : item.Stats.Local == 0 ? (item.Stats.IsStuck(item.PagesInExport) ? " is-none is-stuck" : " is-none") : " is-partial";
+              var pagesTitle = missing == 0 ? null : item.Stats.IsStuck(item.PagesInExport) ? $"No page is here and none is left to fetch: all {missing:N0} are lost or unwanted"
+                  : item.Stats.Local == 0 ? $"No page is here yet ({missing:N0} missing)" : $"{missing:N0} page{(missing == 1 ? " is" : "s are")} not on this device";
+          }
+          <td class="col-count count-downloaded@pagesClass" title="@pagesTitle">@item.Stats.Local.ToString("N0")</td>
           <td class="col-status sep watch-row-actions" data-sort="@(pool.Enabled ? "Enabled" : "Disabled")">
             <form method="post" action="@Model.ToggleAction" asp-antiforgery="true" data-pill-toggle>
               <input type="hidden" name="id" value="@pool.Id"><input type="hidden" name="enabled" value="@((!pool.Enabled).ToString().ToLowerInvariant())"><input type="hidden" name="returnUrl" value="@view?.Current">

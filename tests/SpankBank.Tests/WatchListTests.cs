@@ -161,6 +161,26 @@ public class WatchListTests : IDisposable
     }
 
     [Fact]
+    public void The_pool_search_finds_pools_by_the_pages_this_device_lacks()
+    {
+        var whole = Pool(1, "Whole", "series", 2); var some = Pool(2, "Some", "series", 3); var none = Pool(3, "None_Yet", "series", 2); var stuck = Pool(4, "Stuck", "series", 3);
+        Local(10, 1); Local(11, 1); Match(whole, 10, 11);                  // complete
+        Local(12, 1); Match(some, 12, 13, 14);                              // 1 of 3 here
+        Match(none, 15, 16);                                                // nothing here, both still to fetch
+        Match(stuck, 17, 18, 19);                                           // nothing here: lost, lost, unwanted
+        Failed(17, "Deleted on e621 and not found in the Wayback Machine."); Failed(18, "The catalog has no file for this post.");
+        App("INSERT INTO Settings (Key, Value) VALUES ('Download.SkipInferiorDeleted', 'true');");
+        Deleted(19, "inferior");
+
+        string[] Ids(string pages) => _watches.GetPoolPage(null, false, 1, 50, false, pages: pages).Items.Select(i => i.Entry.SourceValue).OrderBy(i => i).ToArray();
+        Assert.Equal(["2"], Ids("partial"));
+        Assert.Equal(["3", "4"], Ids("none"));
+        Assert.Equal(["4"], Ids("stuck"));
+        Assert.Equal(["1", "2", "3", "4"], Ids(""));
+        Assert.Equal(1, _watches.GetPoolPage(null, false, 1, 50, false, pages: "stuck").Total);
+    }
+
+    [Fact]
     public void Pools_default_to_the_highest_id_first_and_hide_disabled_ones()
     {
         Pool(5, "Old_Pool", "series", 3); Pool(90, "New_Pool", "collection", 7); Pool(40, "Off_Pool", "series", 1, enabled: false);

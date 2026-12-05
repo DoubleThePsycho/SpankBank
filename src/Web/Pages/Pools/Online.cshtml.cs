@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SpankBank.Core.Models;
+using SpankBank.Data;
 using SpankBank.Data.Repositories;
 using SpankBank.Web.Services;
 
@@ -7,16 +8,19 @@ namespace SpankBank.Web.Pages.Pools;
 
 public class OnlineModel : PageModel
 {
-    public const int PageSize = 50;
-
     private readonly CatalogBrowser _catalog;
     private readonly WatchesRepository _watches;
+    private readonly SettingsRepository _settings;
 
-    public OnlineModel(CatalogBrowser catalog, WatchesRepository watches)
+    public OnlineModel(CatalogBrowser catalog, WatchesRepository watches, SettingsRepository settings)
     {
         _catalog = catalog;
         _watches = watches;
+        _settings = settings;
     }
+
+    /// <summary>Rows per page: the "Rows per page" setting, like the other lists.</summary>
+    private int PageSize => ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize));
 
     public PoolQuery Query { get; private set; } = PoolQuery.From(new Microsoft.AspNetCore.Http.QueryCollection());
     public int PageNumber { get; private set; } = 1;

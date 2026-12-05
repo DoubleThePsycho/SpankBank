@@ -15,6 +15,8 @@ public sealed class PoolQuery
     public string Name { get; private init; } = "";
     public string Artist { get; private init; } = "";
     public string Description { get; private init; } = "";
+    /// <summary>Local pools: by the pages on this device (partial, none or stuck), see <c>WatchPostStats.MatchesPages</c>; null = any.</summary>
+    public string? Pages { get; private init; }
     public string? Category { get; private init; }
     public string? Status { get; private init; }
     public string Order { get; private init; } = "updated";
@@ -26,6 +28,7 @@ public sealed class PoolQuery
         Name = query["name"].ToString().Trim(),
         Artist = query["artist"].ToString().Trim(),
         Description = query["description"].ToString().Trim(),
+        Pages = query["pages"].ToString() is "partial" or "none" or "stuck" ? query["pages"].ToString() : null,
         Category = query["category"].ToString() is "series" or "collection" ? query["category"].ToString() : null,
         Status = query["status"].ToString() is "active" or "inactive" ? query["status"].ToString() : null,
         Order = query["order"].ToString() is "name" or "created" or "count" ? query["order"].ToString() : "updated",
@@ -35,7 +38,7 @@ public sealed class PoolQuery
     /// <summary>Any filter (or a non-default order) is in effect: the folded search form starts open.</summary>
     public bool Active(PoolScope scope) => scope switch
     {
-        PoolScope.Local => Name.Length > 0 || Artist.Length > 0,
+        PoolScope.Local => Name.Length > 0 || Artist.Length > 0 || Pages is not null,
         PoolScope.Online => Name.Length > 0 || Description.Length > 0 || Category is not null || Status is not null || Order != "updated",
         _ => false,
     };
@@ -46,7 +49,7 @@ public sealed class PoolQuery
         static string Part(string key, string? value) => string.IsNullOrEmpty(value) ? "" : $"&{key}={Uri.EscapeDataString(value)}";
         return scope switch
         {
-            PoolScope.Local => (ShowDisabled ? "&show=disabled" : "") + Part("name", Name) + Part("artist", Artist),
+            PoolScope.Local => (ShowDisabled ? "&show=disabled" : "") + Part("name", Name) + Part("artist", Artist) + Part("pages", Pages),
             PoolScope.Online => Part("name", Name) + Part("description", Description) + Part("category", Category) + Part("status", Status) + (Order == "updated" ? "" : Part("order", Order)),
             _ => "",
         };

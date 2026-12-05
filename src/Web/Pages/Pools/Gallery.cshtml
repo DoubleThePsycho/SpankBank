@@ -12,6 +12,16 @@
   @foreach (var card in Model.Cards)
   {
     <article class="thumbnail pool-card pool-category-@card.Category">
+      @if (card.Missing > 0)
+      {
+        var all = card.NoneHere;
+        var why = card.Stuck ? $"No page is on this device and none is left to fetch: all {card.PostCount:N0} are lost or unwanted"
+                : all ? $"No page is on this device yet ({card.PostCount:N0})"
+                : $"{card.Missing:N0} of {card.PostCount:N0} pages are not on this device";
+        <div class="thm-pills">
+          <span class="thm-pill thm-pill-missing@(all ? " is-all" : "")@(card.Stuck ? " is-stuck" : "")" title="@why" aria-label="@why"><svg-icon name="image_off" width="16" height="16" /></span>
+        </div>
+      }
       <a href="/pool/@card.Id" class="thm-link" title="@card.Name">
         <picture>
           <img src="@(card.CoverUrl ?? "/dist/assets/blank.png")" alt="@card.Name" loading="lazy" referrerpolicy="no-referrer">
