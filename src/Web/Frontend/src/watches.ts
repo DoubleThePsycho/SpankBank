@@ -370,9 +370,3 @@ document.querySelector<HTMLInputElement>("[data-char-filter]")?.addEventListener
     row.hidden = needle.length > 0 && !(row.dataset.name ?? "").includes(needle);
   });
 });
-
-// The sort bar that replaces the column headers on a phone (tables drawn as cards): its options are the sorting links.
-document.addEventListener("change", (event) => {
-  const select = event.target as HTMLSelectElement | null;
-  if (select?.matches("select[data-sort-select]")) window.location.assign(select.value);
-});
