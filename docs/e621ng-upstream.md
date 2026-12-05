@@ -1,7 +1,7 @@
 # e621ng upstream reference
 
 Files under `src/Web` that were copied or adapted from https://github.com/e621ng/e621ng carry the upstream BSD-2 notice
-(see `THIRD-PARTY-NOTICES.md`). Pinned upstream commit: `da51d7ae5d72efbae27c86852fa274f7c6689ff1` (2026-10-25).
+(see `THIRD-PARTY-NOTICES.md`). Pinned upstream commit: `d872fa21eb271e8038188cd7a9fb4b676af395f9` (2026-12-04, master at the time of the 2026-12-05 catch-up). Every upstream change up to that commit was reviewed; the ones that fit a single-user local archive are ported (listed below), the rest (accounts, moderation, uploads, forums, tickets, subscriptions, the draggable dialog widget, per-browser device settings, auto-saving settings, the shared mobile tabs component, the breakpoint module of pull request 2663, dependency and security work) were left out on purpose. The previous pin was `da51d7ae5d72efbae27c86852fa274f7c6689ff1` (2026-10-25).
 
 | Local | Upstream |
 |---|---|
