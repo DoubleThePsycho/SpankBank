@@ -220,6 +220,7 @@ public sealed class DownloadService : BackgroundService
                 (done, total) => _progress.FileProgress(postId, done, total),
                 stage => _progress.FileStage(postId, stage));
 
+            if (outcome.Actual is not null) post = outcome.Actual; // a replaced post: the file is the new one
             switch (outcome.Result)
             {
                 case FetchResult.Downloaded:

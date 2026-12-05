@@ -22,7 +22,8 @@ public enum FetchResult
 }
 
 /// <param name="RestoredFrom">For a recovered file: where it came from, as shown on the post page ("Wayback Machine", "Inkbunny", a host).</param>
-public sealed record FetchOutcome(FetchResult Result, string Detail, DateTimeOffset? RetryAt = null, string? RestoredFrom = null);
+/// <param name="Actual">The post as it really is when the downloaded file is not the one the export named (a replaced post): its new md5, extension and size.</param>
+public sealed record FetchOutcome(FetchResult Result, string Detail, DateTimeOffset? RetryAt = null, string? RestoredFrom = null, CatalogPost? Actual = null);
 
 /// <summary>
 /// Gets a post's file onto disk. Active posts come from e621's CDN. Deleted posts (or ones the CDN no longer has)
@@ -86,13 +87,10 @@ public sealed partial class PostFetcher : IDisposable
             }
         }
 
-        // The export says the post is not deleted, yet its file is gone: most likely the post got a replacement (a new md5) after the
-        // export was made. Nothing is lost; the next export names the new file (or marks the post deleted), so wait for it instead
-        // of calling the post lost and sending it through the archive lookups.
-        if (!post.IsDeleted)
-            return new FetchOutcome(FetchResult.Deferred,
-                "The file is gone but the post is not deleted: probably replaced after the last export. Waiting for the next export.",
-                DateTimeOffset.UtcNow.AddHours(6));
+        // The export says the post is not deleted, yet its file is gone: it was replaced (new md5) or deleted after the export was
+        // made. The API says which; a replacement is fetched, only a deletion goes on to the sources and the archive.
+        if (!post.IsDeleted && await FetchReplacedAsync(post, mediaRoot, cancellationToken, onProgress) is { } replaced)
+            return replaced;
 
         onStage?.Invoke($"Not on {SiteConfig.Name}; trying its sources");
         if (await RecoverFromSourcesAsync(post, original, cancellationToken, onProgress) is { } fromSource)
