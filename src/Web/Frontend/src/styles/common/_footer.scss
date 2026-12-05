@@ -49,6 +49,9 @@ footer.footer-wrapper {
     span { line-height: 1.25em; }
   }
 
+  // Nothing to put in the left column any more: no empty cell with a divider
+  .footer-left:empty { display: none; }
+
   .footer-left {
     grid-area: left;
     padding-right: 1rem;
@@ -58,7 +61,7 @@ footer.footer-wrapper {
   }
   .footer-right {
     grid-area: right;
-    padding-left: 1rem;
+    padding-left: 0;
   }
 }
 
