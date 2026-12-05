@@ -41,7 +41,7 @@ export default defineConfig({
   },
   css: {
     preprocessorOptions: {
-      scss: { silenceDeprecations: ["import", "global-builtin", "mixed-decls", "color-functions", "slash-div"] },
+      scss: { loadPaths: [`${root}src/styles`], silenceDeprecations: ["import", "global-builtin", "mixed-decls", "color-functions", "slash-div"] },
     },
   },
   build: {

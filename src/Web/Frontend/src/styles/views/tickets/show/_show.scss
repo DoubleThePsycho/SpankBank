@@ -1,9 +1,10 @@
+@use "colors/theme";
 #c-tickets #a-show {
   .ticket-block {
-    background-color: themed("color-section");
-    @include st-margin-tb(050);
-    @include st-radius;
-    @include st-padding(050);
+    background-color: theme.color("section");
+    margin: 0.50rem 0;
+    border-radius: 0.25rem;
+    padding: 0.50rem;
     width: 100%;
     box-sizing: border-box;
 

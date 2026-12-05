@@ -1,4 +1,5 @@
 // SpankBank addition: show the export post count in parentheses.
+@use "colors/theme";
 .ui-autocomplete-dropdown > li .ui-autocomplete-count {
   &::before { content: "("; }
   &::after { content: ")"; }
@@ -16,6 +17,6 @@
     min-width: 3.25rem;
     text-align: right;
   }
-  .ui-autocomplete-online { color: themed("color-text-muted"); }
+  .ui-autocomplete-online { color: theme.color("text-muted"); }
   .ui-autocomplete-local.none { opacity: 0.45; }
 }

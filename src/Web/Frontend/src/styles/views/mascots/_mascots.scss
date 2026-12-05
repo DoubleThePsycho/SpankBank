@@ -1,10 +1,11 @@
+@use "colors/theme";
 .mascot-preview {
   background-size: contain;
   background-position: top center;
   background-repeat: no-repeat;
 
-  border: 1px solid themed("color-background");
-  @include st-radius;
+  border: 1px solid theme.color("background");
+  border-radius: 0.25rem;
 
   height: 9rem;
   width: 16rem;

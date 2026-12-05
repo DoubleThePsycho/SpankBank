@@ -1,7 +1,8 @@
 // /posts/upload: adding posts that are not on the site. The idea follows e621ng's uploader; the styles are ours.
+@use "colors/theme";
 .upload-page {
 
-  .hint { color: themed("color-text-muted"); }
+  .hint { color: theme.color("text-muted"); }
   .input { margin: 0 0 0.75rem; }
   label { font-weight: bold; }
   textarea, input[type="text"], select { box-sizing: border-box; font-family: inherit; font-size: 1rem; }
@@ -29,15 +30,15 @@
     margin-bottom: 1rem;
     overflow: hidden;
     cursor: pointer;
-    border: 2px dashed themed("color-text-muted");
-    @include st-radius;
-    &:hover, &[data-dragging="true"] { background: themed("color-section"); }
+    border: 2px dashed theme.color("text-muted");
+    border-radius: 0.25rem;
+    &:hover, &[data-dragging="true"] { background: theme.color("section"); }
     input[type="file"] { display: none; }
     code { font-size: 0.9em; }
     .upload-drop-text { flex: 1 1 auto; min-width: 0; display: flex; flex-flow: column; justify-content: center; gap: 0.25rem; padding: 1rem 0; }
     .title { font-size: 1.15rem; font-weight: bold; }
-    .subtitle { color: themed("color-text-muted"); font-weight: normal; }
-    .upload-command { cursor: text; user-select: all; overflow-wrap: anywhere; color: themed("color-text"); }
+    .subtitle { color: theme.color("text-muted"); font-weight: normal; }
+    .upload-command { cursor: text; user-select: all; overflow-wrap: anywhere; color: theme.color("text"); }
     .upload-folder-button {
       flex: none;
       align-self: stretch;
@@ -74,15 +75,15 @@
     .upload-filter {
       padding: 0.25rem 0.7rem;
       border: 1px solid transparent;
-      background: themed("color-section");
-      color: themed("color-text");
+      background: theme.color("section");
+      color: theme.color("text");
       font: inherit;
       cursor: pointer;
-      @include st-radius;
+      border-radius: 0.25rem;
       &[hidden] { display: none; }
-      &:hover { border-color: themed("color-link"); }
-      &.is-active { border-color: themed("color-link"); color: themed("color-link"); font-weight: bold; }
-      [data-count] { color: themed("color-text-muted"); font-weight: normal; margin-left: 0.2rem; }
+      &:hover { border-color: theme.color("link"); }
+      &.is-active { border-color: theme.color("link"); color: theme.color("link"); font-weight: bold; }
+      [data-count] { color: theme.color("text-muted"); font-weight: normal; margin-left: 0.2rem; }
     }
   }
   .upload-bulk-hint { margin: 0 0 0.75rem; &[hidden] { display: none; } }
@@ -93,11 +94,11 @@
   // (a <details> with the same border, accent and background); "Reject all" sits at the right of the title.
   .upload-groups { display: flex; flex-flow: column; gap: 0.75rem; }
   details.upload-group {
-    padding: $padding-050;
-    border-radius: $border-radius-half;
-    border: 1px solid themed("color-section");
-    border-left: 0.25rem solid themed("color-dtext-section");
-    background: themed("color-section-lighten-5");
+    padding: 0.5rem;
+    border-radius: 3px;
+    border: 1px solid theme.color("section");
+    border-left: 0.25rem solid theme.color("dtext-section");
+    background: theme.color("section-lighten-5");
     &[hidden] { display: none; }
     > summary {
       font-weight: bold;
@@ -112,7 +113,7 @@
   section.upload-group { &[hidden] { display: none; } }
   .upload-group-heading { margin: 0 0 0.5rem; font-size: 1.1em; &[hidden] { display: none; } }
 
-  .upload-origin { color: themed("color-text-muted"); overflow-wrap: anywhere; &[hidden] { display: none; } }
+  .upload-origin { color: theme.color("text-muted"); overflow-wrap: anywhere; &[hidden] { display: none; } }
 
   .upload-proposal {
     display: flex;
@@ -120,8 +121,8 @@
     align-items: center;
     gap: 0.4rem 0.6rem;
     padding: 0.35rem 0.6rem;
-    border-left: 3px solid themed("color-link");
-    background: themed("color-background");
+    border-left: 3px solid theme.color("link");
+    background: theme.color("background");
     &[hidden] { display: none; }
     .upload-approve { margin-left: auto; }
     .upload-proposal-text {
@@ -130,10 +131,10 @@
       width: auto;
       border-collapse: collapse;
       th, td { padding: 0 0.6rem 0 0; text-align: left; font-weight: normal; border: 0; }
-      th { color: themed("color-text-muted"); white-space: nowrap; }
+      th { color: theme.color("text-muted"); white-space: nowrap; }
     }
   }
-  .upload-row[data-state="proposed"] { box-shadow: inset 3px 0 0 themed("color-link"); }
+  .upload-row[data-state="proposed"] { box-shadow: inset 3px 0 0 theme.color("link"); }
 
   // The files' shared settings use the width: as many columns as fit.
   .upload-defaults {
@@ -142,8 +143,8 @@
     gap: 0 1.5rem;
     padding: 0.5rem 0.75rem;
     margin-bottom: 1rem;
-    background: themed("color-section");
-    @include st-radius;
+    background: theme.color("section");
+    border-radius: 0.25rem;
     h2 { grid-column: 1 / -1; margin: 0 0 0.5rem; font-size: 1.1em; }
     input[type="text"] { width: 100%; }
   }
@@ -174,8 +175,8 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.75rem;
     padding: 0.6rem;
-    background: themed("color-section");
-    @include st-radius;
+    background: theme.color("section");
+    border-radius: 0.25rem;
     &.is-done { opacity: 0.7; }
   }
 
@@ -191,8 +192,8 @@
       .thm-desc {
         grid-template-columns: 1fr;
         text-align: center;
-        color: themed("color-text");
-        background-color: themed("color-background");
+        color: theme.color("text");
+        background-color: theme.color("background");
       }
     }
   }
@@ -205,10 +206,10 @@
     aspect-ratio: 1;
     box-sizing: border-box;
     overflow: hidden;
-    color: themed("color-text-muted");
+    color: theme.color("text-muted");
     font-weight: bold;
     background: #0003;
-    @include st-radius-top;
+    border-radius: 0.25rem 0.25rem 0 0;
     img, video { width: 100%; height: 100%; object-fit: cover; }
   }
   body[data-st-contain="true"] .upload-thumb video { object-fit: contain; }
@@ -221,14 +222,14 @@
     align-items: center;
     gap: 0.25rem 0.75rem;
     .upload-name { overflow-wrap: anywhere; }
-    .upload-meta { color: themed("color-text-muted"); }
+    .upload-meta { color: theme.color("text-muted"); }
     .upload-remove { margin-left: auto; }
   }
 
   .upload-notice {
     padding: 0.35rem 0.6rem;
-    border-left: 3px solid themed("color-text-muted");
-    background: themed("color-background");
+    border-left: 3px solid theme.color("text-muted");
+    background: theme.color("background");
     &.is-error { border-left-color: #e0605e; }
     &.is-done { border-left-color: #5cb85c; }
   }
@@ -241,22 +242,22 @@
     align-items: center;
     gap: 0.35rem 0.6rem;
     &[hidden] { display: none; }
-    .upload-similar-title { color: themed("color-text-muted"); }
-    .upload-similar-list { display: flex; flex-wrap: wrap; gap: 0.4rem; color: themed("color-text-muted"); }
+    .upload-similar-title { color: theme.color("text-muted"); }
+    .upload-similar-list { display: flex; flex-wrap: wrap; gap: 0.4rem; color: theme.color("text-muted"); }
     .upload-similar-item {
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
       padding: 0.2rem 0.5rem 0.2rem 0.2rem;
       border: 1px solid transparent;
-      background: themed("color-section");
-      color: themed("color-text");
+      background: theme.color("section");
+      color: theme.color("text");
       font: inherit;
       cursor: pointer;
-      @include st-radius;
-      img { height: 2.5rem; width: 2.5rem; object-fit: cover; @include st-radius; }
-      &:hover { border-color: themed("color-link"); }
-      &.is-picked { border-color: themed("color-link"); color: themed("color-link"); }
+      border-radius: 0.25rem;
+      img { height: 2.5rem; width: 2.5rem; object-fit: cover; border-radius: 0.25rem; }
+      &:hover { border-color: theme.color("link"); }
+      &.is-picked { border-color: theme.color("link"); color: theme.color("link"); }
     }
   }
 
@@ -269,14 +270,14 @@
     .upload-parent-id { width: 8rem; }
     .upload-related-ids { width: 16rem; max-width: 100%; }
     .upload-targets-ids { width: 8rem; max-width: 100%; }
-    .upload-targets-info { color: themed("color-text-muted"); &.is-error { color: #e0605e; } &:empty { display: none; } }
-    .upload-related-info { color: themed("color-text-muted"); &.is-error { color: #e0605e; } }
+    .upload-targets-info { color: theme.color("text-muted"); &.is-error { color: #e0605e; } &:empty { display: none; } }
+    .upload-related-info { color: theme.color("text-muted"); &.is-error { color: #e0605e; } }
     .upload-parent-info {
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
-      color: themed("color-text-muted");
-      img { height: 2.5rem; width: auto; @include st-radius; }
+      color: theme.color("text-muted");
+      img { height: 2.5rem; width: auto; border-radius: 0.25rem; }
       &.is-error { color: #e0605e; }
     }
   }
@@ -307,8 +308,8 @@
     z-index: 20;
     margin: 0 0 0.75rem;
     padding: 0.5rem 0.75rem;
-    background: themed("color-section");
-    @include st-radius;
+    background: theme.color("section");
+    border-radius: 0.25rem;
     .st-button:disabled { opacity: 0.4; cursor: not-allowed; }
   }
 
@@ -320,7 +321,7 @@
 // The files of a post (its own and the extra ones) on the post page, drawn as post cards. Not from e621ng.
 .post-files {
   margin: 0.75rem 0;
-  .post-files-title { font-weight: bold; margin-bottom: 0.4rem; .hint { font-weight: normal; color: themed("color-text-muted"); margin-left: 0.5rem; } }
+  .post-files-title { font-weight: bold; margin-bottom: 0.4rem; .hint { font-weight: normal; color: theme.color("text-muted"); margin-left: 0.5rem; } }
   .post-files-cards { display: flex; flex-wrap: wrap; gap: 0.5rem; --thumb-image-size: 150px; }
   .post-file-details { margin-top: 0.5rem; .post-file-detach { display: inline-block; margin: 0 0 0 0.75rem; } }
 }
@@ -358,21 +359,21 @@ article.thumbnail {
     padding: 0;
     box-sizing: border-box;
     border: 0;
-    color: themed("color-text");
-    background: themed("color-section");
+    color: theme.color("text");
+    background: theme.color("section");
     border-radius: 0.5rem;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
     opacity: 0.9;
     pointer-events: auto;
     svg { pointer-events: none; }
 
-    &.thm-pill-main { color: themed("color-link"); }
-    &.thm-pill-site { color: #5cb85c; &.is-replaced { color: themed("color-text-muted"); opacity: 0.7; } }
+    &.thm-pill-main { color: theme.color("link"); }
+    &.thm-pill-site { color: #5cb85c; &.is-replaced { color: theme.color("text-muted"); opacity: 0.7; } }
     &.thm-pill-set {
       cursor: pointer;
       // a bigger touch target without a bigger pill
       &::before { content: ""; position: absolute; inset: -4px; }
-      &:hover { color: themed("color-link"); background: themed("color-section-lighten-10"); }
+      &:hover { color: theme.color("link"); background: theme.color("section-lighten-10"); }
     }
   }
 }
@@ -381,11 +382,11 @@ article.thumbnail.post-file-card {
   position: relative;
 
   // The file being shown is outlined, like the selected pool on a pool bar.
-  &.is-viewed a.thm-link { outline: 2px solid themed("color-link"); outline-offset: -2px; }
+  &.is-viewed a.thm-link { outline: 2px solid theme.color("link"); outline-offset: -2px; }
 
   // Cropping follows the setting, like every other card: the listing's rules for article.thumbnail img apply.
-  .thm-blank { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-weight: bold; color: themed("color-text-muted"); }
+  .thm-blank { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-weight: bold; color: theme.color("text-muted"); }
 
   .thm-file-size { font-variant-numeric: tabular-nums; }
-  .thm-file-label { width: var(--thumb-image-size, 150px); max-width: 100%; padding-top: 0.15rem; font-size: 0.75rem; text-align: center; color: themed("color-text-muted"); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thm-file-label { width: var(--thumb-image-size, 150px); max-width: 100%; padding-top: 0.15rem; font-size: 0.75rem; text-align: center; color: theme.color("text-muted"); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

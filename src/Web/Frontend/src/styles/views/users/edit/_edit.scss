@@ -1,7 +1,9 @@
 // Settings page. Ported from e621ng app/javascript/src/styles/views/users/edit/_edit.scss (BSD-2, see THIRD-PARTY-NOTICES.md)
 // at the state of e621ng pull request 2834 (settings sidebar styled like the posts#index sidebar, by the SpankBank author).
-// SpankBank differences: `themed("color-x")` instead of `theme.color("x")`, the sidebar is 19rem wide like ours on posts#index,
+// SpankBank differences: `theme.color("x")` instead of `theme.color("x")`, the sidebar is 19rem wide like ours on posts#index,
 // the sections are the ones of this app (Downloads, Library, Blacklist, Theme) and the form is a plain post form.
+@use "colors/theme";
+@use "colors/palette";
 #c-users #a-edit {
 
   // Rows and groups set their own display, which would otherwise override [hidden]
@@ -48,7 +50,7 @@
     grid-area: sidebar;
 
     padding: 0.5rem 0.75rem;
-    box-shadow: inset 0px -0.25rem 0.25rem -0.25rem themed("color-background");
+    box-shadow: inset 0px -0.25rem 0.25rem -0.25rem theme.color("background");
   }
 
   .settings-nav {
@@ -99,8 +101,8 @@
       line-height: 1rem;
 
       &[aria-current="true"] {
-        background: themed("color-section");
-        color: themed("color-text");
+        background: theme.color("section");
+        color: theme.color("text");
       }
     }
   }
@@ -117,12 +119,12 @@
     flex-flow: column;
 
     // Imported from #page, same as the posts#index content area
-    padding: 0.5rem 0.25rem themed("content-padding-bottom");
-    background-color: themed("color-foreground");
-    background-image: themed("image-foreground");
-    background-position: themed("image-foreground-position");
-    background-repeat: themed("image-foreground-repeat");
-    background-size: themed("image-foreground-size");
+    padding: 0.5rem 0.25rem theme.get("content-padding-bottom");
+    background-color: theme.color("foreground");
+    background-image: theme.image("foreground");
+    background-position: theme.image("foreground-position");
+    background-repeat: theme.image("foreground-repeat");
+    background-size: theme.image("foreground-size");
 
     & > * { max-width: 50rem; }
   }
@@ -138,13 +140,13 @@
     margin: 0 0 0.5rem;
     padding: 0.5rem 0.75rem;
     border-radius: 0.25rem;
-    background: themed("color-section");
-    &.notice-error { background: palette("background-red"); color: palette("text-white"); }
+    background: theme.color("section");
+    &.notice-error { background: palette.color("background-red"); color: palette.color("text-white"); }
   }
 
   .settings-no-results {
     padding: 0.5rem;
-    color: themed("color-text-muted");
+    color: theme.color("text-muted");
   }
 
 
@@ -157,7 +159,7 @@
     padding: 0.5rem 0.75rem 0.5rem;
     margin: 0.5rem 0 0;
 
-    background: themed("color-section-lighten-5");
+    background: theme.color("section-lighten-5");
     border-radius: 0.25rem 0.25rem 0 0;
   }
 
@@ -169,7 +171,7 @@
     align-items: center;
     gap: 0.25rem;
 
-    background: themed("color-section");
+    background: theme.color("section");
     padding: 0.5rem;
 
     settings-head {
@@ -192,7 +194,7 @@
       grid-area: hint;
 
       font-size: 90%;
-      color: themed("color-text-muted");
+      color: theme.color("text-muted");
     }
 
     &.inline {
@@ -214,20 +216,20 @@
     position: sticky;
     bottom: 0;
 
-    background: themed("color-section");
+    background: theme.color("section");
     border-radius: 0.25rem;
     width: min-content;
     margin-top: 0.5rem;
 
     button[type="submit"] {
-      background: themed("color-tag-artist");
+      background: theme.color("tag-artist");
       font-size: 1.25rem;
       padding: 0.25rem 1rem;
       margin: 0.5rem;
       border-radius: 0.25rem;
       white-space: nowrap;
 
-      &:hover, &:active { background: themed("color-tag-artist-alt"); }
+      &:hover, &:active { background: theme.color("tag-artist-alt"); }
     }
   }
 
@@ -240,7 +242,7 @@
     }
 
     .settings-sidebar {
-      box-shadow: inset -0.25rem 0px 0.25rem -0.25rem themed("color-background");
+      box-shadow: inset -0.25rem 0px 0.25rem -0.25rem theme.color("background");
       padding: 0.25rem 0.75rem 0.5rem 0.5rem;
     }
 
@@ -252,7 +254,7 @@
 
     .settings-content {
       border-radius: 0 0.25rem 0.25rem 0;
-      padding: 0.5rem 0.75rem themed("content-padding-bottom");
+      padding: 0.5rem 0.75rem theme.get("content-padding-bottom");
     }
 
     .settings-nav-list { display: flex; }
@@ -286,7 +288,7 @@
 // onto the content area, leaving the sidebar on a flat background.
 body.c-users.a-edit {
   #page {
-    background: themed("color-foreground");
+    background: theme.color("foreground");
     padding: 0;
   }
 

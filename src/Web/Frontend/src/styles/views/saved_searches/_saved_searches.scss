@@ -1,3 +1,5 @@
+@use "colors/theme";
+@use "colors/palette";
 #c-saved-searches #a-index {
   .saved-search-header {
     display: flex;
@@ -35,9 +37,9 @@
     align-items: center;
     gap: 0.5rem 1rem;
 
-    padding: $padding-050;
-    background: themed("color-section");
-    border-radius: $border-radius-full;
+    padding: 0.5rem;
+    background: theme.color("section");
+    border-radius: 6px;
   }
 
   .ss-name {
@@ -71,7 +73,7 @@
   .ss-created {
     grid-area: created;
     font-size: 0.85rem;
-    color: themed("color-text-muted");
+    color: theme.color("text-muted");
   }
 
   .ss-actions {
@@ -83,14 +85,14 @@
 
   .ss-muted {
     font-weight: normal;
-    color: themed("color-text-muted");
+    color: theme.color("text-muted");
   }
 
   .saved-search-new-count {
     padding: 0 0.5em;
     font-weight: bold;
-    background: palette("plain-red");
-    color: palette("plain-white");
+    background: palette.color("plain-red");
+    color: palette.color("plain-white");
     border-radius: 1rem;
   }
 
@@ -108,11 +110,11 @@
       grid-template-areas: "name query status created actions";
       border-radius: 0;
 
-      &:first-child { border-radius: $border-radius-full $border-radius-full 0 0; }
-      &:last-child { border-radius: 0 0 $border-radius-full $border-radius-full; }
-      &:only-child { border-radius: $border-radius-full; }
+      &:first-child { border-radius: 6px 6px 0 0; }
+      &:last-child { border-radius: 0 0 6px 6px; }
+      &:only-child { border-radius: 6px; }
 
-      &:hover { background: themed("color-section-lighten-5"); }
+      &:hover { background: theme.color("section-lighten-5"); }
     }
 
     .ss-query {

@@ -1,5 +1,7 @@
 // ===== Main Uploader Layout ===== //
 
+@use "colors/theme";
+@use "colors/palette";
 #uploader {
   display: flex;
   gap: 1rem;
@@ -7,8 +9,8 @@
   .uploader-column {
     flex: 1 0 0;
 
-    background-color: themed("color-section");
-    @include st-radius;
+    background-color: theme.color("section");
+    border-radius: 0.25rem;
     padding: 1rem;
     box-sizing: border-box;
 
@@ -25,9 +27,9 @@
     flex-direction: column;
     gap: 0.5rem;
 
-    @include st-max-width;
+    max-width: 50rem;
     padding: 0.75rem 0;
-    border-bottom: 1px solid themed("color-section-darken-5");
+    border-bottom: 1px solid theme.color("section-darken-5");
 
     @include window-larger-than(1100px) {
       flex-direction: row;
@@ -101,8 +103,8 @@
 #uploader .similar-posts {
   min-height: 10.5rem;
   padding: 0.5rem;
-  @include st-radius;
-  background: themed("color-section-lighten-5");
+  border-radius: 0.25rem;
+  background: theme.color("section-lighten-5");
   box-sizing: border-box;
 
   width: 100%;
@@ -140,7 +142,7 @@
         width: 8rem;
         height: 8rem;
         object-fit: cover;
-        @include st-radius;
+        border-radius: 0.25rem;
       }
 
       // Viewer-hidden match (deleted / safe-mode blocked): no thumbnail to show.
@@ -154,8 +156,8 @@
         gap: 0.25rem;
         text-align: center;
         font-size: 0.85rem;
-        background: themed("color-section-darken-5");
-        @include st-radius;
+        background: theme.color("section-darken-5");
+        border-radius: 0.25rem;
         box-sizing: border-box;
       }
 
@@ -248,7 +250,7 @@
   .artist-tag-label { padding: 0.25rem; }
   .artist-tag-notice {
     display: flex;
-    background: themed("color-section-lighten-5");
+    background: theme.color("section-lighten-5");
     border-radius: 0.125rem;
     margin: 0.25rem 0;
     border-left: 0.25rem solid orange;
@@ -260,10 +262,10 @@
     }
     
     &[data-type="wrong"] {
-      border-left-color: palette("background-red");
+      border-left-color: palette.color("background-red");
     }
     &[data-type="make_artist"] {
-      border-left-color: palette("background-green");
+      border-left-color: palette.color("background-green");
     }
   }
 }
@@ -294,13 +296,13 @@
     text-align: center;
     white-space: nowrap;
     user-select: none;
-    @include st-radius;
+    border-radius: 0.25rem;
 
     &.active {
-      background-color: themed("color-button-active");
-      &.rating-e { background-color: themed("color-rating-explicit"); }
-      &.rating-q { background-color: themed("color-rating-questionable"); }
-      &.rating-s { background-color: themed("color-rating-safe"); }
+      background-color: theme.color("button-active");
+      &.rating-e { background-color: theme.color("rating-explicit"); }
+      &.rating-q { background-color: theme.color("rating-questionable"); }
+      &.rating-s { background-color: theme.color("rating-safe"); }
     }
   }
 }
@@ -315,7 +317,7 @@
       width: 8rem;
       height: 8rem;
       object-fit: cover;
-      @include st-radius;
+      border-radius: 0.25rem;
     }
   }
 }
@@ -338,5 +340,5 @@
 
 // Upload limit warning
 body.c-uploads.a-new #post-uploads-remaining {
-  @include st-max-width;
+  max-width: 50rem;
 }
