@@ -159,7 +159,7 @@ public sealed class ExportRefreshJob
         if (detected.PostsPath is not null)
         {
             var synced = await Task.Run(() => new LocalCatalogSync(_paths).Run(), cancellationToken);
-            if (synced.Tags > 0) text += $" Updated the tags of {synced.Tags:N0} local posts.";
+            if (synced.Tags > 0) _logger.LogInformation("Updated the tags of {Count:N0} local posts.", synced.Tags);
         }
 
         _progress.StartPhase(PhaseMatch);
@@ -167,8 +167,7 @@ public sealed class ExportRefreshJob
             (scanned, total) => _progress.Step("Scanning posts", scanned, total, "posts")), cancellationToken);
         _progress.EndPhase(PhaseMatch, matched.WatchesMatched > 0 ? PhaseState.Done : PhaseState.Skipped);
         if (matched.WatchesMatched > 0)
-            text += $" Matched {matched.PostsMatched:N0} posts for {matched.WatchesMatched} watches."
-                + (matched.PoolsAdded > 0 ? $" Added {matched.PoolsAdded} pools." : "");
+            text += $" Matched {matched.PostsMatched:N0} posts" + (matched.PoolsAdded > 0 ? $", added {matched.PoolsAdded} pools." : ".");
 
         return new RefreshOutcome(true, text);
     }

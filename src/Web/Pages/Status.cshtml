@@ -9,7 +9,7 @@
 @section SecondaryNav {
   <partial name="_AreaNav" model='"status"' />
 }
-<div id="c-status" class="container"><div id="a-index">
+<div id="c-status" class="container-fluid"><div id="a-index">
   <div class="watches-header">
     <h1>Status</h1>
     <div class="header-actions">
@@ -30,16 +30,14 @@
   <table class="striped status-facts">
     <tbody>
       <tr><th>Last run started</th><td><stamp at="@When(Model.LastRunStartedAt)" /></td></tr>
-      <tr><th>Last run completed</th><td><stamp at="@When(Model.LastRunCompletedAt)" /></td></tr>
+      <tr><th>Last completion</th><td><stamp at="@When(Model.LastRunCompletedAt)" /></td></tr>
       <tr>
         <th>Last result</th>
         <td>
           @if (lastText.Length == 0) { <text>-</text> }
           else
           {
-            <ul class="result-lines">
-              @foreach (var line in RunResult.Sentences(lastText)) { <li>@line</li> }
-            </ul>
+            <span class="result-line" title="@lastText">@RunResult.Compact(lastText)</span>
             @if (lastMismatch is not null) { <partial name="_ChecksumButton" model="lastMismatch" /> }
           }
         </td>
