@@ -10,36 +10,42 @@
 <div id="c-status" class="container-fluid"><div id="a-index">
   <div class="watches-header"><h1>Downloads</h1></div>
 
-  <section id="activity" class="status-activity" aria-live="polite">
-    <div class="status-offline" hidden>The worker is not reachable.</div>
-    <div class="status-downloads" hidden></div>
-  </section>
+  <div class="status-top">
+    <section id="activity" class="status-activity" aria-live="polite">
+      <div class="status-offline" hidden>The worker is not reachable.</div>
+      <div class="status-downloads" hidden></div>
+    </section>
 
-  <table class="striped status-facts">
-    <tbody>
-      <tr><th>Local</th><td>@Model.LocalFiles.ToString("N0")</td></tr>
-      <tr><th>Pending</th><td>@Model.Waiting.ToString("N0")@(Model.Paused ? " (downloads are paused)" : "")</td></tr>
-      <tr><th>Today</th><td>@Model.SavedToday.ToString("N0")@(Model.DailyLimit > 0 ? $" of {Model.DailyLimit:N0}" : " (no daily limit)") <span class="hint">(the limit and the pause switch are in <a href="/settings">Settings</a>)</span></td></tr>
-    </tbody>
-  </table>
+    <section class="status-stats">
+      <h2>Stats</h2>
+      <table class="striped status-facts">
+        <tbody>
+          <tr><th>Local</th><td>@Model.LocalFiles.ToString("N0")</td></tr>
+          <tr><th>Pending</th><td>@Model.Waiting.ToString("N0")@(Model.Paused ? " (downloads are paused)" : "")</td></tr>
+          <tr><th>Today</th><td>@Model.SavedToday.ToString("N0")@(Model.DailyLimit > 0 ? $" of {Model.DailyLimit:N0}" : " (no daily limit)") <span class="hint">(the limit and the pause switch are in <a href="/settings">Settings</a>)</span></td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
 
-  <h2 style="margin-top: 1.5rem;">Add files from this PC</h2>
+  @{
+      var importHelp = $"Name each file after its post id: 03469863.jpg, [001] 03469863.jpg or 03469863.raw.jpg (when an id has a .raw file, that one is used). "
+          + $"Only posts {SiteConfig.Name} has deleted, or that were lost, and this device does not have are taken; files you already have, or that the site still serves, are not uploaded. "
+          + "A file whose MD5 is the post's is filed as the original; any other is kept as your own edited version (marked custom)."
+          + (Model.SkipInferior ? " Posts deleted as an inferior version or a low-effort edit are skipped too (Settings > Downloads); their reasons are looked up first." : "");
+  }
+  <h2 style="margin-top: 1.5rem;">Add files from this device
+    <button type="button" class="info-button info-muted" data-toggle-info="import-info" aria-controls="import-info" aria-expanded="false" title="@importHelp" aria-label="How files are matched"><svg-icon name="info" width="16" height="16" /></button>
+  </h2>
+  <p class="hint import-info" id="import-info" hidden>@importHelp</p>
   <section class="file-import" id="importer" data-check-url="/status/downloads/check" data-upload-url="/status/downloads/import">
     <div class="file-import-drop" tabindex="0">
-      <p>Drop files or folders here, or
+      <p>
+        <span class="drop-lead">Drop files or folders here,</span>
         <label class="st-button"><input type="file" multiple hidden data-pick="files"> Choose files</label>
+        or
         <label class="st-button"><input type="file" multiple webkitdirectory hidden data-pick="folder"> Choose a folder</label>
       </p>
-      <p class="hint">Name each file after its post id, e.g. <code>03469863.jpg</code>. Only posts @SiteConfig.Name has deleted that this device does not have are taken.</p>
-      <details id="import-help" class="import-help">
-        <summary>How files are matched</summary>
-        <p class="hint">
-          Names can be <code>03469863.jpg</code>, <code>[001] 03469863.jpg</code> or <code>03469863.raw.jpg</code>; when an id has a <code>.raw</code> file, that one is used.
-          Posts that were lost count as well, but files you already have, or that the site still serves, are not uploaded. A file whose MD5 is the
-          post's is filed as the original; any other is kept as your own edited version (marked custom).
-          @if (Model.SkipInferior) { <text>Posts deleted as an inferior version or a low-effort edit are skipped too (Settings &gt; Downloads); their reasons are looked up first.</text> }
-        </p>
-      </details>
     </div>
     <div class="file-import-summary" hidden></div>
     <ul class="file-import-log"></ul>

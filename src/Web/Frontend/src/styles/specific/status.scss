@@ -47,7 +47,19 @@
 
   .problems-table + .hint, .lost-note { margin-top: 0.75rem; }
 
-  .import-help { text-align: left; summary { cursor: pointer; color: themed("color-text-muted"); } }
+  .info-muted { color: themed("color-text-muted"); &:hover { color: themed("color-text"); } }
+  .import-info { margin: 0 0 0.75rem; }
+
+  // The live activity and the stats side by side (stacked on a phone, and the stats alone when nothing is running).
+  .status-top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+    .status-activity { flex: 2 1 28rem; margin-bottom: 0; }
+    .status-stats { flex: 1 1 18rem; h2 { margin: 0 0 0.5rem; font-size: 1.5rem; } }
+  }
 
   // An activity block that has nothing to show takes no room (and no gap) at all.
   .status-activity:not(:has(> div:not([hidden]))) { display: none; }
@@ -166,6 +178,7 @@ body.resp #c-status .watches-header form button.st-button { font-size: 1rem; }
 }
 
 @media (max-width: 40rem) {
+  #c-status .drop-lead { display: block; margin-bottom: 0.5rem; }
   #c-status .status-facts {
     &, tbody { display: block; }
     tr { display: block; padding: 0.4rem 0.75rem; }
