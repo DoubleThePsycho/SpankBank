@@ -256,5 +256,5 @@ div#c-favorites {
   width: min(300px, calc(100vw - 2rem));
 
   // The name field is as wide as the Save button below it (a text input's default width plus padding left it shorter).
-  div.input input[type="text"] { box-sizing: border-box; width: 100%; }
+  div.input input[type="text"] { box-sizing: border-box; width: 100%; max-width: none; }
 }
