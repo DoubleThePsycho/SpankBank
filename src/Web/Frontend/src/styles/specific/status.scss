@@ -45,6 +45,8 @@
     td[data-field="post"], td[data-field="tries"], td[data-field="last"], td[data-field="next"] { white-space: nowrap; }
   }
 
+  .problems-table + .hint, .lost-note { margin-top: 0.75rem; }
+
   .import-help { text-align: left; summary { cursor: pointer; color: themed("color-text-muted"); } }
 
   // An activity block that has nothing to show takes no room (and no gap) at all.

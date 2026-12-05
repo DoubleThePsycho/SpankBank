@@ -71,7 +71,7 @@
   }
   @if (Model.LostCount > 0)
   {
-    <p class="hint">@Model.LostCount.ToString("N0") more @(Model.LostCount == 1 ? "post is" : "posts are") lost: deleted on @SiteConfig.Name, and no source or archive has the file. They are not listed; each artist's missing page shows theirs.</p>
+    <p class="hint lost-note">@Model.LostCount.ToString("N0") more @(Model.LostCount == 1 ? "post is" : "posts are") lost: deleted on @SiteConfig.Name, and no source or archive has the file. They are not listed; each artist's missing page shows theirs.</p>
   }
 </div></div>
 <script type="module" src="~/dist/status.js" asp-append-version="true"></script>

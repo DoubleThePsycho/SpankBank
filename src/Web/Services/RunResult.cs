@@ -38,7 +38,7 @@ public static partial class RunResult
     public static string Compact(string text)
     {
         text = OldTagSync().Replace(text, "");
-        text = OldMatched().Replace(text, " Matched $1 posts");
+        text = OldMatched().Replace(text, " Matched $1 posts.");
         text = OldPoolsAdded().Replace(text, ", added $1 pools.");
         if (!text.EndsWith('.') && text.StartsWith("Imported")) text += ".";
         return text.Trim();
