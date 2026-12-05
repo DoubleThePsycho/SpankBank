@@ -68,13 +68,16 @@
     }
   }
 
-  .import-help-dialog {
+  #modal-import-help .st-overlay-wrapper {
+    grid-template-columns: minmax(0, 1fr);
     width: 34rem;
     max-width: calc(100% - 1rem);
     text-align: left;
+    h1 { text-align: center; }
     h3 { margin: 1rem 0 0.25rem; }
     p, ul { margin: 0 0 0.25rem; }
-    ul { padding-left: 1.25rem; }
+    ul { padding-left: 1.25rem; list-style: disc; }
+    li { margin: 0.15rem 0; }
   }
 
   // An activity block that has nothing to show takes no room (and no gap) at all.
@@ -92,7 +95,7 @@
     &:hover { color: themed("color-link-hover"); }
   }
   // wide enough for a whole checksum (64 characters) on a line
-  #modal-checksum .st-overlay-wrapper { width: 40rem; max-width: calc(100% - 1rem); }
+  #modal-checksum .st-overlay-wrapper { grid-template-columns: minmax(0, 1fr); width: 40rem; max-width: calc(100% - 1rem); }
   code.checksum { display: block; overflow-wrap: anywhere; user-select: all; font-size: 0.85rem; @media (max-width: 40rem) { font-size: 0.55rem; } }
 
   .status-hint, .status-idle { margin: 0 0 0.75rem; color: themed("color-text-muted"); }
