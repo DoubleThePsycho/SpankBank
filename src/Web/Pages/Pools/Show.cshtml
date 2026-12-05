@@ -22,7 +22,7 @@
 
     @if (!string.IsNullOrWhiteSpace(pool.Description))
     {
-      <div id="description" class="dtext-container"><p style="white-space: pre-wrap;">@pool.Description</p></div>
+      <dtext id="description" text="@pool.Description" />
     }
 
     <p>
