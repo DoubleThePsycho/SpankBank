@@ -149,12 +149,12 @@
               <div class="artist-filters">
                 <div class="input">
                   <label for="whitelist">Whitelist</label>
-                  <textarea id="whitelist" name="whitelist" rows="8" spellcheck="false" autocomplete="off" placeholder="rating:s&#10;canine -comic">@w.Whitelist</textarea>
+                  <textarea id="whitelist" name="whitelist" rows="8" data-autocomplete="tag-query" spellcheck="false" autocomplete="off" placeholder="rating:s&#10;canine -comic">@w.Whitelist</textarea>
                   <p class="hint">A post must match at least one line to be downloaded and kept. Empty means every post of the artist.</p>
                 </div>
                 <div class="input">
                   <label for="blacklist">Blacklist</label>
-                  <textarea id="blacklist" name="blacklist" rows="8" spellcheck="false" autocomplete="off" placeholder="gore&#10;rating:e feline">@w.Blacklist</textarea>
+                  <textarea id="blacklist" name="blacklist" rows="8" data-autocomplete="tag-query" spellcheck="false" autocomplete="off" placeholder="gore&#10;rating:e feline">@w.Blacklist</textarea>
                   <p class="hint">A post matching any line is not downloaded, and one already downloaded becomes a <a href="/posts?tags=stray%3Atrue">stray</a>.</p>
                 </div>
               </div>
