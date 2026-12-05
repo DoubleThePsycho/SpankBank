@@ -451,6 +451,7 @@ div#c-tags div#a-index table.striped.tags-table {
 // headers go and the sorting moves to the sort bar above the table. From 40rem up it is the ordinary table. The cells are
 // found by the classes and data-fields of the pools table.
 .table-sort-bar { display: none; }
+.cell-icon { display: none; }
 
 @media (max-width: 40rem) {
   .table-sort-bar {
@@ -473,10 +474,11 @@ div#c-tags div#a-index table.striped.tags-table {
       grid-template-columns: auto auto minmax(0, 1fr) auto;
       grid-template-areas:
         "name name name status"
-        "id type artist edit"
-        "exported local local local";
+        "artist artist artist type"
+        "id id id id"
+        "exported local . edit";
       align-items: center;
-      gap: 0.3rem 0.75rem;
+      gap: 0.3rem 1rem;
       margin: 0 0 0.5rem;
       padding: 0.6rem 0.75rem;
       border-radius: 0.25rem;
@@ -492,18 +494,29 @@ div#c-tags div#a-index table.striped.tags-table {
       white-space: normal;
     }
 
-    td[data-field="name"] { grid-area: name; font-weight: bold; overflow-wrap: anywhere; }
-    td.col-status { grid-area: status; justify-self: end; min-width: 0; }
-    td.col-id { grid-area: id; &::before { content: "#"; } }
-    td[data-field="type"] { grid-area: type; }
-    td[data-field="artist"] { grid-area: artist; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; &::before { content: "for "; } }
+    // The pill stays at the top however long the title is; the type and Edit sit on the right of their lines.
+    td[data-field="name"] { grid-area: name; font-weight: bold; overflow-wrap: anywhere; align-self: start; }
+    td.col-status { grid-area: status; justify-self: end; align-self: start; min-width: 0; }
+    td[data-field="artist"] { grid-area: artist; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    td[data-field="type"] { grid-area: type; justify-self: end; color: themed("color-text-muted"); font-size: 0.85rem; }
+    td.col-id { grid-area: id; color: themed("color-text-muted"); font-size: 0.85rem; &::before { content: "#"; } }
     td.col-auto { grid-area: edit; justify-self: end; }
-    td.count-db { grid-area: exported; &::before { content: "In export "; } }
-    td.count-downloaded { grid-area: local; &::before { content: "Here "; } }
-    td.count-db, td.count-downloaded, td.col-id, td[data-field="type"], td[data-field="artist"] { font-size: 0.85rem; color: themed("color-text-muted"); }
-    td.count-downloaded.is-partial { color: #f0a030; }
-    td.count-downloaded.is-none { color: #e05555; }
+    td.count-db { grid-area: exported; }
+    td.count-downloaded { grid-area: local; }
+    // The counts carry their icon (the column headers' icons) and colour.
+    td.count-db, td.count-downloaded { display: flex; align-items: center; gap: 0.3rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+    td.count-db .cell-icon, td.count-downloaded .cell-icon { display: inline-block; flex: none; }
+    td.count-db { color: themed("color-text"); }
 
     tr.is-off td:not(.col-status) { opacity: 0.55; }
+  }
+
+  // The search form (a table on a desktop) stacks on a phone: label over field, fields as wide as the card.
+  .search-dropdown .inline-form {
+    display: block;
+    > div.input { display: block; line-height: 1.5; margin-bottom: 0.5rem; }
+    > div.input label { display: block; text-align: left; }
+    > div.input label, > div.input input, > div.input select { padding-right: 0; }
+    > div.input input[type="text"], > div.input select { box-sizing: border-box; display: block; width: 100%; max-width: 100%; }
   }
 }
