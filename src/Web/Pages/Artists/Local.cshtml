@@ -66,8 +66,17 @@
     }
     else
     {
+      var sortKeys = new List<SpankBank.Web.Services.CardSortKey>
+      {
+        new("id", "ID"), new("name", "Artist"), new("aliases", "Aliases"), new("status", "Status"),
+        new("found", "Found", "users", "Characters found automatically"), new("enabled", "Enabled", "user_check", "Characters switched on"), new("custom", "Custom", "user_plus", "Characters you added yourself"),
+        new("total", "In the exports", "database", $"Posts in the {SiteConfig.Name} exports"), new("downloaded", "Downloaded", "download", $"Downloaded from {SiteConfig.Name}"),
+        new("restored", "Restored", "history", "Restored from a source site or the Wayback Machine"), new("lost", "Lost", "skull", $"Deleted on {SiteConfig.Name} and not recoverable"),
+        new("pending", "Pending", "hourglass", "Still to be fetched: not tried yet or waiting for a retry"), new("unwanted", "Unwanted", "copy_x", $"Deleted on {SiteConfig.Name} as an inferior version, duplicate or low-effort edit, so left alone"),
+      };
+      <partial name="_CardSortBar" model="new SpankBank.Web.Services.CardSortBarModel(view, sortKeys)" />
       <div class="table-scroll">
-      <table class="striped watches-table artists-table" data-server-sorted>
+      <table class="striped watches-table artists-table table-cards" data-server-sorted>
         <thead>
           <tr class="group-headers">
             @* Three blank cells over ID, Artist and Aliases; the Aliases one goes with its column on a phone (a colspan of 3 would leave one cell too many there). *@
@@ -100,16 +109,16 @@
             <tr data-href="/artist/@Uri.EscapeDataString(artist.SourceValue)" tabindex="0">
               <td class="col-id" data-field="id">@artist.Id</td>
               <td data-field="name"><a href="/artist/@Uri.EscapeDataString(artist.SourceValue)" class="tag-type-1">@artist.DisplayName</a></td>
-              <td class="col-num" data-field="aliases">@item.Aliases</td>
-              <td class="col-count count-found sep">@item.Found.ToString("N0")</td>
-              <td class="col-count count-enabled">@item.Enabled.ToString("N0")</td>
-              <td class="col-count count-custom">@item.Custom.ToString("N0")</td>
-              <td class="col-count count-db sep">@(artist.Matched ? artist.MatchCount.ToString("N0") : "-")</td>
-              <td class="col-count count-downloaded">@item.Stats.Downloaded.ToString("N0")</td>
-              <td class="col-count count-restored">@item.Stats.Restored.ToString("N0")</td>
-              <td class="col-count count-lost">@item.Stats.Lost.ToString("N0")</td>
-              <td class="col-count count-pending">@item.Stats.Pending.ToString("N0")</td>
-              <td class="col-count count-unwanted">@item.Stats.Unwanted.ToString("N0")</td>
+              <td class="col-num" data-field="aliases">@item.Aliases<span class="card-text"> @(item.Aliases == 1 ? "alias" : "aliases")</span></td>
+              <td class="col-count count-found sep" title="Characters found automatically"><svg-icon name="users" width="16" height="16" class="cell-icon" />@item.Found.ToString("N0")</td>
+              <td class="col-count count-enabled" title="Characters switched on"><svg-icon name="user_check" width="16" height="16" class="cell-icon" />@item.Enabled.ToString("N0")</td>
+              <td class="col-count count-custom" title="Characters you added yourself"><svg-icon name="user_plus" width="16" height="16" class="cell-icon" />@item.Custom.ToString("N0")</td>
+              <td class="col-count count-db sep" title="In the exports"><svg-icon name="database" width="16" height="16" class="cell-icon" />@(artist.Matched ? artist.MatchCount.ToString("N0") : "-")</td>
+              <td class="col-count count-downloaded" title="Downloaded"><svg-icon name="download" width="16" height="16" class="cell-icon" />@item.Stats.Downloaded.ToString("N0")</td>
+              <td class="col-count count-restored" title="Restored"><svg-icon name="history" width="16" height="16" class="cell-icon" />@item.Stats.Restored.ToString("N0")</td>
+              <td class="col-count count-lost" title="Lost"><svg-icon name="skull" width="16" height="16" class="cell-icon" />@item.Stats.Lost.ToString("N0")</td>
+              <td class="col-count count-pending" title="Pending"><svg-icon name="hourglass" width="16" height="16" class="cell-icon" />@item.Stats.Pending.ToString("N0")</td>
+              <td class="col-count count-unwanted" title="Unwanted"><svg-icon name="copy_x" width="16" height="16" class="cell-icon" />@item.Stats.Unwanted.ToString("N0")</td>
               <td class="col-status sep watch-row-actions">
                 <form method="post" asp-page-handler="Toggle" data-pill-toggle>
                   <input type="hidden" name="id" value="@artist.Id"><input type="hidden" name="enabled" value="@((!artist.Enabled).ToString().ToLowerInvariant())"><input type="hidden" name="returnUrl" value="@view.Current">
