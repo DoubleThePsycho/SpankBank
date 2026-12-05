@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import { fileURLToPath } from "node:url";
-import { cpSync, readdirSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -17,11 +17,22 @@ const copyRuffle = {
   },
 };
 
+// The 1x1 placeholder that cards show for a post or pool without a picture is addressed by a fixed path (/dist/assets/blank.png), which
+// Vite does not emit by itself because no stylesheet or script imports it.
+const copyBlank = {
+  name: "copy-blank",
+  closeBundle() {
+    const target = join(root, "../wwwroot/dist/assets");
+    mkdirSync(target, { recursive: true });
+    cpSync(join(root, "images/blank.png"), join(target, "blank.png"));
+  },
+};
+
 // Output goes to ../wwwroot/dist with stable file names; ASP.NET adds cache-busting (asp-append-version).
 export default defineConfig({
   root,
   base: "/dist/",
-  plugins: [copyRuffle],
+  plugins: [copyRuffle, copyBlank],
   resolve: {
     alias: [
       { find: /^~\//, replacement: `${root}/` },

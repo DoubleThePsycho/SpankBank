@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SpankBank.Core;
 using SpankBank.Core.Models;
+using SpankBank.Data;
 using SpankBank.Data.Downloads;
 using SpankBank.Data.Repositories;
 using SpankBank.Web.Services;
@@ -11,20 +12,26 @@ namespace SpankBank.Web.Pages.Pools;
 /// <summary>One cover picture per pool: the watched pools ("local") or a search of every pool on e621 ("online").</summary>
 public class GalleryModel : PageModel
 {
-    public const int PageSize = 50;
-
     private readonly CatalogBrowser _catalog;
     private readonly WatchesRepository _watches;
     private readonly DownloadedPostSearch _downloaded;
+    private readonly SettingsRepository _settings;
 
-    public GalleryModel(CatalogBrowser catalog, WatchesRepository watches, DownloadedPostSearch downloaded)
+    public GalleryModel(CatalogBrowser catalog, WatchesRepository watches, DownloadedPostSearch downloaded, SettingsRepository settings)
     {
         _catalog = catalog;
         _watches = watches;
         _downloaded = downloaded;
+        _settings = settings;
     }
 
-    public sealed record Card(long Id, string Name, string Category, int PostCount, string? CoverUrl, string Caption);
+    /// <summary>Cards per page: the "Rows per page" setting, like the lists.</summary>
+    private int PageSize => ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize));
+
+    /// <param name="Missing">Pages of a local pool that are not on this device.</param>
+    /// <param name="NoneHere">No page is on this device.</param>
+    /// <param name="Stuck">No page is on this device and none is left to fetch (every one is lost or unwanted).</param>
+    public sealed record Card(long Id, string Name, string Category, int PostCount, string? CoverUrl, string Caption, int Missing = 0, bool NoneHere = false, bool Stuck = false);
 
     public string Scope { get; private set; } = Routes.Local;
     public bool IsLocal => Scope == Routes.Local;
@@ -55,15 +62,16 @@ public class GalleryModel : PageModel
     private void LoadLocal()
     {
         // The same pools, search and paging as the list (sorted by name), shown as covers.
-        var found = _watches.GetPoolPage("name", false, PageNumber, PageSize, Query.ShowDisabled, Query.Name, Query.Artist);
+        var found = _watches.GetPoolPage("name", false, PageNumber, PageSize, Query.ShowDisabled, Query.Name, Query.Artist, Query.Pages);
         Total = found.Total;
         DisabledCount = _watches.CountDisabledPools();
         PageNumber = Math.Min(PageNumber, found.LastPage);
-        if (PageNumber != found.Page) found = _watches.GetPoolPage("name", false, PageNumber, PageSize, Query.ShowDisabled, Query.Name, Query.Artist);
+        if (PageNumber != found.Page) found = _watches.GetPoolPage("name", false, PageNumber, PageSize, Query.ShowDisabled, Query.Name, Query.Artist, Query.Pages);
 
         var cards = new List<Card>();
-        foreach (var watch in found.Items.Select(i => i.Entry))
+        foreach (var item in found.Items)
         {
+            var watch = item.Entry;
             var details = long.TryParse(watch.SourceValue, out var id) ? _catalog.GetPool(id) : null;
             var ids = details?.PostIds ?? [];
             var onDevice = ids.Count == 0 ? new Dictionary<long, PostListItem>() : _downloaded.GetPosts(ids).ToDictionary(p => p.Id);
@@ -71,7 +79,8 @@ public class GalleryModel : PageModel
             cards.Add(new Card(
                 long.TryParse(watch.SourceValue, out var poolId) ? poolId : 0, watch.DisplayName, watch.Pool?.Category ?? "",
                 ids.Count, cover is null ? null : Posts.IndexModel.PreviewUrl(cover),
-                $"{onDevice.Count} of {ids.Count} local"));
+                $"{onDevice.Count} of {ids.Count} local",
+                Missing: Math.Max(0, ids.Count - onDevice.Count), NoneHere: ids.Count > 0 && onDevice.Count == 0, Stuck: ids.Count > 0 && onDevice.Count == 0 && item.Stats.IsStuck(ids.Count)));
         }
         Cards = cards;
     }

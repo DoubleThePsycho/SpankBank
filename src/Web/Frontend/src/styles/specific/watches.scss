@@ -74,8 +74,6 @@
   .watch-origin { font-size: 0.8rem; color: themed("color-text-muted"); }
 
   .watch-suggestions {
-    margin-top: 2rem;
-
     .hint { margin: 0 0 0.75rem; color: themed("color-text-muted"); }
     .watch-row-actions { white-space: nowrap; text-align: right; }
     .watch-row-actions form { display: inline-block; margin: 0 0 0 0.75rem; }
@@ -86,6 +84,7 @@
 // Pool gallery: one cover per pool with its name underneath.
 #c-pools .pool-gallery {
   .pool-card {
+    position: relative; // the missing-pages pill sits over the cover's corner
     display: flex;
     flex-flow: column;
     align-items: stretch;
@@ -105,6 +104,10 @@
       a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       span { color: themed("color-text-muted"); font-size: 0.8rem; }
     }
+
+    // Pages this device lacks: orange for some, red for all (the gallery's pill, no click)
+    .thm-pills { width: 100%; }
+    .thm-pill-missing { color: #f0a030; cursor: default; &.is-all { color: #e05555; } }
   }
 }
 
@@ -257,6 +260,10 @@ $count-orange: #e8924a;
   th.col-status a { justify-content: flex-start; }
   .col-auto { width: 1%; white-space: nowrap; text-align: right; }
   td.nowrap { white-space: nowrap; }
+  // Pools with pages this device lacks (the Local column): some missing, none here, or none here and nothing left to fetch.
+  td.count-downloaded.is-partial { color: #f0a030; }
+  td.count-downloaded.is-none { color: #e05555; }
+  td.count-downloaded.is-stuck { text-decoration: line-through; }
 
   tr.is-off td:not(.col-status) { opacity: 0.55; }
 

@@ -325,15 +325,8 @@
   .post-file-details { margin-top: 0.5rem; .post-file-detach { display: inline-block; margin: 0 0 0 0.75rem; } }
 }
 
-article.thumbnail.post-file-card {
-  position: relative;
-
-  // The file being shown is outlined, like the selected pool on a pool bar.
-  &.is-viewed a.thm-link { outline: 2px solid themed("color-link"); outline-offset: -2px; }
-
-  // Cropping follows the setting, like every other card: the listing's rules for article.thumbnail img apply.
-  .thm-blank { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-weight: bold; color: themed("color-text-muted"); }
-
+// Icon pills over the top corners of a card (post file cards, pool cards), the size and look of the favorites move handle. Not from e621ng.
+article.thumbnail {
   // Icon pills over the top corners, the size and look of the favorites move handle.
   .thm-pills {
     position: absolute;
@@ -382,6 +375,16 @@ article.thumbnail.post-file-card {
       &:hover { color: themed("color-link"); background: themed("color-section-lighten-10"); }
     }
   }
+}
+
+article.thumbnail.post-file-card {
+  position: relative;
+
+  // The file being shown is outlined, like the selected pool on a pool bar.
+  &.is-viewed a.thm-link { outline: 2px solid themed("color-link"); outline-offset: -2px; }
+
+  // Cropping follows the setting, like every other card: the listing's rules for article.thumbnail img apply.
+  .thm-blank { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-weight: bold; color: themed("color-text-muted"); }
 
   .thm-file-size { font-variant-numeric: tabular-nums; }
   .thm-file-label { width: var(--thumb-image-size, 150px); max-width: 100%; padding-top: 0.15rem; font-size: 0.75rem; text-align: center; color: themed("color-text-muted"); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
