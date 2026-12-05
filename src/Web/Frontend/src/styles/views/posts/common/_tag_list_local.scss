@@ -5,6 +5,7 @@
 // (the controls, the name, the local count, the online count) are as wide as their widest cell and line up from row to
 // row, with no widths written down. The rows keep their own look (pill, border, background) because they are still
 // elements of their own, which a real <table> row could not do (no rounded corners or borders per row).
+@use "colors/theme";
 ul.tag-list {
   display: grid;
   grid-template-columns: auto auto auto minmax(0, 1fr) auto auto; // ? + – name local online
@@ -44,7 +45,7 @@ ul.tag-list {
   .tag-list-search .tag-list-count-local.none { opacity: 0.45; }
 
   // The link has no box to draw a focus ring on, so its name does.
-  .tag-list-search:focus-visible .tag-list-name { outline: 2px solid themed("color-link"); outline-offset: 1px; border-radius: 0.125rem; }
+  .tag-list-search:focus-visible .tag-list-name { outline: 2px solid theme.color("link"); outline-offset: 1px; border-radius: 0.125rem; }
 }
 
 // On a phone the two counts sit close together: the local one keeps only a small gap on its right.

@@ -6,6 +6,8 @@
 // class names instead of cloning the rule block. AuthOverlay.ts's markup is untouched;
 // _auths.scss instead @extends these classes onto its own existing selectors, so the
 // login overlay's appearance and behavior are unchanged.
+@use "colors/theme";
+@use "colors/palette";
 .st-overlay {
   position: fixed;
   inset: 0;
@@ -27,7 +29,7 @@
     width: 2rem;
     font-size: 1.5rem;
     padding: 0.25rem;
-    box-shadow: 0 0 0.75rem -0.25rem themed("color-background");
+    box-shadow: 0 0 0.75rem -0.25rem theme.color("background");
   }
 }
 
@@ -56,12 +58,12 @@
     gap: 0.5rem;
 
     // Theme
-    background-color: themed("color-section");
-    background-image: themed("image-foreground");
-    background-position: themed("image-foreground-position");
-    background-repeat: themed("image-foreground-repeat");
-    background-size: themed("image-foreground-size");
-    box-shadow: 0 0 0.75rem -0.25rem themed("color-background");
+    background-color: theme.color("section");
+    background-image: theme.image("foreground");
+    background-position: theme.image("foreground-position");
+    background-repeat: theme.image("foreground-repeat");
+    background-size: theme.image("foreground-size");
+    box-shadow: 0 0 0.75rem -0.25rem theme.color("background");
     @include st-radius;
 
     h1 {
@@ -79,7 +81,7 @@
 .st-overlay-error {
   text-align: center;
   font-weight: bold;
-  color: palette("text-red");
+  color: palette.color("text-red");
 }
 
 // Local change: text fields in a dialog fill the panel and look the same in every dialog (the folder name, the pool to add...):

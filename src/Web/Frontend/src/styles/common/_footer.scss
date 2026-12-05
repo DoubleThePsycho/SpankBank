@@ -1,3 +1,4 @@
+@use "colors/theme";
 footer.footer-wrapper {
   background: var(--color-foreground);
   margin-top: 1rem;
@@ -23,7 +24,7 @@ footer.footer-wrapper {
     height: 2.25rem;
     margin-right: 1rem;
 
-    background: themed("color-background") themed("image-background");
+    background: theme.color("background") theme.image("background");
     border-radius: 25%;
     padding: 0.25rem;
 

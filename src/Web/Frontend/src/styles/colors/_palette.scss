@@ -1,0 +1,6 @@
+// Accessor for the base palette's custom properties (from e621ng, PR 2662).
+// Emits no CSS; the properties themselves are written by base/_palette.scss and themes/_palette_*.scss.
+
+@function color($key) {
+  @return var(--palette-#{$key});
+}

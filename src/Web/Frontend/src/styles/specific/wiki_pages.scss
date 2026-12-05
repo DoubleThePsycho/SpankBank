@@ -1,3 +1,4 @@
+@use "colors/theme";
 #c-wiki-pages #a-show,
 #c-wiki-page-versions {
   .wiki-page-redirect {
@@ -24,10 +25,10 @@
     vertical-align: baseline;
     border-radius: 0;
     padding: 0.25rem;
-    color: themed("color-link");
+    color: theme.color("link");
 
     &:hover, &:active {
-      color: themed("color-link-hover");
+      color: theme.color("link-hover");
     }
 
     svg {

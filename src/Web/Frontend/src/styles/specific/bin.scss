@@ -1,4 +1,6 @@
 // Delete mode banner (posts index). Not from e621ng.
+@use "colors/theme";
+@use "colors/palette";
 #delete-mode-banner {
   padding: 0.5em 0.75em;
   margin-bottom: 0.5em;
@@ -32,8 +34,8 @@ article.thumbnail .thm-duration {
   font-variant-numeric: tabular-nums;
   font-weight: bold;
 
-  background-color: themed("color-section");
-  color: themed("color-text");
+  background-color: theme.color("section");
+  color: theme.color("text");
 
   @include st-radius-left;
 }
@@ -46,11 +48,11 @@ article.thumbnail .thm-restore {
   gap: 0.25rem;
   border: 0;
   font: inherit;
-  color: themed("color-text");
+  color: theme.color("text");
   cursor: pointer;
 
   svg { flex: none; }
-  &:hover:not(:disabled) { color: palette("text-white"); background: themed("color-section-lighten-10"); }
+  &:hover:not(:disabled) { color: palette.color("text-white"); background: theme.color("section-lighten-10"); }
   &:disabled { cursor: default; opacity: 0.6; }
 }
 

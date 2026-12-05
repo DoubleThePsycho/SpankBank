@@ -1,5 +1,7 @@
 
 
+@use "colors/theme";
+@use "colors/palette";
 div#c-favorites {
   section#content > h1 {
     font-size: $h3-size;
@@ -29,7 +31,7 @@ div#c-favorites {
     svg {
       width: 45%;
       height: 45%;
-      color: themed("color-section-lighten-5");
+      color: theme.color("section-lighten-5");
     }
   }
 
@@ -76,16 +78,16 @@ div#c-favorites {
     grid-template-columns: 1.25rem minmax(0, 1fr) 1.25rem;
     background: linear-gradient(
       to right,
-      palette("background-green") 0%,
-      palette("background-green") 50%,
-      palette("background-red") 50%,
-      palette("background-red") 100%
+      palette.color("background-green") 0%,
+      palette.color("background-green") 50%,
+      palette.color("background-red") 50%,
+      palette.color("background-red") 100%
     );
   }
 
   .favorite-go-up-card-desc, .favorite-new-folder-card-desc {
     grid-template-columns: 1fr;
-    background-color: themed("color-section-lighten-5");
+    background-color: theme.color("section-lighten-5");
   }
 
   // The thumbnail component narrows every footer to "name | 0.75rem" below 500px (post_thumbnail_component.scss), which
@@ -116,18 +118,18 @@ div#c-favorites {
     background: none;
     border: none;
     cursor: pointer;
-    color: palette("text-white");
+    color: palette.color("text-white");
   }
 
   .favorite-folder-rename-trigger:hover,
   .favorite-folder-rename-trigger:focus-visible {
-    background-color: palette("background-green-d10");
+    background-color: palette.color("background-green-d10");
   }
 
   // :focus-within because this cell is the <form>, not the focusable button itself.
   .favorite-folder-delete-trigger:hover,
   .favorite-folder-delete-trigger:focus-within {
-    background-color: palette("background-red-d10");
+    background-color: palette.color("background-red-d10");
   }
 
   // min-width: 0 on the inner span, not .thm-desc-a itself, since a flex item needs it
@@ -141,7 +143,7 @@ div#c-favorites {
   }
 
   [data-drop-target].drag-hover {
-    outline: 2px solid themed("color-link");
+    outline: 2px solid theme.color("link");
   }
 
   // Not display:none: the card stays in its grid slot for the whole gesture so cancelling
@@ -156,9 +158,9 @@ div#c-favorites {
     box-sizing: border-box;
     border-radius: 0.25rem;
     background: rgba(0, 124, 186, 0.1);
-    background: color-mix(in srgb, themed("color-link") 12%, transparent);
+    background: color-mix(in srgb, theme.color("link") 12%, transparent);
     outline: 2px dashed #007cba;
-    outline: 2px dashed themed("color-link");
+    outline: 2px dashed theme.color("link");
     outline-offset: -2px;
 
     & > * { visibility: hidden; }
@@ -181,8 +183,8 @@ div#c-favorites {
     height: 28px;
     box-sizing: border-box;
 
-    color: themed("color-text");
-    background: themed("color-section");
+    color: theme.color("text");
+    background: theme.color("section");
     border-radius: 0.5rem;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
     opacity: 0.9;
@@ -233,15 +235,15 @@ div#c-favorites {
     svg {
       width: 45%;
       height: 45%;
-      color: themed("color-section-lighten-5");
+      color: theme.color("section-lighten-5");
     }
   }
 
   .favorite-folder-drag-ghost-desc {
     flex: 0 0 auto;
     padding: 0.25rem 0.5rem;
-    background-color: themed("color-section-lighten-5");
-    color: palette("text-white");
+    background-color: theme.color("section-lighten-5");
+    color: palette.color("text-white");
     font-size: 0.75rem;
     text-align: center;
     overflow: hidden;

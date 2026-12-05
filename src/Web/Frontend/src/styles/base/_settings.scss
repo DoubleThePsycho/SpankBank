@@ -1,0 +1,6 @@
+// Scopes rules to a user setting, exposed as body[data-st-*] (from e621ng, PR 2662).
+@mixin when($key, $value) {
+  body[data-st-#{$key}="#{$value}"] {
+    @content;
+  }
+}
