@@ -81,3 +81,15 @@
   font-weight: bold;
   color: palette("text-red");
 }
+
+// Local change: text fields in a dialog fill the panel and look the same in every dialog (the folder name, the pool to add...):
+// as wide as the button below, with room to type. The selector is long on purpose, to win against the phone rules of
+// body.resp form.simple_form (90% wide) in z_responsive.scss.
+.st-overlay .st-overlay-wrapper form.simple_form div.input {
+  input[type="text"], input[type="url"], input[type="number"], input[type="password"] {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    padding: 0.15rem 0.5rem;
+  }
+}
