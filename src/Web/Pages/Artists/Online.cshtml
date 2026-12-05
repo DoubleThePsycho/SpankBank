@@ -25,8 +25,10 @@
       </form>
     </div>
 
+    @{ var sortKeys = new SpankBank.Web.Services.CardSortKey[] { new("id", "ID"), new("name", "Artist"), new("posts", "Posts") }; }
+    <partial name="_CardSortBar" model="new SpankBank.Web.Services.CardSortBarModel(view, sortKeys)" />
     <div class="table-scroll">
-    <table class="striped watches-table online-artists-table" data-server-sorted>
+    <table class="striped watches-table online-artists-table table-cards" data-server-sorted>
       <thead>
         <tr class="column-headers">
           <th class="col-id" aria-sort="@view.AriaSort("id")"><a href="@view.SortUrl("id")">ID<span class="sort-mark">@(view.Mark("id"))</span></a></th>
@@ -42,9 +44,9 @@
           var watched = Model.Watched.Contains(artist.Name);
           <tr>
             <td class="col-id">@artist.Id</td>
-            <td class="category-1"><a href="/artist/@Uri.EscapeDataString(artist.Name)">@artist.Name</a></td>
-            <td class="col-num">@artist.PostCount.ToString("N0")</td>
-            <td>@string.Join(", ", artist.OtherNames)</td>
+            <td class="category-1" data-field="name"><a href="/artist/@Uri.EscapeDataString(artist.Name)">@artist.Name</a></td>
+            <td class="col-num count-db" title="Posts on @SiteConfig.Name"><svg-icon name="database" width="16" height="16" class="cell-icon" />@artist.PostCount.ToString("N0")</td>
+            <td data-field="aliases">@string.Join(", ", artist.OtherNames)</td>
             <td class="col-status sep"><span class="status-pill @(watched ? "is-enabled" : "is-disabled")">@(watched ? "Yes" : "No")</span></td>
           </tr>
         }
