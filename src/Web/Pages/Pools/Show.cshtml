@@ -22,7 +22,12 @@
 
     @if (!string.IsNullOrWhiteSpace(pool.Description))
     {
-      <dtext id="description" text="@pool.Description" />
+      <div class="styled-dtext pool-description-container">
+        <details id="pool-description" open>
+          <summary>Description</summary>
+          <dtext text="@pool.Description" bare="true" />
+        </details>
+      </div>
     }
 
     <p>

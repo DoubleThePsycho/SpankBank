@@ -1,10 +1,16 @@
+@use "colors/theme";
 div#c-pools {
   div#a-show {
     #blacklist-box {
       display: inline;
     }
-    div#description {
+    // The description is a block of its own, like the one under a post.
+    details#pool-description {
+      max-width: 50rem;
+      box-sizing: border-box;
       margin-bottom: 1em;
+      background: theme.color("section");
+      border-left-color: theme.color("section-lighten-5");
     }
   }
 }

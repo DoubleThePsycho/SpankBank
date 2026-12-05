@@ -1,9 +1,8 @@
 @model IReadOnlyList<SpankBank.Data.Repositories.PoolNavItem>
 @* Markup follows e621ng posts/partials/show/content/nav_links/_pool_list.html.erb and _pool_list_item.html.erb (BSD-2, see THIRD-PARTY-NOTICES.md). *@
-<div class="nav-block pool-nav">
-  <ul>
-    @foreach (var pool in Model)
-    {
+@foreach (var pool in Model)
+{
+  <div class="nav-block pool-nav"><ul>
       <li class="pool-category-@pool.Category pool-selected-@(pool.Selected ? "true" : "false")">
         @if (pool.FirstId is { } first)
         {
@@ -43,6 +42,5 @@
           <span class="nav-link last"><span>Last</span><svg-icon name="chevron_double_right" width="16" height="16" /></span>
         }
       </li>
-    }
-  </ul>
-</div>
+  </ul></div>
+}

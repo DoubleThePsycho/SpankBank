@@ -59,12 +59,15 @@ public sealed class DownloadedPostSearch
 
     public DownloadedPostSearch(DatabasePaths paths) => _paths = paths;
 
-    public SearchPage Search(string? text, int page, int defaultPageSize)
+    /// <summary>A parsed search: the WHERE for the posts that match, its parameters and the ORDER BY.</summary>
+    private sealed record Prepared(string Where, List<(string Name, object Value)> Parameters, string OrderBy, int PageSize, string? Error);
+
+    private static Prepared Prepare(string? text, int defaultPageSize)
     {
         var query = PostSearchQuery.Parse(text);
         var pageSize = Math.Clamp(query.Limit ?? defaultPageSize, 1, MaxPageSize);
         if (query.Error is not null)
-            return new SearchPage([], 0, pageSize, query.Error);
+            return new Prepared("", [], "", pageSize, query.Error);
 
         var parameters = new List<(string Name, object Value)>();
         var where = new StringBuilder("d.SavedAt IS NOT NULL AND NOT EXISTS (SELECT 1 FROM app.DeletedPosts dp WHERE dp.PostId = d.Id)");
@@ -103,7 +106,15 @@ public sealed class DownloadedPostSearch
         }
 
         var orderBy = OrderClause(query.Order, ref error);
-        if (error is not null) return new SearchPage([], 0, pageSize, error);
+        if (error is not null) return new Prepared("", [], "", pageSize, error);
+        return new Prepared(where.ToString(), parameters, orderBy, pageSize, null);
+    }
+
+    public SearchPage Search(string? text, int page, int defaultPageSize)
+    {
+        var prepared = Prepare(text, defaultPageSize);
+        var (where, parameters, orderBy, pageSize, _) = prepared;
+        if (prepared.Error is not null) return new SearchPage([], 0, pageSize, prepared.Error);
 
         using var connection = OpenWithCatalog();
 
@@ -143,6 +154,32 @@ public sealed class DownloadedPostSearch
         var items = pageIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
 
         return new SearchPage(items, total, pageSize, null);
+    }
+
+    /// <summary>The posts before and after the given one in a search's listing order (null at an end, or when the post is not in the
+    /// search or the order is random). Like e621's prev/next arrows on the post page.</summary>
+    public (long? Previous, long? Next) Neighbours(string? text, long postId)
+    {
+        var prepared = Prepare(text, 1);
+        if (prepared.Error is not null || prepared.OrderBy == "RANDOM()") return (null, null);
+
+        using var connection = OpenWithCatalog();
+        using var scan = connection.CreateCommand();
+        scan.CommandText = $"CREATE TEMP TABLE hits AS SELECT d.Id AS Id FROM Posts d LEFT JOIN srv.Posts s ON s.Id = d.Id WHERE {prepared.Where};";
+        foreach (var (name, value) in prepared.Parameters) scan.Parameters.AddWithValue(name, value);
+        scan.ExecuteNonQuery();
+
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = $"""
+            SELECT Id, Prev, Next FROM (
+              SELECT d.Id AS Id, LAG(d.Id) OVER (ORDER BY {prepared.OrderBy}) AS Prev, LEAD(d.Id) OVER (ORDER BY {prepared.OrderBy}) AS Next
+              FROM hits h JOIN Posts d ON d.Id = h.Id LEFT JOIN srv.Posts s ON s.Id = d.Id)
+            WHERE Id = $id;
+            """;
+        cmd.Parameters.AddWithValue("$id", postId);
+        using var reader = cmd.ExecuteReader();
+        if (!reader.Read()) return (null, null);
+        return (reader.IsDBNull(1) ? null : reader.GetInt64(1), reader.IsDBNull(2) ? null : reader.GetInt64(2));
     }
 
     /// <summary>The given posts that are on this device, in no particular order.</summary>

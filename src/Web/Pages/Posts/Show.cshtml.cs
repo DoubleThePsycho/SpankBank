@@ -137,6 +137,9 @@ public class ShowModel : PageModel
     public IReadOnlyList<long> ChildIds { get; private set; } = [];
     public bool ParentIsLocal { get; private set; }
     public IReadOnlyList<PoolNavItem> PoolNav { get; private set; } = [];
+    /// <summary>The posts before and after this one in the search it was reached from (the plain listing without one).</summary>
+    public long? SearchPrevious { get; private set; }
+    public long? SearchNext { get; private set; }
     /// <summary>Url of the search this post was reached from with a tag added, or excluded with a leading "-".</summary>
     public string SearchUrl(string tag) => "/posts?tags=" + Uri.EscapeDataString(((Query ?? "").Trim() + " " + tag).Trim());
 
@@ -183,6 +186,7 @@ public class ShowModel : PageModel
         ParentIsLocal = post.ParentId is { } parent && _downloaded.Exists(parent);
         PoolNav = _search.GetPoolNavigation(id, long.TryParse(Request.Query.ContainsKey("pool_id") ? Request.Query["pool_id"] : Request.Query["pool"], out var poolId) ? poolId : null);
         Query = Request.Query["q"].ToString() is { Length: > 0 } q ? q : null;
+        (SearchPrevious, SearchNext) = _search.Neighbours(Query, id);
         IsFavorite = _favorites.IsFavorite(id);
         ParentPreview = ParentIsLocal ? _search.GetPosts([post.ParentId!.Value]) : [];
         ChildPreview = _search.GetPosts(ChildIds).OrderBy(p => p.Id).ToList();
@@ -244,9 +248,9 @@ public class ShowModel : PageModel
     public static string CountLabel(long count) => count switch
     {
         < 1_000 => count.ToString(),
-        < 10_000 => $"{count / 1_000.0:0.0}k",
+        < 10_000 => $"{count / 1_000.0:0.#}k",
         < 1_000_000 => $"{count / 1_000}k",
-        < 10_000_000 => $"{count / 1_000_000.0:0.0}m",
+        < 10_000_000 => $"{count / 1_000_000.0:0.#}m",
         _ => $"{count / 1_000_000}m",
     };
 
