@@ -441,6 +441,7 @@ div#c-tags div#a-index table.striped.tags-table {
   .muted { color: themed("color-text-muted"); }
 }
 @include window-smaller-than(40rem) {
+  #a-missing .hint { max-width: none; } // the global 70% cap only makes the lines wrap
   // Each row is a card: post and rating, file and date, then the status with its reason. The tags stay off a phone.
   .table-wrap:has(> .missing-table) { overflow: visible; }
   table.striped.missing-table {
