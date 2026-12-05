@@ -433,6 +433,10 @@ div#c-tags div#a-index table.striped.tags-table {
   .missing-tags { max-width: 28rem; overflow: hidden; text-overflow: ellipsis; color: themed("color-text-muted"); font-size: 0.8125rem; }
   .missing-deleted { margin-left: 0.25rem; color: $count-red; svg { vertical-align: middle; } }
   .missing-error { color: $count-red; }
+  .rating-label { display: none; }
+  .rating-s { color: var(--color-rating-safe); }
+  .rating-q { color: var(--color-rating-questionable); }
+  .rating-e { color: var(--color-rating-explicit); }
   .missing-queued { color: $count-orange; }
   .muted { color: themed("color-text-muted"); }
 }
@@ -441,11 +445,11 @@ div#c-tags div#a-index table.striped.tags-table {
   .table-wrap:has(> .missing-table) { overflow: visible; }
   table.striped.missing-table {
     &, tbody { display: block; }
-    thead, .missing-tags { display: none; }
+    thead, .missing-tags, .missing-reason { display: none; }
     tr {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "post rating" "file posted" "status status";
+      grid-template-areas: "post posted" "file file" "status rating";
       align-items: center;
       gap: 0.3rem 1rem;
       margin: 0 0 0.5rem;
@@ -455,7 +459,7 @@ div#c-tags div#a-index table.striped.tags-table {
     td { display: block; min-width: 0; width: auto; padding: 0; border: 0; text-align: left; white-space: normal; }
     td:nth-child(-n + 4) { white-space: normal; }
     td[data-field="post"] { grid-area: post; font-weight: bold; }
-    td[data-field="rating"] { grid-area: rating; justify-self: end; }
+    td[data-field="rating"] { grid-area: rating; justify-self: end; font-weight: bold; .rating-label { display: inline; font-weight: normal; color: themed("color-text-muted"); } }
     td[data-field="file"] { grid-area: file; font-size: 0.85rem; }
     td[data-field="posted"] { grid-area: posted; justify-self: end; color: themed("color-text-muted"); font-size: 0.85rem; }
     td[data-field="status"] { grid-area: status; overflow-wrap: anywhere; }

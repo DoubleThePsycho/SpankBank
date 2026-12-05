@@ -47,7 +47,7 @@
               var rating = (PostRating)post.Rating switch { PostRating.Safe => "s", PostRating.Questionable => "q", _ => "e" };
               <tr data-id="@post.Id">
                 <td data-field="post"><a href="@SiteConfig.Url("posts/" + post.Id)" rel="nofollow noopener">#@post.Id</a>@if (post.IsDeleted) { <span class="missing-deleted" title="Deleted on @SiteConfig.Name"><svg-icon name="trash" width="14" height="14" /></span> }</td>
-                <td data-field="rating"><span class="rating-@(rating)">@rating.ToUpperInvariant()</span></td>
+                <td data-field="rating"><span class="rating-label">Rating: </span><span class="rating-@(rating)">@rating.ToUpperInvariant()</span></td>
                 <td data-field="posted">@(post.CreatedAt.Length >= 10 ? post.CreatedAt[..10] : post.CreatedAt)</td>
                 <td data-field="file">@post.Ext.ToUpperInvariant() @(post.Width is { } w && post.Height is { } h ? $"{w}x{h}" : "") <span class="muted">@MissingModel.Size(post.FileSize)</span></td>
                 <td data-field="status">
@@ -61,9 +61,9 @@
                   }
                   @if (post.ImportError is { } importError) { <span class="missing-error">Upload failed: @importError</span> }
                   else if (post.QueuedImport) { <span class="missing-queued">Your file is waiting to be filed</span> }
-                  else if (Model.ShowUnwanted) { if (post.DeletionReason is { Length: > 0 } reason) { <span class="muted">@SpankBank.Data.Downloads.DeletionReasons.PlainText(reason)</span> } }
-                  else if (post.IsLost) { <span class="muted">@post.LastError</span> }
-                  else if (post.LastError is null) { <span class="muted">Not tried yet</span> }
+                  else if (Model.ShowUnwanted) { if (post.DeletionReason is { Length: > 0 } reason) { <span class="muted missing-reason">@SpankBank.Data.Downloads.DeletionReasons.PlainText(reason)</span> } }
+                  else if (post.IsLost) { <span class="muted missing-reason">@post.LastError</span> }
+                  else if (post.LastError is null) { <span class="muted missing-reason">Not tried yet</span> }
                 </td>
                 <td class="missing-tags">@(post.TagString.Length > 120 ? post.TagString[..120] + "..." : post.TagString)</td>
               </tr>
