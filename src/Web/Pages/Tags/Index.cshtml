@@ -3,6 +3,7 @@
 @* Markup follows e621ng app/views/tags/index.html.erb (BSD-2, see THIRD-PARTY-NOTICES.md). *@
 @{
     ViewData["Title"] = "Tags";
+    var view = Model.View;
 }
 @section SecondaryNav {
   <partial name="_AreaNav" model='"tags"' />
@@ -10,7 +11,7 @@
 @section Scripts {
   <script type="module" src="~/dist/watches.js" asp-append-version="true"></script>
 }
-<div id="c-tags" class="container">
+<div id="c-tags" class="container-fluid">
   <div id="a-index">
     <partial name="_ListHeader" model='new SpankBank.Web.Services.ListHeaderModel("Tags", Model.SearchActive)' />
 
@@ -26,32 +27,37 @@
           }
         </select>
       </div>
-      <div class="input select">
-        <label for="order">Order</label>
-        <select id="order" name="order">
-          <option value="count" selected="@(Model.Order == "count")">Count</option>
-          <option value="name" selected="@(Model.Order == "name")">Name</option>
-          <option value="date" selected="@(Model.Order == "date")">Newest</option>
-        </select>
-      </div>
       <div class="input boolean"><label for="empty">Show empty?</label><input type="checkbox" id="empty" name="empty" value="1" checked="@Model.ShowEmpty"></div>
+      <input type="hidden" name="sort" value="@view.Sort"><input type="hidden" name="dir" value="@(view.Descending ? "desc" : "asc")">
     </search-dialog>
     @{
         var filters = new List<(string, string)>();
         if (!string.IsNullOrWhiteSpace(Model.Name)) filters.Add(("Name", Model.Name));
         if (Model.Category is { } categoryId) filters.Add(("Category", SpankBank.Web.Pages.Tags.IndexModel.Categories.FirstOrDefault(c => c.Id == categoryId).Name ?? categoryId.ToString()));
-        if (Model.Order != "count") filters.Add(("Order", Model.Order == "name" ? "Name" : "Newest"));
         if (Model.ShowEmpty) filters.Add(("Empty", "shown"));
     }
     <partial name="_ActiveFilters" model='new SpankBank.Web.Services.ActiveFiltersModel(filters, "/tags")' />
 
-    <table class="striped tags-table">
-      <thead><tr><th>Name</th><th class="col-num">Local</th><th class="col-num">Online</th><th class="col-link"></th></tr></thead>
+    @{ var sortKeys = new SpankBank.Web.Services.CardSortKey[] { new("id", "ID"), new("name", "Tag"), new("category", "Category"), new("local", "Local"), new("posts", "Online") }; }
+    <partial name="_CardSortBar" model="new SpankBank.Web.Services.CardSortBarModel(view, sortKeys)" />
+    <div class="table-scroll">
+    <table class="striped watches-table tags-table table-cards" data-server-sorted>
+      <thead>
+        <tr class="column-headers">
+          <th class="col-id" aria-sort="@view.AriaSort("id")"><a href="@view.SortUrl("id")">ID<span class="sort-mark">@(view.Mark("id"))</span></a></th>
+          <th aria-sort="@view.AriaSort("name")"><a href="@view.SortUrl("name")">Name<span class="sort-mark">@(view.Mark("name"))</span></a></th>
+          <th aria-sort="@view.AriaSort("category")"><a href="@view.SortUrl("category")">Category<span class="sort-mark">@(view.Mark("category"))</span></a></th>
+          <th class="col-count count-db sep" aria-sort="@view.AriaSort("posts")"><a href="@view.SortUrl("posts")" title="Posts on @SiteConfig.Name"><svg-icon name="database" width="16" height="16" /><span class="sr-only">Online</span><span class="sort-mark">@(view.Mark("posts"))</span></a></th>
+          <th class="col-count count-downloaded" aria-sort="@view.AriaSort("local")"><a href="@view.SortUrl("local")" title="Posts on this device"><svg-icon name="download" width="16" height="16" /><span class="sr-only">Local</span><span class="sort-mark">@(view.Mark("local"))</span></a></th>
+          <th class="col-link sep"></th>
+        </tr>
+      </thead>
       <tbody>
         @foreach (var tag in Model.Result.Rows)
         {
           <tr>
-            <td class="category-@tag.Category">
+            <td class="col-id">@tag.Id</td>
+            <td class="category-@tag.Category" data-field="name">
               @if (tag.Category == 1)
               {
                 <a href="/artist/@Uri.EscapeDataString(tag.Name)">?</a>
@@ -62,17 +68,19 @@
               }
               <a href="/posts?tags=@Uri.EscapeDataString(tag.Name)">@tag.Name</a>
             </td>
-            <td class="col-num">@Model.LocalCount(tag.Name).ToString("N0")</td>
-            <td class="col-num muted">@tag.PostCount.ToString("N0")</td>
-            <td class="col-link"><a href="@(SiteConfig.Url("posts?tags=" + Uri.EscapeDataString(tag.Name)))" rel="nofollow noopener">online</a></td>
+            <td class="category-@tag.Category" data-field="category">@SpankBank.Web.Services.TagCategories.Name(tag.Category)</td>
+            <td class="col-count count-db sep" title="@tag.PostCount.ToString("N0") posts on @SiteConfig.Name"><svg-icon name="database" width="16" height="16" class="cell-icon" />@SpankBank.Web.Pages.Posts.ShowModel.CountLabel(tag.PostCount)</td>
+            <td class="col-count count-downloaded" title="@Model.LocalCount(tag.Name).ToString("N0") posts on this device"><svg-icon name="download" width="16" height="16" class="cell-icon" />@SpankBank.Web.Pages.Posts.ShowModel.CountLabel(Model.LocalCount(tag.Name))</td>
+            <td class="col-link sep"><a href="@(SiteConfig.Url("posts?tags=" + Uri.EscapeDataString(tag.Name)))" rel="nofollow noopener">online</a></td>
           </tr>
         }
         @if (Model.Result.Rows.Count == 0)
         {
-          <tr><td colspan="4">No tags match.</td></tr>
+          <tr><td colspan="6">No tags match.</td></tr>
         }
       </tbody>
     </table>
+    </div>
 
     <partial name="_Paginator" model="new SpankBank.Web.Services.PagerModel(Model.PageNumber, Model.LastPage, Model.PageUrl)" />
   </div>

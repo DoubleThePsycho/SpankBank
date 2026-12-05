@@ -11,7 +11,7 @@
     h1 { margin: 0; }
 
     // [Add ...] [Search]: the same pair of buttons, in the same place, on every list page.
-    .header-actions { display: flex; gap: 0.5rem; align-items: center; }
+    .header-actions { display: flex; flex: none; gap: 0.5rem; align-items: center; .st-button { white-space: nowrap; } }
   }
 
   .watches-table tbody tr[data-open-modal] {
@@ -105,6 +105,8 @@
 
       a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       span { color: theme.color("text-muted"); font-size: 0.8rem; }
+      // "5/5 [image]": how many of the pool's pages are here, centred so it never wraps on a small card.
+      .pool-card-count { display: flex; align-items: center; justify-content: center; gap: 0.25rem; white-space: nowrap; svg { flex: none; } }
     }
 
     // Pages this device lacks: orange for some, red for all (the gallery's pill, no click)
@@ -393,22 +395,16 @@ $count-orange: #e8924a;
   .filter-chip { padding: 0.1rem 0.6rem; border-radius: 1rem; background: theme.color("section"); }
   .filter-label { color: theme.color("text-muted"); }
 }
-.search-toggle.is-active { background: theme.color("link-active"); }
 
-// The tag list: name on the left, then the local and online counts and the link, each only as wide as it needs.
-#c-tags table {
-  width: 100%;
-
-  td:first-child { white-space: nowrap; } // names such as digital_media_(artwork) stay on one line
-
-  .col-num, .col-link { width: 1%; white-space: nowrap; padding-left: 1.5rem; }
-  .col-num { text-align: right; font-variant-numeric: tabular-nums; }
-  .col-num.muted { color: theme.color("text-muted"); }
+// The tags table: the id and the "online" link stay quiet; the link column is only as wide as its word (phones draw cards instead).
+div#c-tags table.tags-table {
+  td.col-id { color: theme.color("text-muted"); }
 }
-
-// e621's tag table put the count first and right-aligns its first column; here the name is first.
-div#c-tags div#a-index table.striped.tags-table {
-  th:nth-child(1), td:nth-child(1) { text-align: left; }
+@media (min-width: 40.0625rem) {
+  div#c-tags table.tags-table {
+    td.col-link { width: 1%; white-space: nowrap; text-align: right; padding-left: 1rem; padding-right: 0.75rem; }
+    td[data-field="name"] { white-space: nowrap; } // names such as digital_media_(artwork) stay on one line
+  }
 }
 
 // The missing posts page (/artist/<name>/missing): lost and pending tabs, the upload box and the list.
@@ -583,6 +579,20 @@ button.index-sort-link { background: none; border: 0; font: inherit; color: them
       td.col-id { grid-area: id; }
       td.col-num { grid-area: posts; }
       td[data-field="aliases"] { grid-area: aliases; color: theme.color("text-muted"); font-size: 0.85rem; overflow-wrap: anywhere; &:empty { display: none; } }
+    }
+
+    // The tags table: name / category, id, then the two counts side by side on the left (online first) and the "online" link on the right.
+    &.tags-table tr {
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      grid-template-areas: "name name name category" "id id id id" "online local . link";
+    }
+    &.tags-table {
+      td[data-field="name"] { grid-area: name; }
+      td[data-field="category"] { grid-area: category; justify-self: end; font-size: 0.85rem; }
+      td.col-id { grid-area: id; }
+      td.col-link { grid-area: link; justify-self: end; }
+      td.count-downloaded { grid-area: local; }
+      td.count-db { grid-area: online; }
     }
 
     // The online pools table: name / Local pill, id and type, post count.

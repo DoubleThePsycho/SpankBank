@@ -3,8 +3,8 @@
 @using SpankBank.Web.Services
 @* Follows e621ng app/views/pools/gallery.html.erb (BSD-2, see THIRD-PARTY-NOTICES.md). *@
 @{
-    ViewData["Title"] = (Model.IsLocal ? "Local" : "Online") + " pool gallery";
-    ViewData["PoolList"] = new PoolListFrame(Model.IsLocal ? PoolScope.Local : PoolScope.Online, Model.IsLocal ? "Local pool gallery" : "Online pool gallery",
+    ViewData["Title"] = (Model.IsLocal ? "Local" : "Online") + " gallery";
+    ViewData["PoolList"] = new PoolListFrame(Model.IsLocal ? PoolScope.Local : PoolScope.Online, Model.IsLocal ? "Local gallery" : "Online gallery",
         Model.Query, Model.Message, Model.Error, DisabledCount: Model.DisabledCount, PageId: "gallery");
     Layout = "_PoolListLayout";
 }
@@ -29,7 +29,8 @@
       </a>
       <div class="pool-card-title">
         <a href="/pool/@card.Id">@card.Name</a>
-        <span>@card.Caption</span>
+        @if (card.CaptionTitle is not null) { <span class="pool-card-count" title="@card.CaptionTitle">@card.Caption <svg-icon name="image" width="14" height="14" /></span> }
+        else { <span>@card.Caption</span> }
       </div>
     </article>
   }
