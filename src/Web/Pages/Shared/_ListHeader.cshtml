@@ -1,6 +1,6 @@
 @model SpankBank.Web.Services.ListHeaderModel
 @* The same header on every list page (artists, pools, galleries, tags): title on the left, [Add ...] [Search] on the right.
-   The Search button folds the page's #searchform open; the form is open while a search is active. *@
+   The Search button opens the page's search dialog (<search-dialog>, id modal-search). *@
 <div class="watches-header">
   <h1>@Model.Title</h1>
   <div class="header-actions">
@@ -10,7 +10,7 @@
     }
     @if (Model.HasSearch)
     {
-      <button type="button" class="st-button search-toggle" data-toggle="searchform" aria-controls="searchform" aria-expanded="@(Model.SearchActive ? "true" : "false")">Search</button>
+      <button type="button" class="st-button search-toggle@(Model.SearchActive ? " is-active" : "")" data-open-modal="modal-search">Search</button>
     }
   </div>
 </div>

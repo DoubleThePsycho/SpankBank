@@ -1,0 +1,13 @@
+@model SpankBank.Web.Services.ActiveFiltersModel
+@* "Filtered by" line of the list pages: what the search dialog was filled in with, and a way back to the whole list. *@
+@if (Model.Items.Count > 0)
+{
+  <p class="active-filters">
+    <span class="active-filters-title">Filtered by</span>
+    @foreach (var (label, value) in Model.Items)
+    {
+      <span class="filter-chip"><span class="filter-label">@label</span> @value</span>
+    }
+    <a href="@Model.ClearUrl" class="filter-clear">Clear</a>
+  </p>
+}

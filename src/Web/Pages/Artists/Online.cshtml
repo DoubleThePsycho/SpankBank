@@ -16,14 +16,17 @@
     @* The search form is folded away until the Search button is pressed; it is open while a search is active. *@
     <partial name="_ListHeader" model='new SpankBank.Web.Services.ListHeaderModel("Online artists", Model.SearchActive)' />
 
-    <div class="search-dropdown" id="searchform" hidden="@(!Model.SearchActive)">
-      <form method="get" action="/artists/online" class="simple_form inline-form">
-        <div class="input string"><label for="name">Name</label><input type="text" id="name" name="name" value="@Model.Name" data-autocomplete="artist-tag" autocomplete="off"><p class="hint">Use * for wildcard</p></div>
-        <div class="input boolean"><label for="empty">Show empty?</label><input type="checkbox" id="empty" name="empty" value="1" checked="@Model.ShowEmpty"></div>
-        <input type="hidden" name="sort" value="@view.Sort"><input type="hidden" name="dir" value="@(view.Descending ? "desc" : "asc")">
-        <input type="submit" value="Search" class="st-button">
-      </form>
-    </div>
+    <search-dialog action="/artists/online">
+      <div class="input string"><label for="name">Name</label><input type="text" id="name" name="name" value="@Model.Name" data-autocomplete="artist-tag" autocomplete="off"><p class="hint">Use * for wildcard</p></div>
+      <div class="input boolean"><label for="empty">Show empty?</label><input type="checkbox" id="empty" name="empty" value="1" checked="@Model.ShowEmpty"></div>
+      <input type="hidden" name="sort" value="@view.Sort"><input type="hidden" name="dir" value="@(view.Descending ? "desc" : "asc")">
+    </search-dialog>
+    @{
+        var filters = new List<(string, string)>();
+        if (!string.IsNullOrWhiteSpace(Model.Name)) filters.Add(("Name", Model.Name));
+        if (Model.ShowEmpty) filters.Add(("Empty", "shown"));
+    }
+    <partial name="_ActiveFilters" model='new SpankBank.Web.Services.ActiveFiltersModel(filters, "/artists/online")' />
 
     @{ var sortKeys = new SpankBank.Web.Services.CardSortKey[] { new("id", "ID"), new("name", "Artist"), new("posts", "Posts") }; }
     <partial name="_CardSortBar" model="new SpankBank.Web.Services.CardSortBarModel(view, sortKeys)" />
