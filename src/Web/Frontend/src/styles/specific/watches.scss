@@ -379,16 +379,19 @@ $count-orange: #e8924a;
 // The "Watched" column of the online list: only as wide as its pill.
 .online-artists-table .col-status { min-width: 0; width: 1%; padding-left: 1rem; padding-right: 1rem; .status-pill { min-width: 3rem; } }
 
-// The folded search form of the online artists list (a dropdown like e621ng's), opened by the header's Search button.
-.search-dropdown {
-  margin-bottom: 0.75rem;
-  padding: 0.75rem;
-  background: themed("color-section");
-  @include st-radius;
-
-  &[hidden] { display: none; }
-  form { margin: 0; }
+// "Filtered by ..." under a list header: the search dialog's current values as chips, and a way back to the whole list.
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  .active-filters-title { color: themed("color-text-muted"); }
+  .filter-chip { padding: 0.1rem 0.6rem; border-radius: 1rem; background: themed("color-section"); }
+  .filter-label { color: themed("color-text-muted"); }
 }
+.search-toggle.is-active { background: themed("color-link-active"); }
 
 // The tag list: name on the left, then the local and online counts and the link, each only as wide as it needs.
 #c-tags table {
@@ -636,18 +639,6 @@ button.index-sort-link { background: none; border: 0; font: inherit; color: them
       }
     }
 
-    // The suggested pools: the share sits on the id's line.
     tr.is-off td:not(.col-status) { opacity: 0.55; }
   }
-
-  // The search form (a table on a desktop) stacks on a phone: label over field, fields as wide as the card.
-  .search-dropdown .inline-form {
-    display: block;
-    > div.input { display: block; line-height: 1.5; margin-bottom: 0.5rem; }
-    > div.input label { display: block; text-align: left; }
-    > div.input label, > div.input input, > div.input select { padding-right: 0; }
-    > div.input input[type="text"], > div.input select { box-sizing: border-box; display: block; width: 100%; max-width: 100%; }
-  }
-  // beats body.resp form.simple_form's 90% wide fields
-  body.resp .search-dropdown form.simple_form.inline-form div.input input[type="text"] { width: 100%; max-width: 100%; }
 }

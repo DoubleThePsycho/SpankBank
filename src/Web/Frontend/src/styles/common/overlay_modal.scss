@@ -92,4 +92,12 @@
     max-width: none;
     padding: 0.15rem 0.5rem;
   }
+  select {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    padding: 0.15rem 0.5rem;
+  }
+  // a tick box sits beside its label (the search dialogs' "Show empty?")
+  &.boolean { display: flex; align-items: center; gap: 0.5rem; label { margin: 0; } input { order: -1; } }
 }
