@@ -27,21 +27,13 @@
 }
 @if (view is not null)
 {
-  @* Phones have no column headers (each row is a card), so the sorting moves into this row of links, as in e621ng's index lists
-     (index_sort_helper.rb, common/index_list.scss): a click sorts by the column, a click on the sorted column reverses it. *@
-  var keys = new List<(string Key, string Label)> { ("id", "ID"), ("name", "Pool") };
-  if (Model.ShowArtist) keys.Add(("artist", "Artist"));
-  keys.AddRange([("type", "Type"), ("pages", "Export"), ("local", "Here"), ("status", "Status")]);
-  <div class="table-sort-bar index-list-header" role="group" aria-label="Sort by">
-    @foreach (var (key, label) in keys)
-    {
-      var sorted = view.Sort == key;
-      <a class="index-sort-link" href="@view.SortUrl(key)" aria-current="@(sorted ? "true" : null)" aria-label="@(sorted ? $"{label}, sorted {(view.Descending ? "descending" : "ascending")}" : null)"><span class="sort-label">@label</span><span class="sort-mark" aria-hidden="true">@view.Mark(key)</span></a>
-    }
-  </div>
+  var keys = new List<SpankBank.Web.Services.CardSortKey> { new("id", "ID"), new("name", "Name") };
+  if (Model.ShowArtist) keys.Add(new("artist", "Artist"));
+  keys.AddRange([new("type", "Type"), new("pages", "Export"), new("local", "Here"), new("status", "Status")]);
+  <partial name="_CardSortBar" model="new SpankBank.Web.Services.CardSortBarModel(view, keys)" />
 }
 <div class="table-scroll">
-  <table class="striped watches-table pools-table table-cards" @(view is null ? null : "data-server-sorted")>
+  <table class="striped watches-table pools-table local-pools-table table-cards" @(view is null ? null : "data-server-sorted")>
     <thead>
       <tr class="group-headers">
         <th colspan="@lead" class="group-blank"></th>
@@ -49,7 +41,7 @@
         <th colspan="@trail" class="group-blank sep"></th>
       </tr>
       <tr class="column-headers">
-        @{ await Head("id", "ID", "col-id"); await Head("name", "Pool"); }
+        @{ await Head("id", "ID", "col-id"); await Head("name", "Name"); }
         @if (Model.ShowArtist) { await Head("artist", "Artist"); }
         @{
             await Head("type", "Type");

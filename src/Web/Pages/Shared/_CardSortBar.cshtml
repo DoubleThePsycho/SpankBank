@@ -1,0 +1,24 @@
+@model SpankBank.Web.Services.CardSortBarModel
+@* Phones have no column headers (each row is a card), so the sorting moves into these links, as in e621ng's index lists
+   (index_sort_helper.rb, common/index_list.scss): a click sorts by the column, a click on the sorted column reverses it.
+   Text links share one justified line; icon links get a line of their own. *@
+@{
+    var view = Model.View;
+    async Task Links(IEnumerable<SpankBank.Web.Services.CardSortKey> keys)
+    {
+        <div class="table-sort-bar index-list-header" role="group" aria-label="Sort by">
+          @foreach (var k in keys)
+          {
+            var sorted = view.Sort == k.Key;
+            var dir = view.Descending ? "descending" : "ascending";
+            <a class="index-sort-link" href="@view.SortUrl(k.Key)" title="@k.Title" aria-current="@(sorted ? "true" : null)" aria-label="@(sorted ? $"{k.Label}, sorted {dir}" : null)">
+              @if (k.Icon is null) { <span class="sort-label">@k.Label</span> }
+              else { <svg-icon name="@k.Icon" width="16" height="16" /><span class="sr-only">@k.Label</span> }
+              <span class="sort-mark" aria-hidden="true">@view.Mark(k.Key)</span>
+            </a>
+          }
+        </div>
+    }
+}
+@{ await Links(Model.Keys.Where(k => k.Icon is null)); }
+@if (Model.Keys.Any(k => k.Icon is not null)) { await Links(Model.Keys.Where(k => k.Icon is not null)); }
