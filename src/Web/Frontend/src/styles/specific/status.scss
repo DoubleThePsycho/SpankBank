@@ -18,7 +18,37 @@
     h2 { margin: 0 0 0.5rem; font-size: 1.5rem; }
   }
 
-  .status-actions { margin: 0 0 1rem; }
+  .watches-header form { margin: 0; }
+
+  // The facts table: labels left-aligned and on one line, the value takes the rest.
+  .status-facts {
+    th { text-align: left; white-space: nowrap; width: 1%; padding-right: 2rem; }
+    td { text-align: left; }
+    .result-lines { list-style: none; margin: 0; padding: 0; display: inline-block; vertical-align: top; }
+  }
+
+  // Recent imports: first columns left-aligned and unbroken on a desktop; the result takes the remaining width.
+  .imports-table {
+    th, td { text-align: left; }
+    th.col-num, td.col-num { text-align: right; }
+    td[data-field="type"], td[data-field="file"], td[data-field="started"], td[data-field="rows"] { white-space: nowrap; }
+    td[data-field="file"] { font-family: monospace; font-size: 0.9em; }
+    td.result-ok { color: $count-green; }
+    td.result-failed { color: $count-red; }
+  }
+
+  .info-button {
+    display: inline-flex;
+    vertical-align: middle;
+    margin-left: 0.35rem;
+    padding: 0.1rem;
+    border: 0;
+    background: none;
+    color: themed("color-link");
+    cursor: pointer;
+    &:hover { color: themed("color-link-hover"); }
+  }
+  code.checksum { display: block; overflow-wrap: anywhere; user-select: all; font-size: 0.85rem; }
 
   .status-hint, .status-idle { margin: 0 0 0.75rem; color: themed("color-text-muted"); }
   .status-result { margin: 0.75rem 0 0; }
@@ -116,6 +146,23 @@
 }
 
 @media (max-width: 40rem) {
+  #c-status .status-facts {
+    &, tbody { display: block; }
+    tr { display: block; padding: 0.4rem 0.75rem; }
+    th, td { display: block; width: auto; padding: 0; border: 0; }
+    th { font-size: 0.8rem; color: themed("color-text-muted"); }
+  }
+  #c-status .imports-table tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "type result" "file file" "started rows";
+  }
+  #c-status .imports-table {
+    td[data-field="type"] { grid-area: type; font-weight: bold; }
+    td[data-field="result"] { grid-area: result; justify-self: end; text-align: right; }
+    td[data-field="file"] { grid-area: file; overflow-wrap: anywhere; white-space: normal; }
+    td[data-field="started"] { grid-area: started; color: themed("color-text-muted"); font-size: 0.85rem; }
+    td[data-field="rows"] { grid-area: rows; justify-self: end; font-size: 0.85rem; }
+  }
   #c-status .status-files li { flex-wrap: wrap; .name { flex-basis: 100%; } .size { flex: 1; text-align: left; } }
 }
 
