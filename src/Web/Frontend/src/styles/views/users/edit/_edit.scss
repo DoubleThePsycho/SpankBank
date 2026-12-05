@@ -22,8 +22,12 @@
   }
 
   // Fix for e621ng #2573.
+  // Same look as the watch filters on the artist page (monospace at the browser's own size, small padding)
   #settings-blacklist textarea {
     resize: vertical;
+    font-size: 0.83rem;
+    padding: 1px 2px;
+    border-radius: 2px;
   }
 
 
@@ -173,11 +177,15 @@
       margin-left: 0.25em;
       font-size: 0.85rem;
 
-      label { font-weight: normal; }
+      // forms.scss sets labels to nowrap; a long setting name has to wrap inside its column
+      label { font-weight: normal; white-space: normal; }
     }
 
     settings-body {
       grid-area: body;
+
+      // Same look as the watch filters: monospace, full width
+      textarea { width: 100%; box-sizing: border-box; font-family: monospace; resize: vertical; }
     }
 
     settings-hint {
@@ -189,7 +197,9 @@
 
     &.inline {
       grid-template-areas: "head body" "hint hint";
-      grid-template-columns: 2fr 1fr;
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      settings-hint { margin-left: 0.25em; } // lines up with the setting name
 
       settings-body { justify-self: end; }
     }
@@ -211,7 +221,6 @@
 
     button[type="submit"] {
       background: themed("color-tag-artist");
-      color: inherit;
       font-size: 1.25rem;
       padding: 0.25rem 1rem;
       margin: 0.5rem;
@@ -249,12 +258,21 @@
     .settings-nav-list { display: flex; }
     .settings-nav-select { display: none; }
 
+    // minmax(0, ...) so a long setting name wraps instead of pushing the value and hint to the right;
+    // a switch keeps its hint under the whole row instead of squeezing it into a narrow middle column.
     settings-entry {
       grid-template-areas: "head body" ". hint";
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       &.inline {
         grid-template-areas: "head hint body";
         grid-template-columns: 8fr 7fr 1fr;
+        settings-hint { margin-left: 0; }
+      }
+      // a long hint goes under the whole row instead of squeezing into the middle column
+      &.inline.long-hint {
+        grid-template-areas: "head body" "hint hint";
+        grid-template-columns: minmax(0, 1fr) auto;
+        settings-hint { margin-left: 0.25em; }
       }
       &.bigtext {
         grid-template-columns: 1fr;
