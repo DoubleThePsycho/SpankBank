@@ -437,7 +437,29 @@ div#c-tags div#a-index table.striped.tags-table {
   .muted { color: themed("color-text-muted"); }
 }
 @include window-smaller-than(40rem) {
-  .missing-table { thead { display: none; } .missing-tags { display: none; } }
+  // Each row is a card: post and rating, file and date, then the status with its reason. The tags stay off a phone.
+  .table-wrap:has(> .missing-table) { overflow: visible; }
+  .missing-table {
+    &, tbody { display: block; }
+    thead, .missing-tags { display: none; }
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "post rating" "file posted" "status status";
+      align-items: center;
+      gap: 0.3rem 1rem;
+      margin: 0 0 0.5rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 0.25rem;
+    }
+    td { display: block; min-width: 0; width: auto; padding: 0; border: 0; text-align: left; white-space: normal; }
+    td:nth-child(-n + 4) { white-space: normal; }
+    td[data-field="post"] { grid-area: post; font-weight: bold; }
+    td[data-field="rating"] { grid-area: rating; justify-self: end; }
+    td[data-field="file"] { grid-area: file; font-size: 0.85rem; }
+    td[data-field="posted"] { grid-area: posted; justify-self: end; color: themed("color-text-muted"); font-size: 0.85rem; }
+    td[data-field="status"] { grid-area: status; overflow-wrap: anywhere; }
+  }
 }
 
 #a-missing {
