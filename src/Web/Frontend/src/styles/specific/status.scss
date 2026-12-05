@@ -51,7 +51,7 @@
   }
   // wide enough for a whole checksum (64 characters) on a line
   #modal-checksum .st-overlay-wrapper { width: 40rem; max-width: calc(100% - 1rem); }
-  code.checksum { display: block; overflow-wrap: anywhere; user-select: all; font-size: 0.85rem; @media (max-width: 40rem) { font-size: 0.62rem; } }
+  code.checksum { display: block; overflow-wrap: anywhere; user-select: all; font-size: 0.85rem; @media (max-width: 40rem) { font-size: 0.55rem; } }
 
   .status-hint, .status-idle { margin: 0 0 0.75rem; color: themed("color-text-muted"); }
   .status-result { margin: 0.75rem 0 0; }
