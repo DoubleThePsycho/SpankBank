@@ -518,5 +518,8 @@ div#c-tags div#a-index table.striped.tags-table {
     > div.input label { display: block; text-align: left; }
     > div.input label, > div.input input, > div.input select { padding-right: 0; }
     > div.input input[type="text"], > div.input select { box-sizing: border-box; display: block; width: 100%; max-width: 100%; }
+    > div.input .hint { max-width: none; }
   }
+  // beats body.resp form.simple_form's 90% wide fields
+  body.resp .search-dropdown form.simple_form.inline-form div.input input[type="text"] { width: 100%; max-width: 100%; }
 }
