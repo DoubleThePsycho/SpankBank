@@ -25,8 +25,23 @@
         </th>
     }
 }
+@if (view is not null)
+{
+  @* Phones have no column headers (each row is a card), so the sorting moves into this row of links, as in e621ng's index lists
+     (index_sort_helper.rb, common/index_list.scss): a click sorts by the column, a click on the sorted column reverses it. *@
+  var keys = new List<(string Key, string Label)> { ("id", "ID"), ("name", "Pool") };
+  if (Model.ShowArtist) keys.Add(("artist", "Artist"));
+  keys.AddRange([("type", "Type"), ("pages", "Export"), ("local", "Here"), ("status", "Status")]);
+  <div class="table-sort-bar index-list-header" role="group" aria-label="Sort by">
+    @foreach (var (key, label) in keys)
+    {
+      var sorted = view.Sort == key;
+      <a class="index-sort-link" href="@view.SortUrl(key)" aria-current="@(sorted ? "true" : null)" aria-label="@(sorted ? $"{label}, sorted {(view.Descending ? "descending" : "ascending")}" : null)"><span class="sort-label">@label</span><span class="sort-mark" aria-hidden="true">@view.Mark(key)</span></a>
+    }
+  </div>
+}
 <div class="table-scroll">
-  <table class="striped watches-table pools-table" @(view is null ? null : "data-server-sorted")>
+  <table class="striped watches-table pools-table table-cards" @(view is null ? null : "data-server-sorted")>
     <thead>
       <tr class="group-headers">
         <th colspan="@lead" class="group-blank"></th>
@@ -52,9 +67,13 @@
         <tr class="@(pool.Enabled ? null : "is-off")" data-href="/pool/@pool.SourceValue" data-modal="modal-@pool.Id" tabindex="0">
           <td class="col-id" data-field="id">@pool.SourceValue</td>
           <td data-field="name"><a href="/pool/@pool.SourceValue">@pool.DisplayName</a>@if (pool.Pool is null) { <span class="watch-origin"> (not in the export yet)</span> }</td>
-          @if (Model.ShowArtist) { <td data-field="artist">@(SpankBank.Web.Pages.Pools.LocalModel.OriginArtist(pool.Origin) ?? "-")</td> }
+          @if (Model.ShowArtist)
+          {
+            var artistName = SpankBank.Web.Pages.Pools.LocalModel.OriginArtist(pool.Origin);
+            <td data-field="artist">@if (artistName is null) { <text>-</text> } else { <a href="/artist/@Uri.EscapeDataString(artistName)" class="tag-type-1">@artistName</a> }</td>
+          }
           <td data-field="type">@(pool.Pool?.Category ?? "-")</td>
-          <td class="col-count count-db sep">@(pool.Pool is null ? "-" : item.PagesInExport.ToString("N0"))</td>
+          <td class="col-count count-db sep" title="Pages in the @SiteConfig.Name export"><svg-icon name="database" width="16" height="16" class="cell-icon" />@(pool.Pool is null ? "-" : item.PagesInExport.ToString("N0"))</td>
           @{
               // Pages this device lacks: orange when some are missing, red when none is here (red and struck-through when nothing is left to fetch).
               var missing = pool.Pool is null ? 0 : item.Stats.MissingOf(item.PagesInExport);
@@ -62,7 +81,7 @@
               var pagesTitle = missing == 0 ? null : item.Stats.IsStuck(item.PagesInExport) ? $"No page is here and none is left to fetch: all {missing:N0} are lost or unwanted"
                   : item.Stats.Local == 0 ? $"No page is here yet ({missing:N0} missing)" : $"{missing:N0} page{(missing == 1 ? " is" : "s are")} not on this device";
           }
-          <td class="col-count count-downloaded@pagesClass" title="@pagesTitle">@item.Stats.Local.ToString("N0")</td>
+          <td class="col-count count-downloaded@(pagesClass)" title="@(pagesTitle ?? "Pages on this device")"><svg-icon name="download" width="16" height="16" class="cell-icon" />@item.Stats.Local.ToString("N0")</td>
           <td class="col-status sep watch-row-actions" data-sort="@(pool.Enabled ? "Enabled" : "Disabled")">
             <form method="post" action="@Model.ToggleAction" asp-antiforgery="true" data-pill-toggle>
               <input type="hidden" name="id" value="@pool.Id"><input type="hidden" name="enabled" value="@((!pool.Enabled).ToString().ToLowerInvariant())"><input type="hidden" name="returnUrl" value="@view?.Current">

@@ -446,3 +446,93 @@ div#c-tags div#a-index table.striped.tags-table {
   .count-unwanted { color: themed("color-text-muted"); }
   svg { vertical-align: middle; }
 }
+
+// A table drawn as cards on a phone: every row becomes a small card (name and status on top, the facts below), the column
+// headers go and the sorting moves to the sort bar above the table. From 40rem up it is the ordinary table. The cells are
+// found by the classes and data-fields of the pools table.
+.table-sort-bar { display: none; }
+
+// Sort links above a card list, from e621ng's common/index_list.scss (pull request 2632): "Sort by" and one link per column,
+// the sorted one bold with its caret in a fixed-width slot.
+.index-list-header {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+}
+.index-list-sort-by { font-size: 0.85rem; color: themed("color-text-muted"); }
+.index-sort-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.25rem 0;
+  &:hover { text-decoration: none; }
+  &:hover .sort-label { text-decoration: underline; }
+  &[aria-current] { font-weight: bold; }
+  .sort-mark { display: inline-block; width: 1em; font-size: 0.75em; text-align: center; }
+}
+.cell-icon { display: none; }
+
+@media (max-width: 40rem) {
+  // One line: the links are spread across the full width (justified), with no "Sort by" caption.
+  .table-sort-bar.index-list-header { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0 0.25rem; margin: 0 0 0.5rem; }
+
+  .table-scroll:has(> table.table-cards) { overflow: visible; }
+
+  table.watches-table.table-cards {
+    &, tbody { display: block; }
+    thead { display: none; }
+
+    tr {
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "name name name status"
+        "artist artist artist type"
+        "id id id id"
+        "exported local . edit";
+      align-items: center;
+      gap: 0.3rem 1rem;
+      margin: 0 0 0.5rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 0.25rem;
+    }
+
+    td {
+      display: block;
+      min-width: 0;
+      width: auto;
+      padding: 0;
+      border: 0;
+      text-align: left;
+      white-space: normal;
+    }
+
+    // The pill stays at the top however long the title is; the type and Edit sit on the right of their lines.
+    td[data-field="name"] { grid-area: name; font-weight: bold; overflow-wrap: anywhere; align-self: start; }
+    td.col-status { grid-area: status; justify-self: end; align-self: start; min-width: 0; }
+    td[data-field="artist"] { grid-area: artist; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    td[data-field="type"] { grid-area: type; justify-self: end; color: themed("color-text-muted"); font-size: 0.85rem; }
+    td.col-id { grid-area: id; color: themed("color-text-muted"); font-size: 0.85rem; &::before { content: "#"; } }
+    td.col-auto { grid-area: edit; justify-self: end; }
+    td.count-db { grid-area: exported; }
+    td.count-downloaded { grid-area: local; }
+    // The counts carry their icon (the column headers' icons) and colour.
+    td.count-db, td.count-downloaded { display: flex; align-items: center; gap: 0.3rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+    td.count-db .cell-icon, td.count-downloaded .cell-icon { display: inline-block; flex: none; }
+    td.count-db { color: themed("color-text"); }
+
+    tr.is-off td:not(.col-status) { opacity: 0.55; }
+  }
+
+  // The search form (a table on a desktop) stacks on a phone: label over field, fields as wide as the card.
+  .search-dropdown .inline-form {
+    display: block;
+    > div.input { display: block; line-height: 1.5; margin-bottom: 0.5rem; }
+    > div.input label { display: block; text-align: left; }
+    > div.input label, > div.input input, > div.input select { padding-right: 0; }
+    > div.input input[type="text"], > div.input select { box-sizing: border-box; display: block; width: 100%; max-width: 100%; }
+    > div.input .hint { max-width: none; }
+  }
+  // beats body.resp form.simple_form's 90% wide fields
+  body.resp .search-dropdown form.simple_form.inline-form div.input input[type="text"] { width: 100%; max-width: 100%; }
+}
