@@ -473,7 +473,8 @@ div#c-tags div#a-index table.striped.tags-table {
 .cell-icon { display: none; }
 
 @media (max-width: 40rem) {
-  .table-sort-bar { display: flex; margin: 0 0 0.5rem; }
+  // One line: the links are spread across the full width (justified), with no "Sort by" caption.
+  .table-sort-bar.index-list-header { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0 0.25rem; margin: 0 0 0.5rem; }
 
   .table-scroll:has(> table.table-cards) { overflow: visible; }
 

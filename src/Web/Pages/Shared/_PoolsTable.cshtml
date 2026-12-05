@@ -32,8 +32,7 @@
   var keys = new List<(string Key, string Label)> { ("id", "ID"), ("name", "Pool") };
   if (Model.ShowArtist) keys.Add(("artist", "Artist"));
   keys.AddRange([("type", "Type"), ("pages", "Export"), ("local", "Here"), ("status", "Status")]);
-  <div class="table-sort-bar index-list-header">
-    <span class="index-list-sort-by">Sort by</span>
+  <div class="table-sort-bar index-list-header" role="group" aria-label="Sort by">
     @foreach (var (key, label) in keys)
     {
       var sorted = view.Sort == key;
