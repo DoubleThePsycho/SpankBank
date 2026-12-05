@@ -1,7 +1,7 @@
 // /posts/upload: adding posts that are not on the site. The idea follows e621ng's uploader; the styles are ours.
 .upload-page {
 
-  .hint { max-width: none; color: themed("color-text-muted"); }
+  .hint { color: themed("color-text-muted"); }
   .input { margin: 0 0 0.75rem; }
   label { font-weight: bold; }
   textarea, input[type="text"], select { box-sizing: border-box; font-family: inherit; font-size: 1rem; }
