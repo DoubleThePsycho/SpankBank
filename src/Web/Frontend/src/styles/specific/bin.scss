@@ -37,7 +37,7 @@ article.thumbnail .thm-duration {
   background-color: theme.color("section");
   color: theme.color("text");
 
-  @include st-radius-left;
+  border-radius: 0.25rem 0 0 0.25rem;
 }
 article.thumbnail.no-type-badges .thm-duration { display: none; }
 

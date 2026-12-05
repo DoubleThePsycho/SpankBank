@@ -31,7 +31,7 @@
     overflow: hidden;
     cursor: pointer;
     border: 2px dashed theme.color("text-muted");
-    @include st-radius;
+    border-radius: 0.25rem;
     &:hover, &[data-dragging="true"] { background: theme.color("section"); }
     input[type="file"] { display: none; }
     code { font-size: 0.9em; }
@@ -79,7 +79,7 @@
       color: theme.color("text");
       font: inherit;
       cursor: pointer;
-      @include st-radius;
+      border-radius: 0.25rem;
       &[hidden] { display: none; }
       &:hover { border-color: theme.color("link"); }
       &.is-active { border-color: theme.color("link"); color: theme.color("link"); font-weight: bold; }
@@ -144,7 +144,7 @@
     padding: 0.5rem 0.75rem;
     margin-bottom: 1rem;
     background: theme.color("section");
-    @include st-radius;
+    border-radius: 0.25rem;
     h2 { grid-column: 1 / -1; margin: 0 0 0.5rem; font-size: 1.1em; }
     input[type="text"] { width: 100%; }
   }
@@ -176,7 +176,7 @@
     gap: 0.75rem;
     padding: 0.6rem;
     background: theme.color("section");
-    @include st-radius;
+    border-radius: 0.25rem;
     &.is-done { opacity: 0.7; }
   }
 
@@ -209,7 +209,7 @@
     color: theme.color("text-muted");
     font-weight: bold;
     background: #0003;
-    @include st-radius-top;
+    border-radius: 0.25rem 0.25rem 0 0;
     img, video { width: 100%; height: 100%; object-fit: cover; }
   }
   body[data-st-contain="true"] .upload-thumb video { object-fit: contain; }
@@ -254,8 +254,8 @@
       color: theme.color("text");
       font: inherit;
       cursor: pointer;
-      @include st-radius;
-      img { height: 2.5rem; width: 2.5rem; object-fit: cover; @include st-radius; }
+      border-radius: 0.25rem;
+      img { height: 2.5rem; width: 2.5rem; object-fit: cover; border-radius: 0.25rem; }
       &:hover { border-color: theme.color("link"); }
       &.is-picked { border-color: theme.color("link"); color: theme.color("link"); }
     }
@@ -277,7 +277,7 @@
       align-items: center;
       gap: 0.4rem;
       color: theme.color("text-muted");
-      img { height: 2.5rem; width: auto; @include st-radius; }
+      img { height: 2.5rem; width: auto; border-radius: 0.25rem; }
       &.is-error { color: #e0605e; }
     }
   }
@@ -309,7 +309,7 @@
     margin: 0 0 0.75rem;
     padding: 0.5rem 0.75rem;
     background: theme.color("section");
-    @include st-radius;
+    border-radius: 0.25rem;
     .st-button:disabled { opacity: 0.4; cursor: not-allowed; }
   }
 

@@ -50,7 +50,7 @@ div#c-favorites {
     font: inherit;
     color: inherit;
     cursor: pointer;
-    @include st-radius-top;
+    border-radius: 0.25rem 0.25rem 0 0;
   }
 
   // Mirrors post_thumbnail_component.scss's grid-context override for a.thm-link.
@@ -224,7 +224,7 @@ div#c-favorites {
   flex-flow: column;
   overflow: hidden;
   background: #0003;
-  @include st-radius;
+  border-radius: 0.25rem;
 
   .favorite-folder-drag-ghost-icon {
     flex: 1 1 auto;
