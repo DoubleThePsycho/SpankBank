@@ -6,3 +6,6 @@
 .env
 /data/
 media/
+
+# built inside the image, never taken from the host (different libstdc++)
+src/Native/dtext/out

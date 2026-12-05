@@ -15,6 +15,27 @@ public sealed class DownloadedPostsRepository
         _connectionString = $"Data Source={deviceDatabasePath}";
     }
 
+    /// <summary>Which of these post ids are on this device (saved and not in the bin).</summary>
+    public HashSet<long> FilterLocal(IEnumerable<long> postIds)
+    {
+        var ids = postIds.Distinct().Take(500).ToList();
+        var found = new HashSet<long>();
+        if (ids.Count == 0) return found;
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        var names = new List<string>();
+        for (var i = 0; i < ids.Count; i++)
+        {
+            names.Add("$p" + i);
+            cmd.Parameters.AddWithValue("$p" + i, ids[i]);
+        }
+        cmd.CommandText = $"SELECT Id FROM Posts WHERE {DownloadedCondition} AND Id IN ({string.Join(',', names)});";
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) found.Add(reader.GetInt64(0));
+        return found;
+    }
+
     public long CountPosts()
     {
         using var connection = new SqliteConnection(_connectionString);

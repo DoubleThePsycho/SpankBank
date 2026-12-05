@@ -70,3 +70,26 @@ SOFTWARE.
 The Flash emulator Ruffle (https://ruffle.rs, `@ruffle-rs/ruffle`) is served unmodified from `/dist/ruffle`, with its licenses (MIT or Apache-2.0) next to it.
 
 The Ruffle exporter binary in the worker image is built unmodified from Ruffle's source (tag v0.7.1, MIT or Apache-2.0; licence at `/usr/share/doc/ruffle-exporter/LICENSE.md` in the image).
+
+## e621ng dtext (DText parser)
+
+`src/Native/dtext/dtext.cpp` and `dtext.h` are the DText parser from https://github.com/e621ng/dtext (tag 2.0.7),
+compiled into a small shared library that `SpankBank.Core.Text.DText` calls. MIT licence (`dtext.gemspec`:
+authors r888888888, evazion, earlopain, sindrake).
+
+```
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
