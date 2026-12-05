@@ -22,8 +22,12 @@
   }
 
   // Fix for e621ng #2573.
+  // Same look as the watch filters on the artist page (monospace at the browser's own size, small padding)
   #settings-blacklist textarea {
     resize: vertical;
+    font-size: 0.83rem;
+    padding: 1px 2px;
+    border-radius: 2px;
   }
 
 
@@ -261,8 +265,15 @@
       grid-template-areas: "head body" ". hint";
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       &.inline {
+        grid-template-areas: "head hint body";
+        grid-template-columns: 8fr 7fr 1fr;
+        settings-hint { margin-left: 0; }
+      }
+      // a long hint goes under the whole row instead of squeezing into the middle column
+      &.inline.long-hint {
         grid-template-areas: "head body" "hint hint";
         grid-template-columns: minmax(0, 1fr) auto;
+        settings-hint { margin-left: 0.25em; }
       }
       &.bigtext {
         grid-template-columns: 1fr;

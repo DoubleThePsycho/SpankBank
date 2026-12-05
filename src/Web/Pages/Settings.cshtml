@@ -59,26 +59,26 @@
         </settings-entry>
 
         <settings-entry group="downloads" search="download downloads limit daily day maximum files">
-          <settings-head><label for="dailyLimit">Most files per day (0 = no limit)</label></settings-head>
+          <settings-head><label for="dailyLimit">Files per day</label></settings-head>
           <settings-body><input type="number" id="dailyLimit" name="dailyLimit" min="0" max="100000" value="@Model.DailyLimit" required></settings-body>
-          <settings-hint>With a limit, a new watch with thousands of posts is spread over several days (the day ends at 00:00 UTC). 0 downloads everything as fast as it can.</settings-hint>
+          <settings-hint>0 = no limit. Otherwise a big new watch is spread over several days (the day ends at 00:00 UTC).</settings-hint>
         </settings-entry>
 
         <settings-entry group="downloads" search="download downloads parallel simultaneous connections speed threads">
           <settings-head><label for="parallelism">Parallel downloads</label></settings-head>
           <settings-body><input type="number" id="parallelism" name="parallelism" min="1" max="64" value="@Model.Parallelism" required></settings-body>
-          <settings-hint>How many files are fetched at the same time (1-64). More is faster when each connection is slow, but is harder on @SpankBank.Core.SiteConfig.Name's servers. Takes effect from the next batch.</settings-hint>
+          <settings-hint>Files fetched at the same time (1-64). More is faster on slow connections but harder on @SpankBank.Core.SiteConfig.Name's servers.</settings-hint>
         </settings-entry>
 
-        <settings-entry group="downloads" class="inline" search="download deleted posts skip inferior version duplicate low effort edit trivial recover wayback">
+        <settings-entry group="downloads" class="inline long-hint" search="download deleted posts skip inferior version duplicate low effort edit trivial recover wayback">
           <settings-head><label for="skipInferiorDeleted">Skip inferior versions and low-effort edits</label></settings-head>
           <settings-body>
             <input type="checkbox" class="st-toggle" id="skipInferiorDeleted" name="skipInferiorDeleted" value="true" @(Model.SkipInferiorDeleted ? "checked" : null)>
         <label class="st-toggle" for="skipInferiorDeleted" role="switch">!</label>
         <input type="hidden" name="skipInferiorDeleted" value="false">
           </settings-body>
-          <settings-hint>For posts @SpankBank.Core.SiteConfig.Name has deleted, the deletion reason is looked up (one request for 50 posts, about one a second) and posts deleted as a &ldquo;duplicate or inferior version of another post&rdquo; or as a &ldquo;trivial or low quality edit&rdquo; are not recovered. Other deleted posts are still recovered and posts already on this device stay. Turn it off again to recover the skipped ones too.
-            @if (Model.Recognised.Inferior + Model.Recognised.LowEffortEdits > 0) { <text>Recognised so far: @Model.Recognised.Inferior.ToString("N0") inferior version(s), @Model.Recognised.LowEffortEdits.ToString("N0") low-effort edit(s).</text> }</settings-hint>
+          <settings-hint>Deleted posts that @SpankBank.Core.SiteConfig.Name calls an inferior version or a low-effort edit are not recovered (the reason is looked up first, about one request a second). Posts already on this device stay.
+            @if (Model.Recognised.Inferior + Model.Recognised.LowEffortEdits > 0) { <text>Recognised so far: @Model.Recognised.Inferior.ToString("N0") inferior, @Model.Recognised.LowEffortEdits.ToString("N0") low-effort.</text> }</settings-hint>
         </settings-entry>
       </section>
 
@@ -102,21 +102,21 @@
         </settings-entry>
 
         <settings-entry group="pools" search="pools share percent percentage limit threshold artist posts belong">
-          <settings-head><label for="poolsPercent">Add a pool when at least this share of its posts belong to the artist (%)</label></settings-head>
+          <settings-head><label for="poolsPercent">Minimum artist share (%)</label></settings-head>
           <settings-body><input type="number" id="poolsPercent" name="poolsPercent" min="1" max="100" value="@Model.PoolsPercent" required></settings-body>
-          <settings-hint>Pools below the limit are listed under Pools &rarr; Local to review. Sub-pools of a larger pool are never added automatically.</settings-hint>
+          <settings-hint>A pool is added when at least this share of its posts belong to the artist. Others wait under Pools &rarr; Local; sub-pools are never added automatically.</settings-hint>
         </settings-entry>
 
         <settings-group name="deleting">Deleting</settings-group>
 
-        <settings-entry group="deleting" class="inline" search="delete deleting mode bin rubbish trash remove posts">
+        <settings-entry group="deleting" class="inline long-hint" search="delete deleting mode bin rubbish trash remove posts">
           <settings-head><label for="deleteMode">Allow delete mode</label></settings-head>
           <settings-body>
             <input type="checkbox" class="st-toggle" id="deleteMode" name="deleteMode" value="true" @(Model.DeleteMode ? "checked" : null)>
         <label class="st-toggle" for="deleteMode" role="switch">!</label>
         <input type="hidden" name="deleteMode" value="false">
           </settings-body>
-          <settings-hint>Adds a Delete entry to the Mode menu on the posts pages and a Delete button on post pages. Deleted posts go to the <a href="/bin">rubbish bin</a>, are never downloaded again, and their files are removed for good after 30 days (or when you empty the bin).</settings-hint>
+          <settings-hint>Adds Delete to the Mode menu and post pages. Deleted posts go to the <a href="/bin">rubbish bin</a> and are removed for good after 30 days (or when you empty it); they are never downloaded again.</settings-hint>
         </settings-entry>
       </section>
 
@@ -126,11 +126,9 @@
         <settings-entry group="blacklist" class="bigtext" search="blacklist blacklisted tags posts filter hide block never download searches">
           <settings-head><label for="entries">Blacklisted searches</label></settings-head>
           <settings-body><textarea id="entries" name="entries" rows="14" data-autocomplete="tag-query" spellcheck="false" autocomplete="off" placeholder="rating:e&#10;gore -comic">@Model.Entries</textarea></settings-body>
-          <settings-hint>One search per line, written like a post search: tags, <code>-tag</code>, <code>~tag</code>, <code>*</code> wildcards, <code>rating:e</code>, <code>score:&lt;0</code>.
-            A line blocks posts that match all of it, so <code>gore -comic</code> blocks gore posts that are not comics.
-            Matching posts are never downloaded and are hidden in listings; ones you already have stay on disk (show them with <code>blacklisted:true</code>).
-            A watch can opt out with &ldquo;Ignore blacklist&rdquo;. Changes apply within a few seconds.
-            <br>Blocked now: @Model.BlockedPending.ToString("N0") waiting posts, @Model.BlockedLocal.ToString("N0") posts on this device.</settings-hint>
+          <settings-hint>One search per line, like a post search: tags, <code>-tag</code>, <code>~tag</code>, <code>*</code>, <code>rating:e</code>, <code>score:&lt;0</code>. A line blocks posts that match all of it (<code>gore -comic</code>).
+            Matching posts are never downloaded and are hidden in listings; ones you already have stay on disk (<code>blacklisted:true</code> shows them). A watch can opt out with &ldquo;Ignore blacklist&rdquo;.
+            <br>Blocked now: @Model.BlockedPending.ToString("N0") waiting, @Model.BlockedLocal.ToString("N0") on this device.</settings-hint>
         </settings-entry>
       </section>
 
