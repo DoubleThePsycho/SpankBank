@@ -370,15 +370,44 @@ public sealed class DownloadStore
         cmd.ExecuteNonQuery();
     }
 
-    /// <summary>Posts the downloader gave up on for now (or failed to fetch), newest attempt first.</summary>
+    private const string NotLost = "COALESCE(LastError, '') NOT LIKE 'Deleted on % and not found%' AND COALESCE(LastError, '') NOT LIKE 'The catalog has no file%'";
+
+    /// <summary>
+    /// Forgets the "lost" verdict of posts the export says are not deleted: older versions took a missing file for a deletion, but
+    /// a replaced post only has a new md5. Those posts are fetched again (and wait for the next export when the file is still gone).
+    /// </summary>
+    /// <returns>How many posts will be tried again.</returns>
+    public int ForgetLostThatAreLive()
+    {
+        using var connection = OpenAttached();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            DELETE FROM DownloadAttempts
+            WHERE LastError LIKE 'Deleted on % and not found%'
+              AND PostId IN (SELECT Id FROM srv.Posts WHERE IsDeleted = 0);
+            """;
+        return cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Posts that are lost for good: deleted on the site and found nowhere.</summary>
+    public int CountLost()
+    {
+        using var connection = new SqliteConnection($"Data Source={_paths.AppDatabasePath}");
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = $"SELECT COUNT(*) FROM DownloadAttempts WHERE NOT ({NotLost});";
+        return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    /// <summary>Posts the downloader failed to fetch or is waiting on (not the lost ones), newest attempt first.</summary>
     public IReadOnlyList<DownloadProblem> GetProblems(int limit)
     {
         using var connection = new SqliteConnection($"Data Source={_paths.AppDatabasePath}");
         connection.Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
+        cmd.CommandText = $"""
             SELECT PostId, Attempts, LastAttemptAt, NextAttemptAt, LastError
-            FROM DownloadAttempts ORDER BY LastAttemptAt DESC LIMIT $limit;
+            FROM DownloadAttempts WHERE {NotLost} ORDER BY LastAttemptAt DESC LIMIT $limit;
             """;
         cmd.Parameters.AddWithValue("$limit", limit);
         using var reader = cmd.ExecuteReader();
@@ -394,7 +423,7 @@ public sealed class DownloadStore
         using var connection = new SqliteConnection($"Data Source={_paths.AppDatabasePath}");
         connection.Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(*) FROM DownloadAttempts;";
+        cmd.CommandText = $"SELECT COUNT(*) FROM DownloadAttempts WHERE {NotLost};";
         return Convert.ToInt32(cmd.ExecuteScalar());
     }
 

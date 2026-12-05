@@ -145,24 +145,18 @@ if (section) {
 }
 
 // ---- Times and the checksum dialog -----------------------------------------------------------------
-// <time data-stamp> elements are written in UTC by the server; show them in the reader's own time ("Today 06:33").
+// <time data-stamp> elements are written in UTC by the server; show them in the reader's own time, day first: 05/12/2026 06:33.
 function localStamps (): void {
-  const now = new Date();
-  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const days = (date: Date) => Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
-  const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-  const dayName = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
-  const dayNameYear = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
-  const full = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+  const two = (n: number) => String(n).padStart(2, "0");
+  const text = (date: Date, seconds = false) =>
+    `${two(date.getDate())}/${two(date.getMonth() + 1)}/${date.getFullYear()} ${two(date.getHours())}:${two(date.getMinutes())}`
+    + (seconds ? `:${two(date.getSeconds())}` : "");
 
   document.querySelectorAll<HTMLTimeElement>("time[data-stamp]").forEach((element) => {
     const date = new Date(element.dateTime);
     if (Number.isNaN(date.getTime())) return;
-    const ago = days(date);
-    const day = ago === 0 ? "Today" : ago === 1 ? "Yesterday"
-      : (date.getFullYear() === now.getFullYear() ? dayName : dayNameYear).format(date);
-    element.textContent = `${day} ${clock.format(date)}`;
-    element.title = `${full.format(date)} (${element.title})`;
+    element.textContent = text(date);
+    element.title = `${text(date, true)} (${element.title})`;
   });
 }
 localStamps();

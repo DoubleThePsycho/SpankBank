@@ -145,6 +145,22 @@ public class DownloadStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_lost_verdict_on_a_post_the_export_calls_live_is_forgotten_and_lost_posts_stay_out_of_the_problem_list()
+    {
+        MarkDeletedInExport(1);
+        _db.Execute(_db.Paths.ServerDatabasePath, $"INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, IsDeleted) VALUES (2, '2026-01-01', '2026-01-01', '{new string('b', 32)}', 'png', 0);");
+        _store.RecordFailure(1, "Deleted on e6ai and not found at its sources or in the Wayback Machine.", TimeSpan.FromDays(30));
+        _store.RecordFailure(2, "Deleted on e6ai and not found at its sources or in the Wayback Machine.", TimeSpan.FromDays(30));
+        _store.RecordFailure(3, "Newer than the last export; waiting for the next one.", TimeSpan.FromDays(1));
+
+        Assert.Equal(1, _store.ForgetLostThatAreLive()); // post 2: lost on record, live in the export
+
+        Assert.Equal(1, _store.CountProblems()); // post 3 only: post 1 is lost, post 2 was forgotten
+        Assert.Equal([3L], _store.GetProblems(10).Select(p => p.PostId).ToArray());
+        Assert.Equal(1, _store.CountLost());
+    }
+
+    [Fact]
     public void Deleted_posts_are_left_out_while_the_archive_is_off_limits()
     {
         foreach (var id in new[] { 1, 2 })
