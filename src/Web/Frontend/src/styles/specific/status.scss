@@ -50,15 +50,16 @@
   .info-muted { color: themed("color-text-muted"); &:hover { color: themed("color-text"); } }
   .import-info { margin: 0 0 0.75rem; }
 
-  // The live activity and the stats side by side (stacked on a phone, and the stats alone when nothing is running).
+  // Stats and the file import side by side (stacked on a phone).
   .status-top {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: 1rem 1.5rem;
     align-items: flex-start;
     margin-bottom: 1rem;
-    .status-activity { flex: 2 1 28rem; margin-bottom: 0; }
-    .status-stats { flex: 1 1 18rem; h2 { margin: 0 0 0.5rem; font-size: 1.5rem; } }
+    h2 { margin: 0 0 0.5rem; font-size: 1.5rem; }
+    .status-stats { flex: 1 1 18rem; }
+    .status-add { flex: 2 1 28rem; .file-import { margin: 0; } }
   }
 
   // An activity block that has nothing to show takes no room (and no gap) at all.
