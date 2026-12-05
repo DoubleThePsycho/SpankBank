@@ -31,10 +31,25 @@ public static partial class RunResult
         return (text, mismatch);
     }
 
-    /// <summary>One entry per sentence ("Imported tags 1, pools 2. Matched 3 posts." gives two).</summary>
-    public static IReadOnlyList<string> Sentences(string text)
-        => SentenceBreak().Split(text).Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
+    /// <summary>
+    /// The refresh result on one short line. The worker now writes it that way; results stored by older versions ("... Updated the
+    /// tags of 725 local posts. Matched 389,348 posts for 4314 watches. Added 6 pools.") are shortened to match.
+    /// </summary>
+    public static string Compact(string text)
+    {
+        text = OldTagSync().Replace(text, "");
+        text = OldMatched().Replace(text, " Matched $1 posts.");
+        text = OldPoolsAdded().Replace(text, ", added $1 pools.");
+        if (!text.EndsWith('.') && text.StartsWith("Imported")) text += ".";
+        return text.Trim();
+    }
 
-    [GeneratedRegex(@"(?<=\.)\s+(?=[A-Z])")]
-    private static partial Regex SentenceBreak();
+    [GeneratedRegex(@"\s*Updated the tags of [\d,]+ local posts\.")]
+    private static partial Regex OldTagSync();
+
+    [GeneratedRegex(@"\s*Matched ([\d,]+) posts for \d+ watches\.")]
+    private static partial Regex OldMatched();
+
+    [GeneratedRegex(@"\.\s*Added (\d+) pools\.")]
+    private static partial Regex OldPoolsAdded();
 }

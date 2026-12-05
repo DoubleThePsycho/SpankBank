@@ -86,6 +86,14 @@ public sealed partial class PostFetcher : IDisposable
             }
         }
 
+        // The export says the post is not deleted, yet its file is gone: most likely the post got a replacement (a new md5) after the
+        // export was made. Nothing is lost; the next export names the new file (or marks the post deleted), so wait for it instead
+        // of calling the post lost and sending it through the archive lookups.
+        if (!post.IsDeleted)
+            return new FetchOutcome(FetchResult.Deferred,
+                "The file is gone but the post is not deleted: probably replaced after the last export. Waiting for the next export.",
+                DateTimeOffset.UtcNow.AddHours(6));
+
         onStage?.Invoke($"Not on {SiteConfig.Name}; trying its sources");
         if (await RecoverFromSourcesAsync(post, original, cancellationToken, onProgress) is { } fromSource)
             return fromSource;

@@ -54,7 +54,7 @@
         var ratingClass = letter switch { "s" => "rating-safe", "q" => "rating-questionable", _ => "rating-explicit" };
         var waiting = post.State is BinState.RestoreRequested or BinState.PurgeRequested;
         <article class="thumbnail @ratingClass" data-id="@post.PostId" data-rating="@letter">
-          <a class="thm-link" data-hover-text="ID: @post.PostId&#10;Deleted: @post.DeletedAt.ToString("yyyy-MM-dd HH:mm")&#10;Removed for good in @days day(s)">
+          <a class="thm-link" data-hover-text="ID: @post.PostId&#10;Deleted: @SpankBank.Web.Services.TimeText.Moment(post.DeletedAt)&#10;Removed for good in @days day(s)">
             <picture><img src="/bin/preview/@post.PostId" alt="post #@post.PostId" loading="lazy"></picture>
             <span class="thm-duration" title="Removed for good in @days day(s)">@(post.State is BinState.PurgeRequested ? "..." : days + "d")</span>
           </a>

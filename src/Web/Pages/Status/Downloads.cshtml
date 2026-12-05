@@ -7,19 +7,19 @@
 @section SecondaryNav {
   <partial name="_AreaNav" model='"status"' />
 }
-<div id="c-status" class="container"><div id="a-index">
-  <h1>Downloads</h1>
+<div id="c-status" class="container-fluid"><div id="a-index">
+  <div class="watches-header"><h1>Downloads</h1></div>
 
   <section id="activity" class="status-activity" aria-live="polite">
     <div class="status-offline" hidden>The worker is not reachable.</div>
     <div class="status-downloads" hidden></div>
   </section>
 
-  <table class="striped">
+  <table class="striped status-facts">
     <tbody>
-      <tr><th>Local files</th><td>@Model.LocalFiles.ToString("N0")</td></tr>
-      <tr><th>Waiting to download</th><td>@Model.Waiting.ToString("N0")@(Model.Paused ? " (downloads are paused)" : "")</td></tr>
-      <tr><th>Saved today</th><td>@Model.SavedToday.ToString("N0")@(Model.DailyLimit > 0 ? $" of {Model.DailyLimit:N0}" : " (no daily limit)") <span class="hint">(the limit and the pause switch are in <a href="/settings">Settings</a>)</span></td></tr>
+      <tr><th>Local</th><td>@Model.LocalFiles.ToString("N0")</td></tr>
+      <tr><th>Pending</th><td>@Model.Waiting.ToString("N0")@(Model.Paused ? " (downloads are paused)" : "")</td></tr>
+      <tr><th>Today</th><td>@Model.SavedToday.ToString("N0")@(Model.DailyLimit > 0 ? $" of {Model.DailyLimit:N0}" : " (no daily limit)") <span class="hint">(the limit and the pause switch are in <a href="/settings">Settings</a>)</span></td></tr>
     </tbody>
   </table>
 
@@ -30,13 +30,16 @@
         <label class="st-button"><input type="file" multiple hidden data-pick="files"> Choose files</label>
         <label class="st-button"><input type="file" multiple webkitdirectory hidden data-pick="folder"> Choose a folder</label>
       </p>
-      <p class="hint">
-        File names are matched to posts by id: <code>03469863.jpg</code>, <code>[001] 03469863.jpg</code> or <code>03469863.raw.jpg</code>.
-        Only posts @SiteConfig.Name has deleted (or that were lost) and this device does not have are taken, so files you already have, or that
-        the site still serves, are not uploaded. A file whose MD5 is the post's is filed as the original; any other is kept as your own
-        edited version (marked custom). When an id has a <code>.raw</code> file, that one is used.
-        @if (Model.SkipInferior) { <text>Posts deleted as an inferior version or a low-effort edit are skipped too (Settings &gt; Downloads); their reasons are looked up first.</text> }
-      </p>
+      <p class="hint">Name each file after its post id, e.g. <code>03469863.jpg</code>. Only posts @SiteConfig.Name has deleted that this device does not have are taken.</p>
+      <details id="import-help" class="import-help">
+        <summary>How files are matched</summary>
+        <p class="hint">
+          Names can be <code>03469863.jpg</code>, <code>[001] 03469863.jpg</code> or <code>03469863.raw.jpg</code>; when an id has a <code>.raw</code> file, that one is used.
+          Posts that were lost count as well, but files you already have, or that the site still serves, are not uploaded. A file whose MD5 is the
+          post's is filed as the original; any other is kept as your own edited version (marked custom).
+          @if (Model.SkipInferior) { <text>Posts deleted as an inferior version or a low-effort edit are skipped too (Settings &gt; Downloads); their reasons are looked up first.</text> }
+        </p>
+      </details>
     </div>
     <div class="file-import-summary" hidden></div>
     <ul class="file-import-log"></ul>
@@ -45,26 +48,30 @@
   <h2 style="margin-top: 1.5rem;">Could not be saved</h2>
   @if (Model.Problems.Count == 0)
   {
-    <p>Nothing has failed.</p>
+    <p>Nothing is waiting on a problem.</p>
   }
   else
   {
     <p class="hint">@Model.ProblemCount.ToString("N0") post@(Model.ProblemCount == 1 ? "" : "s") will be tried again later@(Model.ProblemCount > Model.Problems.Count ? $"; the newest {Model.Problems.Count} are listed" : "").</p>
-    <table class="striped">
-      <thead><tr><th>Post</th><th>Reason</th><th>Tries</th><th>Last try</th><th>Next try</th></tr></thead>
+    <table class="striped watches-table problems-table table-cards">
+      <thead><tr><th>Post</th><th>Reason</th><th class="col-num">Tries</th><th>Last try</th><th>Next try</th></tr></thead>
       <tbody>
         @foreach (var problem in Model.Problems)
         {
           <tr>
-            <td><a href="@(SiteConfig.Url("posts/" + problem.PostId))" rel="nofollow noopener">#@problem.PostId</a></td>
-            <td>@problem.Error</td>
-            <td>@problem.Attempts</td>
-            <td title="@problem.LastAttemptAt.ToString("u")">@problem.LastAttemptAt.ToString("yyyy-MM-dd HH:mm")</td>
-            <td title="@problem.NextAttemptAt.ToString("u")">@problem.NextAttemptAt.ToString("yyyy-MM-dd")</td>
+            <td data-field="post"><a href="@(SiteConfig.Url("posts/" + problem.PostId))" rel="nofollow noopener">#@problem.PostId</a></td>
+            <td data-field="reason">@(problem.Error == "The post is not in the catalog." ? "Newer than the last export; waiting for the next one." : problem.Error)</td>
+            <td class="col-num" data-field="tries">@problem.Attempts</td>
+            <td data-field="last"><stamp at="@problem.LastAttemptAt" /></td>
+            <td data-field="next"><stamp at="@problem.NextAttemptAt" /></td>
           </tr>
         }
       </tbody>
     </table>
+  }
+  @if (Model.LostCount > 0)
+  {
+    <p class="hint lost-note">@Model.LostCount.ToString("N0") more @(Model.LostCount == 1 ? "post is" : "posts are") lost: deleted on @SiteConfig.Name, and no source or archive has the file. They are not listed; each artist's missing page shows theirs.</p>
   }
 </div></div>
 <script type="module" src="~/dist/status.js" asp-append-version="true"></script>

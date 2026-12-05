@@ -48,7 +48,7 @@
               <tr data-id="@post.Id" class="@(post.ImportError is not null || post.QueuedImport ? "has-note" : null)">
                 <td data-field="post"><a href="@SiteConfig.Url("posts/" + post.Id)" rel="nofollow noopener">#@post.Id</a>@if (post.IsDeleted) { <span class="missing-deleted" title="Deleted on @SiteConfig.Name"><svg-icon name="trash" width="14" height="14" /></span> }</td>
                 <td data-field="rating"><span class="rating-label">Rating: </span><span class="rating-@(rating)">@rating.ToUpperInvariant()</span></td>
-                <td data-field="posted">@(post.CreatedAt.Length >= 10 ? post.CreatedAt[..10] : post.CreatedAt)</td>
+                <td data-field="posted">@SpankBank.Web.Services.TimeText.Day(post.CreatedAt)</td>
                 <td data-field="file">@post.Ext.ToUpperInvariant() @(post.Width is { } w && post.Height is { } h ? $"{w}x{h}" : "") <span class="muted">@MissingModel.Size(post.FileSize)</span></td>
                 <td data-field="status">
                   @if (Model.ShowUnwanted)

@@ -54,6 +54,12 @@ public sealed class DownloadService : BackgroundService
             _settings.Set(WorkerSettingsKeys.DeletionReasonsRechecked, "true");
             _logger.LogInformation("{Count:N0} deleted post(s) without a known deletion reason will be looked up again.", forgotten);
         }
+        if (_settings.Get(WorkerSettingsKeys.LivePostsRetried) != "true")
+        {
+            var live = _store.ForgetLostThatAreLive();
+            _settings.Set(WorkerSettingsKeys.LivePostsRetried, "true");
+            _logger.LogInformation("{Count:N0} post(s) marked lost are not deleted on the site (their file was replaced) and will be looked at again.", live);
+        }
         var inSession = false;
         var savedThisSession = 0;
 
@@ -204,7 +210,7 @@ public sealed class DownloadService : BackgroundService
             post = _store.GetCatalogPost(postId);
             if (post is null)
             {
-                _store.RecordFailure(postId, "The post is not in the catalog.", TimeSpan.FromDays(1));
+                _store.RecordFailure(postId, "Newer than the last export; waiting for the next one.", TimeSpan.FromDays(1));
                 _progress.FileFinished(postId, false, "", "", "missing");
                 return false;
             }
