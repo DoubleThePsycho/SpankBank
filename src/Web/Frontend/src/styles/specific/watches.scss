@@ -439,7 +439,7 @@ div#c-tags div#a-index table.striped.tags-table {
 @include window-smaller-than(40rem) {
   // Each row is a card: post and rating, file and date, then the status with its reason. The tags stay off a phone.
   .table-wrap:has(> .missing-table) { overflow: visible; }
-  .missing-table {
+  table.striped.missing-table {
     &, tbody { display: block; }
     thead, .missing-tags { display: none; }
     tr {
