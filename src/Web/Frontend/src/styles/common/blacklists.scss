@@ -1,4 +1,5 @@
 /*** Quick Edit Form ***/
+@use "colors/theme";
 #blacklist-edit-dialog {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -141,9 +142,9 @@
       line-height: 1rem;
       padding: 0.25rem 0;
 
-      color: themed("color-link");
+      color: theme.color("link");
       &:hover, &:focus {
-        color: themed("color-link-hover");
+        color: theme.color("link-hover");
       }
     }
 

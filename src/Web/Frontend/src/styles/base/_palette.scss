@@ -2,6 +2,7 @@
 // These colors should not normally change between
 // themes, but could still be overriden if need be.
 
+@use "colors/palette";
 @use "sass:color";
 
 // Palette definitions
@@ -64,10 +65,5 @@ $palette: (
   }
 }
 
-// Helper function
-@function palette($key) {
-  @return var(--palette-#{$key});
-}
-
 // Element-specific
-$background-article-hidden: palette("background-red");
+$background-article-hidden: palette.color("background-red");

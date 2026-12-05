@@ -1,8 +1,9 @@
 // SpankBank additions.
 
 // The posts sidebar sits on the plain foreground colour, without the theme's hexagon pattern.
+@use "colors/theme";
 .post-index > .sidebar {
-  background-color: themed("color-foreground");
+  background-color: theme.color("foreground");
   background-image: none;
 }
 

@@ -3,6 +3,7 @@
 //
 // e621ng's phone rules make every form input 18pt and every form button 160%, which suits its own forms. Ours are sized by
 // their own styles, so these pages and the status pills take them back.
+@use "colors/theme";
 body.resp .side-layout form {
   input[type="text"], input[type="search"], input[type="number"] { font-size: 1rem; }
   button, input[type="button"], input[type="submit"] { font-size: 1rem; }
@@ -11,7 +12,7 @@ body.resp .status-pill { font-size: 0.85rem; }
 
 // The theme's foreground is projected onto the content area and the sidebar stays on the flat background, as on the settings page.
 body.side-shell {
-  #page { background: themed("color-foreground"); padding: 0; }
+  #page { background: theme.color("foreground"); padding: 0; }
   #page, #c-artists, #a-show, #c-custom-upload, #a-new { display: flex; flex-flow: column; flex: 1; }
   #c-artists, #c-custom-upload { padding: 0; }
   #page #news { margin: 0; }
@@ -30,7 +31,7 @@ body.side-shell {
   .side-sidebar {
     grid-area: sidebar;
     padding: 0.5rem 0.75rem;
-    box-shadow: inset 0 -0.25rem 0.25rem -0.25rem themed("color-background");
+    box-shadow: inset 0 -0.25rem 0.25rem -0.25rem theme.color("background");
   }
 
   .side-nav {
@@ -55,7 +56,7 @@ body.side-shell {
       border-radius: 0.25rem;
       font-size: 1rem;
       line-height: 1rem;
-      &[aria-current="true"] { background: themed("color-section"); color: themed("color-text"); }
+      &[aria-current="true"] { background: theme.color("section"); color: theme.color("text"); }
     }
   }
 
@@ -64,12 +65,12 @@ body.side-shell {
   .side-content {
     grid-area: content;
     min-width: 0;
-    padding: 0.5rem 0.75rem themed("content-padding-bottom");
-    background-color: themed("color-foreground");
-    background-image: themed("image-foreground");
-    background-position: themed("image-foreground-position");
-    background-repeat: themed("image-foreground-repeat");
-    background-size: themed("image-foreground-size");
+    padding: 0.5rem 0.75rem theme.get("content-padding-bottom");
+    background-color: theme.color("foreground");
+    background-image: theme.image("foreground");
+    background-position: theme.image("foreground-position");
+    background-repeat: theme.image("foreground-repeat");
+    background-size: theme.image("foreground-size");
   }
 
   
@@ -79,7 +80,7 @@ body.side-shell {
     grid-template-rows: 1fr;
 
     .side-sidebar {
-      box-shadow: inset -0.25rem 0 0.25rem -0.25rem themed("color-background");
+      box-shadow: inset -0.25rem 0 0.25rem -0.25rem theme.color("background");
       padding: 0.25rem 0.75rem 0.5rem 0.5rem;
     }
     .side-nav { position: sticky; top: 0.25rem; }
