@@ -30,7 +30,7 @@
       box-sizing: border-box;
     }
 
-    .hint { max-width: none; margin: 0; }
+    .hint { margin: 0; }
     .watch-aliases { margin: 0; opacity: 0.8; }
     .watch-rename { display: flex; flex-flow: column; gap: 0.25rem; margin: 0; }
     .watch-rename-row { display: flex; gap: 0.5rem; input { flex: 1; } }
@@ -166,7 +166,7 @@
 
   .artist-characters {
     h2 { margin: 0; .count { font-weight: normal; font-size: 0.75em; color: themed("color-text-muted"); margin-left: 0.5rem; } }
-    .hint { margin: 0.5rem 0; max-width: none; }
+    .hint { margin: 0.5rem 0; }
 
     // The add box and the filter box use the whole width, one row each.
     .character-add, .character-tools {
@@ -199,7 +199,7 @@
   .artist-filters-form {
     margin-top: 0;
     h3 { margin: 0 0 0.25rem; }
-    .hint { max-width: none; margin: 0 0 0.75rem; }
+    .hint { margin: 0 0 0.75rem; }
   }
 
   // Whitelist and blacklist side by side on wide screens, stacked on narrow ones.
@@ -212,7 +212,7 @@
     .input { margin: 0; }
     label { display: block; font-weight: bold; margin-bottom: 0.25rem; }
     textarea { width: 100%; box-sizing: border-box; min-height: 8rem; font-family: monospace; resize: vertical; }
-    .hint { max-width: none; margin: 0.25rem 0 0; }
+    .hint { margin: 0.25rem 0 0; }
   }
 }
 
@@ -292,8 +292,6 @@ $count-orange: #e8924a;
 
   .watch-row-actions form { display: inline; margin: 0; }
 }
-
-.artist-pools .hint { max-width: none; }
 
 .status-pill {
   display: inline-block;
@@ -445,7 +443,6 @@ div#c-tags div#a-index table.striped.tags-table {
   .muted { color: themed("color-text-muted"); }
 }
 @include window-smaller-than(40rem) {
-  #a-missing .hint { max-width: none; } // the global 70% cap only makes the lines wrap
   // Each row is a card: post and rating, file and date, then the status with its reason. The tags stay off a phone.
   .table-wrap:has(> .missing-table) { overflow: visible; }
   table.striped.missing-table {
@@ -650,7 +647,6 @@ button.index-sort-link { background: none; border: 0; font: inherit; color: them
     > div.input label { display: block; text-align: left; }
     > div.input label, > div.input input, > div.input select { padding-right: 0; }
     > div.input input[type="text"], > div.input select { box-sizing: border-box; display: block; width: 100%; max-width: 100%; }
-    > div.input .hint { max-width: none; }
   }
   // beats body.resp form.simple_form's 90% wide fields
   body.resp .search-dropdown form.simple_form.inline-form div.input input[type="text"] { width: 100%; max-width: 100%; }

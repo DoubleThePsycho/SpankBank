@@ -96,7 +96,7 @@ table tfoot {
 .hint {
   color: themed("color-text-muted");
   font-style: italic;
-  max-width: 70%;
+  // max-width: 70%; // e621ng caps hints at 70%; here it only made them wrap early (phones, narrow cards), so it is off everywhere.
 }
 
 .info {
