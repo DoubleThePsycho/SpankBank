@@ -14,7 +14,7 @@
   else
   {
     <div class="table-scroll">
-      <table class="striped watches-table pools-table">
+      <table class="striped watches-table pools-table suggested-pools-table table-cards">
         <thead>
           <tr class="column-headers">
             <th class="col-id">ID</th>
@@ -30,10 +30,10 @@
           {
             <tr>
               <td class="col-id">@suggestion.PoolId</td>
-              <td><a href="@(SiteConfig.Url("pools/" + suggestion.PoolId))" rel="nofollow noopener">@suggestion.PoolName</a></td>
-              <td>@suggestion.Category</td>
-              <td>@suggestion.Artist</td>
-              <td class="sep nowrap">@suggestion.ArtistPosts of @suggestion.PoolPosts (@suggestion.SharePercent.ToString("0")%)@(suggestion.IsRoot ? "" : " · part of a larger pool")</td>
+              <td data-field="name"><a href="@(SiteConfig.Url("pools/" + suggestion.PoolId))" rel="nofollow noopener">@suggestion.PoolName</a></td>
+              <td data-field="type">@suggestion.Category</td>
+              <td data-field="artist"><a href="/artist/@Uri.EscapeDataString(suggestion.Artist)" class="tag-type-1">@suggestion.Artist</a></td>
+              <td class="sep nowrap" data-field="share">@suggestion.ArtistPosts of @suggestion.PoolPosts (@suggestion.SharePercent.ToString("0")%)@(suggestion.IsRoot ? "" : " · part of a larger pool")</td>
               <td class="col-auto sep watch-row-actions">
                 <form method="post" asp-page-handler="AcceptSuggestion">
                   <input type="hidden" name="poolId" value="@suggestion.PoolId"><input type="hidden" name="artist" value="@suggestion.Artist">

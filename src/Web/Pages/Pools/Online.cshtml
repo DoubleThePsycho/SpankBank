@@ -8,7 +8,7 @@
     Layout = "_PoolListLayout";
 }
 <div class="table-scroll">
-  <table class="striped watches-table pools-table">
+  <table class="striped watches-table pools-table online-pools-table table-cards">
     <thead>
       <tr class="column-headers">
         <th class="col-id">ID</th>
@@ -23,9 +23,9 @@
       {
         <tr id="pool-@pool.Id" class="pool-category-@pool.Category" data-href="/pool/@pool.Id" tabindex="0">
           <td class="col-id">@pool.Id</td>
-          <td><a href="/pool/@pool.Id">@pool.Name.Replace('_', ' ')</a></td>
-          <td>@pool.Category</td>
-          <td class="col-count count-db sep">@pool.PostCount.ToString("N0")</td>
+          <td data-field="name"><a href="/pool/@pool.Id">@pool.Name.Replace('_', ' ')</a></td>
+          <td data-field="type">@pool.Category</td>
+          <td class="col-count count-db sep" title="Posts in the pool on @SiteConfig.Name"><svg-icon name="database" width="16" height="16" class="cell-icon" />@pool.PostCount.ToString("N0")</td>
           <td class="col-status sep">@if (Model.Watched.Contains(pool.Id.ToString())) { <span class="status-pill is-enabled is-static" title="Watched on this device">Local</span> }</td>
         </tr>
       }

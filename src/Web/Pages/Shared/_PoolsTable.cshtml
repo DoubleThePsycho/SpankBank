@@ -33,7 +33,7 @@
   <partial name="_CardSortBar" model="new SpankBank.Web.Services.CardSortBarModel(view, keys)" />
 }
 <div class="table-scroll">
-  <table class="striped watches-table pools-table table-cards" @(view is null ? null : "data-server-sorted")>
+  <table class="striped watches-table pools-table local-pools-table table-cards" @(view is null ? null : "data-server-sorted")>
     <thead>
       <tr class="group-headers">
         <th colspan="@lead" class="group-blank"></th>

@@ -513,7 +513,7 @@ div#c-tags div#a-index table.striped.tags-table {
     td.count-db { color: themed("color-text"); }
 
     // The pools table: name / status, artist / type, id, counts / Edit.
-    &.pools-table tr {
+    &.local-pools-table tr {
       grid-template-columns: auto auto minmax(0, 1fr) auto;
       grid-template-areas:
         "name name name status"
@@ -521,7 +521,7 @@ div#c-tags div#a-index table.striped.tags-table {
         "id id id id"
         "exported local . edit";
     }
-    &.pools-table {
+    &.local-pools-table {
       td[data-field="name"] { grid-area: name; }
       td.col-status { grid-area: status; }
       td[data-field="artist"] { grid-area: artist; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -530,6 +530,46 @@ div#c-tags div#a-index table.striped.tags-table {
       td.col-auto { grid-area: edit; justify-self: end; }
       td.count-db { grid-area: exported; }
       td.count-downloaded { grid-area: local; }
+    }
+
+    // The online artists table: name / Watched, id, post count, aliases.
+    &.online-artists-table tr {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "name status" "id id" "posts posts" "aliases aliases";
+    }
+    &.online-artists-table {
+      td[data-field="name"] { grid-area: name; }
+      td.col-status { grid-area: status; }
+      td.col-id { grid-area: id; }
+      td.col-num { grid-area: posts; }
+      td[data-field="aliases"] { grid-area: aliases; color: themed("color-text-muted"); font-size: 0.85rem; overflow-wrap: anywhere; &:empty { display: none; } }
+    }
+
+    // The online pools table: name / Local pill, id and type, post count.
+    &.online-pools-table tr {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "name status" "id type" "posts posts";
+    }
+    &.online-pools-table {
+      td[data-field="name"] { grid-area: name; }
+      td.col-status { grid-area: status; &:empty { display: none; } }
+      td.col-id { grid-area: id; }
+      td[data-field="type"] { grid-area: type; justify-self: end; color: themed("color-text-muted"); font-size: 0.85rem; }
+      td.count-db { grid-area: posts; }
+    }
+
+    // The suggested pools table: name / Add and Ignore, artist and type, id, their share.
+    &.suggested-pools-table tr {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "name actions" "artist type" "id id" "share share";
+    }
+    &.suggested-pools-table {
+      td[data-field="name"] { grid-area: name; }
+      td.col-auto { grid-area: actions; align-self: start; display: flex; gap: 0.75rem; }
+      td[data-field="artist"] { grid-area: artist; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      td[data-field="type"] { grid-area: type; justify-self: end; color: themed("color-text-muted"); font-size: 0.85rem; }
+      td.col-id { grid-area: id; }
+      td[data-field="share"] { grid-area: share; font-size: 0.9rem; white-space: normal; }
     }
 
     // The local artists table: name / status, id and aliases, the three character counts, the six post counts (three a line).
