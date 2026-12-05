@@ -15,21 +15,24 @@
   <div id="a-index">
     <partial name="_ListHeader" model='new SpankBank.Web.Services.ListHeaderModel("Local artists", Model.SearchActive, "Add artists")' />
 
-    <div class="search-dropdown" id="searchform" hidden="@(!Model.SearchActive)">
-      <form method="get" action="/artists/local" class="simple_form inline-form">
-        <div class="input string"><label for="name">Name</label><input type="text" id="name" name="name" value="@Model.Name" autocomplete="off"><p class="hint">Use * for wildcard; aliases match too</p></div>
-        <div class="input select">
-          <label for="status">Status</label>
-          <select id="status" name="status">
-            <option value="">Any</option>
-            <option value="enabled" selected="@(Model.Status == "enabled")">Enabled</option>
-            <option value="disabled" selected="@(Model.Status == "disabled")">Disabled</option>
-          </select>
-        </div>
-        <input type="hidden" name="sort" value="@view.Sort"><input type="hidden" name="dir" value="@(view.Descending ? "desc" : "asc")">
-        <input type="submit" value="Search" class="st-button">
-      </form>
-    </div>
+    <search-dialog action="/artists/local">
+      <div class="input string"><label for="name">Name</label><input type="text" id="name" name="name" value="@Model.Name" autocomplete="off"><p class="hint">Use * for wildcard; aliases match too</p></div>
+      <div class="input select">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          <option value="">Any</option>
+          <option value="enabled" selected="@(Model.Status == "enabled")">Enabled</option>
+          <option value="disabled" selected="@(Model.Status == "disabled")">Disabled</option>
+        </select>
+      </div>
+      <input type="hidden" name="sort" value="@view.Sort"><input type="hidden" name="dir" value="@(view.Descending ? "desc" : "asc")">
+    </search-dialog>
+    @{
+        var filters = new List<(string, string)>();
+        if (!string.IsNullOrWhiteSpace(Model.Name)) filters.Add(("Name", Model.Name));
+        if (Model.Status is not null) filters.Add(("Status", Model.Status == "enabled" ? "Enabled" : "Disabled"));
+    }
+    <partial name="_ActiveFilters" model='new SpankBank.Web.Services.ActiveFiltersModel(filters, "/artists/local")' />
 
     @if (Model.Message is not null) { <div class="notice notice-info">@Model.Message</div> }
     @if (Model.Error is not null) { <div class="notice notice-error">@Model.Error</div> }

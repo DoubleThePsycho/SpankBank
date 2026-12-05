@@ -5,8 +5,7 @@
     var query = Model.Query;
     var view = Model.View;
 }
-<div class="search-dropdown" id="searchform" hidden="@(!Model.SearchActive)">
-  <form method="get" action="@Context.Request.Path" class="simple_form inline-form">
+<search-dialog action="@Context.Request.Path">
     <div class="input string">
       <label for="name">Name</label><input type="text" id="name" name="name" value="@query.Name" autocomplete="off">
       @if (Model.Scope == SpankBank.Web.Services.PoolScope.Local) { <p class="hint">Use * for wildcard; a pool id works too</p> }
@@ -55,6 +54,20 @@
         </select>
       </div>
     }
-    <input type="submit" value="Search" class="st-button">
-  </form>
-</div>
+</search-dialog>
+@{
+    var filters = new List<(string, string)>();
+    if (!string.IsNullOrWhiteSpace(query.Name)) filters.Add(("Name", query.Name));
+    if (Model.Scope == SpankBank.Web.Services.PoolScope.Local)
+    {
+        if (!string.IsNullOrWhiteSpace(query.Artist)) filters.Add(("Artist", query.Artist));
+        if (!string.IsNullOrEmpty(query.Pages)) filters.Add(("Pages", query.Pages switch { "partial" => "some missing", "none" => "none on this device", _ => "none, nothing left to fetch" }));
+    }
+    else
+    {
+        if (!string.IsNullOrWhiteSpace(query.Description)) filters.Add(("Description", query.Description));
+        if (!string.IsNullOrEmpty(query.Status)) filters.Add(("Status", query.Status));
+        if (!string.IsNullOrEmpty(query.Category)) filters.Add(("Category", query.Category));
+    }
+}
+<partial name="_ActiveFilters" model='new SpankBank.Web.Services.ActiveFiltersModel(filters, Context.Request.Path.Value ?? "/")' />

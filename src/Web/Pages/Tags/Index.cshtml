@@ -14,31 +14,36 @@
   <div id="a-index">
     <partial name="_ListHeader" model='new SpankBank.Web.Services.ListHeaderModel("Tags", Model.SearchActive)' />
 
-    <div class="search-dropdown" id="searchform" hidden="@(!Model.SearchActive)">
-      <form method="get" action="/tags" class="simple_form inline-form">
-        <div class="input string"><label for="name">Name</label><input type="text" id="name" name="name" value="@Model.Name" data-autocomplete="tag" autocomplete="off"><p class="hint">Use * for wildcard</p></div>
-        <div class="input select">
-          <label for="category">Category</label>
-          <select id="category" name="category">
-            <option value="">Any</option>
-            @foreach (var (id, name) in SpankBank.Web.Pages.Tags.IndexModel.Categories)
-            {
-              <option value="@id" selected="@(Model.Category == id)">@name</option>
-            }
-          </select>
-        </div>
-        <div class="input select">
-          <label for="order">Order</label>
-          <select id="order" name="order">
-            <option value="count" selected="@(Model.Order == "count")">Count</option>
-            <option value="name" selected="@(Model.Order == "name")">Name</option>
-            <option value="date" selected="@(Model.Order == "date")">Newest</option>
-          </select>
-        </div>
-        <div class="input boolean"><label for="empty">Show empty?</label><input type="checkbox" id="empty" name="empty" value="1" checked="@Model.ShowEmpty"></div>
-        <input type="submit" value="Search" class="st-button">
-      </form>
-    </div>
+    <search-dialog action="/tags">
+      <div class="input string"><label for="name">Name</label><input type="text" id="name" name="name" value="@Model.Name" data-autocomplete="tag" autocomplete="off"><p class="hint">Use * for wildcard</p></div>
+      <div class="input select">
+        <label for="category">Category</label>
+        <select id="category" name="category">
+          <option value="">Any</option>
+          @foreach (var (id, name) in SpankBank.Web.Pages.Tags.IndexModel.Categories)
+          {
+            <option value="@id" selected="@(Model.Category == id)">@name</option>
+          }
+        </select>
+      </div>
+      <div class="input select">
+        <label for="order">Order</label>
+        <select id="order" name="order">
+          <option value="count" selected="@(Model.Order == "count")">Count</option>
+          <option value="name" selected="@(Model.Order == "name")">Name</option>
+          <option value="date" selected="@(Model.Order == "date")">Newest</option>
+        </select>
+      </div>
+      <div class="input boolean"><label for="empty">Show empty?</label><input type="checkbox" id="empty" name="empty" value="1" checked="@Model.ShowEmpty"></div>
+    </search-dialog>
+    @{
+        var filters = new List<(string, string)>();
+        if (!string.IsNullOrWhiteSpace(Model.Name)) filters.Add(("Name", Model.Name));
+        if (Model.Category is { } categoryId) filters.Add(("Category", SpankBank.Web.Pages.Tags.IndexModel.Categories.FirstOrDefault(c => c.Id == categoryId).Name ?? categoryId.ToString()));
+        if (Model.Order != "count") filters.Add(("Order", Model.Order == "name" ? "Name" : "Newest"));
+        if (Model.ShowEmpty) filters.Add(("Empty", "shown"));
+    }
+    <partial name="_ActiveFilters" model='new SpankBank.Web.Services.ActiveFiltersModel(filters, "/tags")' />
 
     <table class="striped tags-table">
       <thead><tr><th>Name</th><th class="col-num">Local</th><th class="col-num">Online</th><th class="col-link"></th></tr></thead>
