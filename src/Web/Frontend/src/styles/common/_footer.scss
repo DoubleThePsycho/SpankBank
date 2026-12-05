@@ -4,33 +4,35 @@ footer.footer-wrapper {
 
   .footer-grid {
     display: grid;
-    grid-template-columns: min-content min-content;
-    grid-template-areas:
-      "logo .    "
-      "left right";
+    grid-template-columns: min-content min-content min-content;
+    grid-template-areas: "logo left right";
+    align-items: center;
     justify-items: center;
-    gap: 0.5rem 0;
 
     width: min-content;
     margin: 0 auto;
     padding: 1rem;
   }
 
+  // SpankBank has one line of text where e621ng has five links, so the logo is as tall as that line (plus its padding)
+  // and always sits beside it, on a phone as well.
   .footer-logo {
     grid-area: logo;
-    width: 100%;
-    text-align: right;
+    box-sizing: border-box;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-right: 1rem;
 
-    img {
-      width: 5rem;
-      height: auto;
+    background: themed("color-background") themed("image-background");
+    border-radius: 25%;
+    padding: 0.25rem;
 
-      // Aligning the logo with the line below
-      margin-right: -3.25rem;
-
-      background: themed("color-background") themed("image-background");
-      border-radius: 25%;
-      padding: 0.5rem;
+    &::before {
+      content: "";
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: url("~/images/logo/spankbank.svg") center / contain no-repeat;
     }
   }
 
@@ -61,24 +63,10 @@ footer.footer-wrapper {
 }
 
 
-// Desktop-ish
+// Desktop: the footer is a card inset like the page above it, not an edge-to-edge bar (e621ng PR 2801)
 footer.footer-wrapper {
-  @include window-larger-than(450px) {
-    .footer-grid {
-      grid-template-areas: "logo left right";
-      padding: 1rem 0;
-    }
-
-    .footer-logo {
-      display: flex;
-      align-items: center;
-      padding-right: 2rem;
-      box-sizing: border-box;
-
-      img {
-        width: 6rem;
-        margin-right: unset;
-      }
-    }
+  @include window-larger-than(50rem) {
+    border-radius: 0.25rem 0.25rem 0 0;
+    margin: 1rem 1rem 0;
   }
 }
