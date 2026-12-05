@@ -37,9 +37,9 @@
     align-items: center;
     gap: 0.5rem 1rem;
 
-    padding: $padding-050;
+    padding: 0.5rem;
     background: theme.color("section");
-    border-radius: $border-radius-full;
+    border-radius: 6px;
   }
 
   .ss-name {
@@ -110,9 +110,9 @@
       grid-template-areas: "name query status created actions";
       border-radius: 0;
 
-      &:first-child { border-radius: $border-radius-full $border-radius-full 0 0; }
-      &:last-child { border-radius: 0 0 $border-radius-full $border-radius-full; }
-      &:only-child { border-radius: $border-radius-full; }
+      &:first-child { border-radius: 6px 6px 0 0; }
+      &:last-child { border-radius: 0 0 6px 6px; }
+      &:only-child { border-radius: 6px; }
 
       &:hover { background: theme.color("section-lighten-5"); }
     }

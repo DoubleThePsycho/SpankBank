@@ -1,9 +1,9 @@
 @use "colors/theme";
 .ui-widget {
-  font-family: $base_font_family;
+  font-family: Verdana, Geneva, sans-serif;
 
   input, select, textarea, button {
-    font-family: $base_font_family;
+    font-family: Verdana, Geneva, sans-serif;
   }
 }
 
