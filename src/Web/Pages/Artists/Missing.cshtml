@@ -14,13 +14,13 @@
     <h1 class="category-1"><a href="@artistUrl">@Model.Name.Replace('_', ' ')</a></h1>
 
     <p class="hint">
-      <span class="count-lost"><svg-icon name="skull" width="16" height="16" /> <strong>@Model.Stats.Lost.ToString("N0") lost</strong></span>: deleted on @SiteConfig.Name and no archive or source has the file.
-      <span class="count-pending"><svg-icon name="hourglass" width="16" height="16" /> <strong>@Model.Stats.Pending.ToString("N0") pending</strong></span>: not downloaded yet or waiting for a retry; when deleted and not found anywhere they become lost.
+      <span class="count-lost"><svg-icon name="skull" width="16" height="16" /> (@Model.Stats.Lost.ToString("N0")) <strong>Lost</strong></span>: deleted, no archive or source has the file.<br>
+      <span class="count-pending"><svg-icon name="hourglass" width="16" height="16" /> (@Model.Stats.Pending.ToString("N0")) <strong>Pending</strong></span>: not downloaded or waiting for a retry.<br>
       @if (Model.Stats.Unwanted > 0 || Model.ShowUnwanted)
       {
-        <span class="count-unwanted"><svg-icon name="copy_x" width="16" height="16" /> <strong>@Model.Stats.Unwanted.ToString("N0") unwanted</strong></span><text>: deleted on @SiteConfig.Name as an inferior version, duplicate or low-effort edit, so they are left alone (Settings &rarr; Downloads).</text>
+        <span class="count-unwanted"><svg-icon name="copy_x" width="16" height="16" /> (@Model.Stats.Unwanted.ToString("N0")) <strong>Unwanted</strong></span><text>: inferior, duplicate or low-effort edit.</text><br>
       }
-      Files you have on your PC can be added on <a href="/status/downloads">Status &rarr; Downloads</a>.
+      Import custom files <a href="/status/downloads">here</a>.
     </p>
     @if (Model.Stats.Unwanted > 0 || Model.ShowUnwanted)
     {

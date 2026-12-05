@@ -448,8 +448,8 @@ div#c-tags div#a-index table.striped.tags-table {
     thead, .missing-tags, .missing-reason { display: none; }
     tr {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "post posted" "file file" "status rating";
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas: "post status rating" "file posted posted";
       align-items: center;
       gap: 0.3rem 1rem;
       margin: 0 0 0.5rem;
