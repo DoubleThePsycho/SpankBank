@@ -76,7 +76,7 @@
               var pagesTitle = missing == 0 ? null : item.Stats.IsStuck(item.PagesInExport) ? $"No page is here and none is left to fetch: all {missing:N0} are lost or unwanted"
                   : item.Stats.Local == 0 ? $"No page is here yet ({missing:N0} missing)" : $"{missing:N0} page{(missing == 1 ? " is" : "s are")} not on this device";
           }
-          <td class="col-count count-downloaded@pagesClass" title="@pagesTitle">@item.Stats.Local.ToString("N0")</td>
+          <td class="col-count count-downloaded@(pagesClass)" title="@pagesTitle">@item.Stats.Local.ToString("N0")</td>
           <td class="col-status sep watch-row-actions" data-sort="@(pool.Enabled ? "Enabled" : "Disabled")">
             <form method="post" action="@Model.ToggleAction" asp-antiforgery="true" data-pill-toggle>
               <input type="hidden" name="id" value="@pool.Id"><input type="hidden" name="enabled" value="@((!pool.Enabled).ToString().ToLowerInvariant())"><input type="hidden" name="returnUrl" value="@view?.Current">
