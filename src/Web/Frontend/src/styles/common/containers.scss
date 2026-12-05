@@ -1,9 +1,9 @@
 @use "colors/theme";
 .box-section {
   background-color: theme.color("section");
-  padding: $base-padding;
+  padding: 1rem;
   margin-bottom: 1.5rem;
-  border-radius: $border-radius-half;
+  border-radius: 3px;
 
   // For some reason, link hover color was overriden in the original stylesheet.
   &.background-green, &.background-grey, &.background-red, &.background-yellow {

@@ -54,8 +54,8 @@ input:disabled {
 }
 
 .simple_form {
-  padding: $padding-050;
-  border-radius: $border-radius-half;
+  padding: 0.5rem;
+  border-radius: 3px;
   background-color: theme.color("section");
 }
 

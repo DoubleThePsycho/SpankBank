@@ -94,8 +94,8 @@
   // (a <details> with the same border, accent and background); "Reject all" sits at the right of the title.
   .upload-groups { display: flex; flex-flow: column; gap: 0.75rem; }
   details.upload-group {
-    padding: $padding-050;
-    border-radius: $border-radius-half;
+    padding: 0.5rem;
+    border-radius: 3px;
     border: 1px solid theme.color("section");
     border-left: 0.25rem solid theme.color("dtext-section");
     background: theme.color("section-lighten-5");
