@@ -106,7 +106,7 @@
           @foreach (var item in Model.Artists.Items)
           {
             var artist = item.Entry;
-            <tr data-href="/artist/@Uri.EscapeDataString(artist.SourceValue)" tabindex="0" class="@(artist.Enabled ? null : "is-disabled")">
+            <tr data-href="/artist/@Uri.EscapeDataString(artist.SourceValue)" tabindex="0">
               <td class="col-id" data-field="id">@artist.Id</td>
               <td data-field="name"><a href="/artist/@Uri.EscapeDataString(artist.SourceValue)" class="tag-type-1">@artist.DisplayName</a></td>
               <td class="col-num" data-field="aliases">@item.Aliases<span class="card-text"> @(item.Aliases == 1 ? "alias" : "aliases")</span></td>
