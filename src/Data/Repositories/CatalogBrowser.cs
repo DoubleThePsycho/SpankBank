@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 
 namespace SpankBank.Data.Repositories;
 
-public sealed record TagRow(string Name, int Category, long PostCount);
+public sealed record TagRow(string Name, int Category, long PostCount, long Id);
 public sealed record PoolRow(long Id, string Name, string Category, int PostCount, bool IsActive);
 public sealed record ArtistRow(string Name, long PostCount, IReadOnlyList<string> OtherNames, long Id = 0);
 public sealed record PoolDetails(long Id, string Name, string Category, string? Description, bool IsActive,
@@ -21,19 +21,95 @@ public sealed class CatalogBrowser
     // ---------------------------------------------------------------- tags
 
     /// <param name="order">"count" (default), "name" or "date" (newest first).</param>
-    public Page<TagRow> SearchTags(string? nameMatches, int? category, string? order, bool hideEmpty, int page, int pageSize)
+    public Page<TagRow> SearchTags(string? nameMatches, int? category, string? sort, bool descending, bool hideEmpty, int page, int pageSize)
     {
         var (where, parameters) = TagWhere(nameMatches, category, hideEmpty, extra: null);
-        var orderBy = order switch
+        var direction = descending ? "DESC" : "ASC";
+        var orderBy = sort switch
         {
-            "name" => "Name ASC",
-            "date" => "Id DESC",
-            _ => "PostCount DESC, Name ASC",
+            "name" => $"Name {direction}",
+            "id" => $"Id {direction}",
+            "category" => $"Category {direction}, PostCount DESC, Name ASC",
+            _ => $"PostCount {direction}, Name ASC",
         };
 
         return Query(
-            $"FROM Tags WHERE {where}", parameters, $"Name, Category, PostCount", orderBy, page, pageSize,
-            reader => new TagRow(reader.GetString(0), reader.GetInt32(1), reader.GetInt64(2)));
+            $"FROM Tags WHERE {where}", parameters, $"Name, Category, PostCount, Id", orderBy, page, pageSize,
+            reader => new TagRow(reader.GetString(0), reader.GetInt32(1), reader.GetInt64(2), reader.GetInt64(3)));
+    }
+
+    // One connection keeps the local counts as a temporary table, built again only when the counts themselves changed (they are a
+    // new dictionary then), so paging and re-sorting do not pay for the copy.
+    private readonly object _localGate = new();
+    private SqliteConnection? _localConnection;
+    private IReadOnlyDictionary<string, int>? _localBuiltFrom;
+
+    /// <summary>
+    /// The tags some post on this device carries, most local posts first (or last). The local counts (in memory already) sit in a
+    /// temporary table that the catalog joins, so the name, category and empty filters and the paging stay in SQL.
+    /// Tags no local post carries are not part of this list.
+    /// </summary>
+    public Page<TagRow> SearchTagsByLocalCount(string? nameMatches, int? category, bool descending, bool hideEmpty, int page, int pageSize, IReadOnlyDictionary<string, int> local)
+    {
+        var (where, parameters) = TagWhere(nameMatches, category, hideEmpty, extra: null);
+        lock (_localGate)
+        {
+            try
+            {
+                if (_localConnection is null || !ReferenceEquals(_localBuiltFrom, local))
+                {
+                    _localConnection?.Dispose();
+                    _localConnection = null;
+                    _localBuiltFrom = null;
+                    var connection = Open();
+                    _localConnection = connection;
+                    using (var transaction = connection.BeginTransaction())
+                    {
+                        using (var create = connection.CreateCommand())
+                        {
+                            create.CommandText = "CREATE TEMP TABLE LocalTags (LName TEXT PRIMARY KEY, LCount INTEGER NOT NULL) WITHOUT ROWID;";
+                            create.ExecuteNonQuery();
+                        }
+                        using var insert = connection.CreateCommand();
+                        insert.CommandText = "INSERT INTO LocalTags VALUES ($name, $count);";
+                        var name = insert.Parameters.Add("$name", SqliteType.Text);
+                        var count = insert.Parameters.Add("$count", SqliteType.Integer);
+                        foreach (var (tag, tagCount) in local)
+                        {
+                            name.Value = tag;
+                            count.Value = tagCount;
+                            insert.ExecuteNonQuery();
+                        }
+                        transaction.Commit();
+                    }
+                    // Joined once here, so a request only reads this table.
+                    using (var info = connection.CreateCommand())
+                    {
+                        info.CommandText = """
+                            CREATE TEMP TABLE LocalTagInfo AS
+                              SELECT t.Name AS Name, t.Category AS Category, t.PostCount AS PostCount, t.Id AS Id, l.LCount AS LCount
+                              FROM LocalTags l JOIN Tags t ON t.Name = l.LName;
+                            DROP TABLE LocalTags;
+                            CREATE INDEX temp.LocalTagInfoByCount ON LocalTagInfo (LCount, Name);
+                            """;
+                        info.ExecuteNonQuery();
+                    }
+                    _localBuiltFrom = local;
+                }
+
+                return Query(
+                    _localConnection, $"FROM LocalTagInfo WHERE {where}", parameters, "Name, Category, PostCount, Id",
+                    $"LCount {(descending ? "DESC" : "ASC")}, Name ASC", page, pageSize,
+                    reader => new TagRow(reader.GetString(0), reader.GetInt32(1), reader.GetInt64(2), reader.GetInt64(3)));
+            }
+            catch
+            {
+                _localConnection?.Dispose();
+                _localConnection = null;
+                _localBuiltFrom = null;
+                throw;
+            }
+        }
     }
 
     // ---------------------------------------------------------------- artists
@@ -248,7 +324,11 @@ public sealed class CatalogBrowser
     private Page<T> Query<T>(string from, List<(string, object)> parameters, string columns, string orderBy, int page, int pageSize, Func<SqliteDataReader, T> read)
     {
         using var connection = Open();
+        return Query(connection, from, parameters, columns, orderBy, page, pageSize, read);
+    }
 
+    private static Page<T> Query<T>(SqliteConnection connection, string from, List<(string, object)> parameters, string columns, string orderBy, int page, int pageSize, Func<SqliteDataReader, T> read)
+    {
         long total;
         using (var count = connection.CreateCommand())
         {

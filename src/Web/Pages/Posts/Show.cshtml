@@ -143,10 +143,7 @@
 
     <div class="content">
       <div id="image-and-nav">
-        @if (Model.PoolNav.Count > 0)
-        {
-          <div id="nav-links-top" class="ui-corner-all nav-notice"><partial name="_PoolNav" model="Model.PoolNav" /></div>
-        }
+        <div id="nav-links-top" class="ui-corner-all nav-notice"><partial name="_SearchNav" model="Model" />@if (Model.PoolNav.Count > 0) { <partial name="_PoolNav" model="Model.PoolNav" /> }</div>
 
         @if (Model.ShowDeletedNotice)
         {
@@ -182,10 +179,7 @@
           }
         </section>
 
-        @if (Model.PoolNav.Count > 0)
-        {
-          <div id="nav-links-bottom" class="ui-corner-all nav-notice"><partial name="_PoolNav" model="Model.PoolNav" /></div>
-        }
+        <div id="nav-links-bottom" class="ui-corner-all nav-notice"><partial name="_SearchNav" model="Model" />@if (Model.PoolNav.Count > 0) { <partial name="_PoolNav" model="Model.PoolNav" /> }</div>
       </div>
 
       @* Toolbar ported from e621ng app/views/posts/partials/show/content/_toolbar.html.erb (BSD-2, see THIRD-PARTY-NOTICES.md); no votes, edit or notes here. *@

@@ -1,0 +1,34 @@
+@model SpankBank.Web.Pages.Posts.ShowModel
+@* The search bar above the post, like e621ng's posts/partials/show/content/nav_links/_search_seq.html.erb (BSD-2, see THIRD-PARTY-NOTICES.md):
+   the search this post was reached from (or none) with arrows to the post before and after it in that listing. *@
+@{
+    // Arrow keys turn the pool when one is shown, otherwise they follow the search.
+    var keys = !Model.PoolNav.Any(p => p.Selected);
+    string Link(long id) => "/posts/" + id + (Model.Query is null ? "" : "?q=" + Uri.EscapeDataString(Model.Query));
+}
+<div class="nav-block search-nav"><ul>
+  <li>
+    @if (Model.SearchPrevious is { } previous)
+    {
+      <a class="nav-link prev" href="@Link(previous)" rel="@(keys ? "prev" : null)"><svg-icon name="chevron_left" width="16" height="16" /><span>Prev</span></a>
+    }
+    else
+    {
+      <span class="nav-link prev"><svg-icon name="chevron_left" width="16" height="16" /><span>Prev</span></span>
+    }
+
+    <span class="nav-name">
+      @if (Model.Query is null) { <text>Search: (none)</text> }
+      else { <a href="/posts?tags=@Uri.EscapeDataString(Model.Query)">Search: @Model.Query</a> }
+    </span>
+
+    @if (Model.SearchNext is { } next)
+    {
+      <a class="nav-link next" href="@Link(next)" rel="@(keys ? "next" : null)"><span>Next</span><svg-icon name="chevron_right" width="16" height="16" /></a>
+    }
+    else
+    {
+      <span class="nav-link next"><span>Next</span><svg-icon name="chevron_right" width="16" height="16" /></span>
+    }
+  </li>
+</ul></div>

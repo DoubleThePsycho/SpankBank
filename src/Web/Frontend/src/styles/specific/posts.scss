@@ -98,13 +98,13 @@ div#c-posts {
     }
   }
 
+  // The search bar and every pool bar are boxes of their own, one gap between them all.
   div.nav-notice {
     display: flex;
     flex-flow: column;
-    gap: 0.125rem;
+    gap: 0.25rem;
 
     margin-bottom: 0.5rem;
-    background-color: theme.color('section');
     position: relative;
 
     p {
@@ -133,7 +133,7 @@ div#c-posts {
   }
 
   div#a-show {
-    .active, .pool-selected-true {
+    .active, .pool-selected-true, .search-nav .nav-name {
       font-weight: bold;
     }
 
@@ -232,6 +232,13 @@ div#c-posts {
 
     .nav-block {
       background: theme.color("section");
+      border-radius: 0.25rem;
+
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
 
       li {
         display: flex;

@@ -40,6 +40,9 @@ public sealed class LocalTagCounts
         return result;
     }
 
+    /// <summary>Every tag some saved post carries, with its count.</summary>
+    public IReadOnlyDictionary<string, int> All() => Current().Counts;
+
     private Snapshot Current()
     {
         var snapshot = _snapshot;

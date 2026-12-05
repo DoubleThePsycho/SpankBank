@@ -31,7 +31,7 @@ public class GalleryModel : PageModel
     /// <param name="Missing">Pages of a local pool that are not on this device.</param>
     /// <param name="NoneHere">No page is on this device.</param>
     /// <param name="Stuck">No page is on this device and none is left to fetch (every one is lost or unwanted).</param>
-    public sealed record Card(long Id, string Name, string Category, int PostCount, string? CoverUrl, string Caption, int Missing = 0, bool NoneHere = false, bool Stuck = false);
+    public sealed record Card(long Id, string Name, string Category, int PostCount, string? CoverUrl, string Caption, int Missing = 0, bool NoneHere = false, bool Stuck = false, string? CaptionTitle = null);
 
     public string Scope { get; private set; } = Routes.Local;
     public bool IsLocal => Scope == Routes.Local;
@@ -79,7 +79,8 @@ public class GalleryModel : PageModel
             cards.Add(new Card(
                 long.TryParse(watch.SourceValue, out var poolId) ? poolId : 0, watch.DisplayName, watch.Pool?.Category ?? "",
                 ids.Count, cover is null ? null : Posts.IndexModel.PreviewUrl(cover),
-                $"{onDevice.Count} of {ids.Count} local",
+                $"{onDevice.Count}/{ids.Count}",
+                CaptionTitle: $"{onDevice.Count} of {ids.Count} pages are on this device",
                 Missing: Math.Max(0, ids.Count - onDevice.Count), NoneHere: ids.Count > 0 && onDevice.Count == 0, Stuck: ids.Count > 0 && onDevice.Count == 0 && item.Stats.IsStuck(ids.Count)));
         }
         Cards = cards;
