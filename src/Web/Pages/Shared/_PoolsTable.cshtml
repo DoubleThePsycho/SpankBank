@@ -27,7 +27,7 @@
 }
 @if (view is not null)
 {
-  var keys = new List<SpankBank.Web.Services.CardSortKey> { new("id", "ID"), new("name", "Pool") };
+  var keys = new List<SpankBank.Web.Services.CardSortKey> { new("id", "ID"), new("name", "Name") };
   if (Model.ShowArtist) keys.Add(new("artist", "Artist"));
   keys.AddRange([new("type", "Type"), new("pages", "Export"), new("local", "Here"), new("status", "Status")]);
   <partial name="_CardSortBar" model="new SpankBank.Web.Services.CardSortBarModel(view, keys)" />
@@ -41,7 +41,7 @@
         <th colspan="@trail" class="group-blank sep"></th>
       </tr>
       <tr class="column-headers">
-        @{ await Head("id", "ID", "col-id"); await Head("name", "Pool"); }
+        @{ await Head("id", "ID", "col-id"); await Head("name", "Name"); }
         @if (Model.ShowArtist) { await Head("artist", "Artist"); }
         @{
             await Head("type", "Type");

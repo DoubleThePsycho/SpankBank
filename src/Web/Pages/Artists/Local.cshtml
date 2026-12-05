@@ -68,7 +68,7 @@
     {
       var sortKeys = new List<SpankBank.Web.Services.CardSortKey>
       {
-        new("id", "ID"), new("name", "Artist"), new("aliases", "Aliases"), new("status", "Status"),
+        new("id", "ID"), new("name", "Name"), new("aliases", "Aliases"), new("status", "Status"),
         new("found", "Found", "users", "Characters found automatically"), new("enabled", "Enabled", "user_check", "Characters switched on"), new("custom", "Custom", "user_plus", "Characters you added yourself"),
         new("total", "In the exports", "database", $"Posts in the {SiteConfig.Name} exports"), new("downloaded", "Downloaded", "download", $"Downloaded from {SiteConfig.Name}"),
         new("restored", "Restored", "history", "Restored from a source site or the Wayback Machine"), new("lost", "Lost", "skull", $"Deleted on {SiteConfig.Name} and not recoverable"),
@@ -88,7 +88,7 @@
           </tr>
           <tr class="column-headers">
             <th class="col-id" aria-sort="@view.AriaSort("id")"><a href="@view.SortUrl("id")">ID<span class="sort-mark">@(view.Mark("id"))</span></a></th>
-            <th aria-sort="@view.AriaSort("name")"><a href="@view.SortUrl("name")">Artist<span class="sort-mark">@(view.Mark("name"))</span></a></th>
+            <th aria-sort="@view.AriaSort("name")"><a href="@view.SortUrl("name")">Name<span class="sort-mark">@(view.Mark("name"))</span></a></th>
             <th class="col-num" aria-sort="@view.AriaSort("aliases")"><a href="@view.SortUrl("aliases")">Aliases<span class="sort-mark">@(view.Mark("aliases"))</span></a></th>
             <th class="col-count count-found sep" aria-sort="@view.AriaSort("found")"><a href="@view.SortUrl("found")" title="Characters found automatically"><svg-icon name="users" width="16" height="16" /><span class="sr-only">Found</span><span class="sort-mark">@(view.Mark("found"))</span></a></th>
             <th class="col-count count-enabled" aria-sort="@view.AriaSort("enabled")"><a href="@view.SortUrl("enabled")" title="Characters switched on"><svg-icon name="user_check" width="16" height="16" /><span class="sr-only">Enabled</span><span class="sort-mark">@(view.Mark("enabled"))</span></a></th>
