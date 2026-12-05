@@ -373,8 +373,8 @@ public sealed class DownloadStore
     private const string NotLost = "COALESCE(LastError, '') NOT LIKE 'Deleted on % and not found%' AND COALESCE(LastError, '') NOT LIKE 'The catalog has no file%'";
 
     /// <summary>
-    /// Forgets the "lost" verdict of posts the export says are not deleted: older versions took a missing file for a deletion, but
-    /// a replaced post only has a new md5. Those posts are fetched again (and wait for the next export when the file is still gone).
+    /// Forgets the "lost" verdict (and the put-off) of posts the export says are not deleted: older versions took a missing file for a
+    /// deletion, but a replaced post only has a new md5, which the site's API names. Those posts are fetched again.
     /// </summary>
     /// <returns>How many posts will be tried again.</returns>
     public int ForgetLostThatAreLive()
@@ -383,7 +383,7 @@ public sealed class DownloadStore
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
             DELETE FROM DownloadAttempts
-            WHERE LastError LIKE 'Deleted on % and not found%'
+            WHERE (LastError LIKE 'Deleted on % and not found%' OR LastError LIKE 'The file is gone%')
               AND PostId IN (SELECT Id FROM srv.Posts WHERE IsDeleted = 0);
             """;
         return cmd.ExecuteNonQuery();

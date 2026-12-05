@@ -179,3 +179,13 @@ document.addEventListener("mousedown", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") checksumDialog?.classList.add("hidden");
 });
+
+// An (i) button with data-toggle-info shows or hides the paragraph it names (its text is also the button's tooltip).
+document.addEventListener("click", (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLElement>("[data-toggle-info]");
+  if (!button) return;
+  const panel = document.getElementById(button.dataset.toggleInfo!);
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  button.setAttribute("aria-expanded", String(!panel.hidden));
+});

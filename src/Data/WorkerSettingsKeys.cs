@@ -32,8 +32,8 @@ public static class WorkerSettingsKeys
     public const string SourcesRetried = "Download.SourcesRetried";
     /// <summary>"true" once the deletion reasons that came back empty (while the lookup asked the post flags, after the site moved deletions to /post_deletions.json) have been asked again.</summary>
     public const string DeletionReasonsRechecked = "Download.DeletionReasonsRechecked";
-    /// <summary>"true" once the posts marked lost although the export says they are not deleted (a replaced file, not a deletion) have been queued again.</summary>
-    public const string LivePostsRetried = "Download.LivePostsRetried";
+    /// <summary>"true" once the posts marked lost (or put off) although the export says they are not deleted have been queued again, now that the site is asked what became of their file.</summary>
+    public const string LivePostsRetried = "Download.LivePostsLookedUp";
     /// <summary>"false" pauses the downloader (default: on).</summary>
     public const string DownloadEnabled = "Download.Enabled";
     /// <summary>Most files fetched per UTC day (default 2000), so a new watch cannot hammer the site in one go.</summary>
