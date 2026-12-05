@@ -178,6 +178,9 @@
 
     settings-body {
       grid-area: body;
+
+      // Same look as the watch filters: monospace, full width
+      textarea { width: 100%; box-sizing: border-box; font-family: monospace; resize: vertical; }
     }
 
     settings-hint {
@@ -189,7 +192,7 @@
 
     &.inline {
       grid-template-areas: "head body" "hint hint";
-      grid-template-columns: 2fr 1fr;
+      grid-template-columns: minmax(0, 1fr) auto;
 
       settings-body { justify-self: end; }
     }
@@ -249,12 +252,14 @@
     .settings-nav-list { display: flex; }
     .settings-nav-select { display: none; }
 
+    // minmax(0, ...) so a long setting name wraps instead of pushing the value and hint to the right;
+    // a switch keeps its hint under the whole row instead of squeezing it into a narrow middle column.
     settings-entry {
       grid-template-areas: "head body" ". hint";
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       &.inline {
-        grid-template-areas: "head hint body";
-        grid-template-columns: 8fr 7fr 1fr;
+        grid-template-areas: "head body" "hint hint";
+        grid-template-columns: minmax(0, 1fr) auto;
       }
       &.bigtext {
         grid-template-columns: 1fr;
