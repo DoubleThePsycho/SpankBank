@@ -45,7 +45,7 @@
             @foreach (var post in Model.Posts.Items)
             {
               var rating = (PostRating)post.Rating switch { PostRating.Safe => "s", PostRating.Questionable => "q", _ => "e" };
-              <tr data-id="@post.Id">
+              <tr data-id="@post.Id" class="@(post.ImportError is not null || post.QueuedImport ? "has-note" : null)">
                 <td data-field="post"><a href="@SiteConfig.Url("posts/" + post.Id)" rel="nofollow noopener">#@post.Id</a>@if (post.IsDeleted) { <span class="missing-deleted" title="Deleted on @SiteConfig.Name"><svg-icon name="trash" width="14" height="14" /></span> }</td>
                 <td data-field="rating"><span class="rating-label">Rating: </span><span class="rating-@(rating)">@rating.ToUpperInvariant()</span></td>
                 <td data-field="posted">@(post.CreatedAt.Length >= 10 ? post.CreatedAt[..10] : post.CreatedAt)</td>
@@ -53,11 +53,11 @@
                 <td data-field="status">
                   @if (Model.ShowUnwanted)
                   {
-                    <span class="count-unwanted"><svg-icon name="copy_x" width="14" height="14" /> Unwanted</span>
+                    <span class="count-unwanted missing-state"><svg-icon name="copy_x" width="14" height="14" /> Unwanted</span>
                   }
                   else
                   {
-                    <span class="@(post.IsLost ? "count-lost" : "count-pending")"><svg-icon name="@(post.IsLost ? "skull" : "hourglass")" width="14" height="14" /> @(post.IsLost ? "Lost" : "Pending")</span>
+                    <span class="@(post.IsLost ? "count-lost" : "count-pending") missing-state"><svg-icon name="@(post.IsLost ? "skull" : "hourglass")" width="14" height="14" /> @(post.IsLost ? "Lost" : "Pending")</span>
                   }
                   @if (post.ImportError is { } importError) { <span class="missing-error">Upload failed: @importError</span> }
                   else if (post.QueuedImport) { <span class="missing-queued">Your file is waiting to be filed</span> }

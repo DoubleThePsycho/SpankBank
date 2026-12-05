@@ -118,8 +118,10 @@
   white-space: nowrap;
 
   &:hover { text-decoration: underline; }
-  &[aria-sort="ascending"]::after { content: " \25B2"; font-size: 0.7em; }
-  &[aria-sort="descending"]::after { content: " \25BC"; font-size: 0.7em; }
+  // The caret has a fixed slot, so sorting by another column never shifts the columns.
+  &::after { content: "\25B2"; display: inline-block; width: 1.4em; margin-left: 0.15em; font-size: 0.7em; text-align: center; visibility: hidden; }
+  &[aria-sort="ascending"]::after { visibility: visible; }
+  &[aria-sort="descending"]::after { content: "\25BC"; visibility: visible; }
 }
 
 // The "remove their posts too?" question in an artist's dialog. Not from e621ng.
@@ -290,6 +292,8 @@ $count-orange: #e8924a;
 
   .watch-row-actions form { display: inline; margin: 0; }
 }
+
+.artist-pools .hint { max-width: none; }
 
 .status-pill {
   display: inline-block;
@@ -463,7 +467,11 @@ div#c-tags div#a-index table.striped.tags-table {
     td[data-field="rating"] { grid-area: rating; justify-self: end; font-weight: bold; .rating-label { display: inline; font-weight: normal; color: themed("color-text-muted"); } }
     td[data-field="file"] { grid-area: file; font-size: 0.85rem; }
     td[data-field="posted"] { grid-area: posted; justify-self: end; color: themed("color-text-muted"); font-size: 0.85rem; }
-    td[data-field="status"] { grid-area: status; overflow-wrap: anywhere; }
+    // The status cell dissolves into the grid: its label sits top right, an upload message gets a line of its own.
+    td[data-field="status"] { display: contents; }
+    .missing-state { grid-area: status; }
+    .missing-error, .missing-queued { grid-area: note; overflow-wrap: anywhere; font-size: 0.85rem; }
+    tr.has-note { grid-template-areas: "post status rating" "file posted posted" "note note note"; }
   }
 }
 
@@ -487,6 +495,7 @@ div#c-tags div#a-index table.striped.tags-table {
   gap: 0 1rem;
 }
 .index-list-sort-by { font-size: 0.85rem; color: themed("color-text-muted"); }
+button.index-sort-link { background: none; border: 0; font: inherit; color: themed("color-link"); cursor: pointer; }
 .index-sort-link {
   display: inline-flex;
   align-items: center;
@@ -548,6 +557,8 @@ div#c-tags div#a-index table.striped.tags-table {
         "id id id id"
         "exported local . edit";
     }
+    // Without the Artist column (the artist's own page) the type takes the id's line.
+    &.local-pools-table.no-artist tr { grid-template-areas: "name name name status" "id id id type" "exported local . edit"; }
     &.local-pools-table {
       td[data-field="name"] { grid-area: name; }
       td.col-status { grid-area: status; }
@@ -599,6 +610,7 @@ div#c-tags div#a-index table.striped.tags-table {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas: "name actions" "artist type" "id share";
     }
+    &.suggested-pools-table.no-artist tr { grid-template-areas: "name actions" "id type" "share share"; }
     &.suggested-pools-table {
       td[data-field="name"] { grid-area: name; }
       td.col-auto { grid-area: actions; align-self: start; display: flex; gap: 0.75rem; }
@@ -628,6 +640,15 @@ div#c-tags div#a-index table.striped.tags-table {
     }
 
     // The suggested pools: the share sits on the id's line.
+    // A disabled artist is just its name and the Enabled/Disabled pill.
+    &.artists-table tr.is-disabled {
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding-top: 0.45rem; padding-bottom: 0.45rem;
+      td[data-field="name"] { grid-column: 1; opacity: 0.6; }
+      td.col-status { grid-column: 2; align-self: center; }
+      td:not([data-field="name"]):not(.col-status) { display: none; }
+    }
+
     tr.is-off td:not(.col-status) { opacity: 0.55; }
   }
 

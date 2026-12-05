@@ -1,0 +1,41 @@
+@model SpankBank.Web.Services.SuggestedPoolsTableModel
+@* Pools that hold posts of watched artists, waiting to be added or ignored: /pools/suggested and an artist's Pools tab. *@
+<div class="table-scroll">
+  <table class="striped watches-table pools-table suggested-pools-table table-cards@(Model.ShowArtist ? "" : " no-artist")">
+    <thead>
+      <tr class="column-headers">
+        <th class="col-id">ID</th>
+        <th>Pool</th>
+        <th>Type</th>
+        @if (Model.ShowArtist) { <th>Artist</th> }
+        <th class="sep">Their share</th>
+        <th class="col-auto sep"></th>
+      </tr>
+    </thead>
+    <tbody>
+      @foreach (var suggestion in Model.Items)
+      {
+        <tr>
+          <td class="col-id">@suggestion.PoolId</td>
+          @if (Model.LocalLinks) { <td data-field="name"><a href="/pool/@suggestion.PoolId">@suggestion.PoolName</a></td> }
+          else { <td data-field="name"><a href="@(SiteConfig.Url("pools/" + suggestion.PoolId))" rel="nofollow noopener">@suggestion.PoolName</a></td> }
+          <td data-field="type">@suggestion.Category</td>
+          @if (Model.ShowArtist) { <td data-field="artist"><a href="/artist/@Uri.EscapeDataString(suggestion.Artist)" class="tag-type-1">@suggestion.Artist</a></td> }
+          <td class="sep nowrap" data-field="share">@suggestion.ArtistPosts of @suggestion.PoolPosts (@suggestion.SharePercent.ToString("0")%)@(suggestion.IsRoot ? "" : " · part of a larger pool")</td>
+          <td class="col-auto sep watch-row-actions">
+            <form method="post" asp-page-handler="AcceptSuggestion">
+              <input type="hidden" name="poolId" value="@suggestion.PoolId">
+              @if (Model.ShowArtist) { <input type="hidden" name="artist" value="@suggestion.Artist"> } else { <input type="hidden" name="name" value="@Model.ArtistName"> }
+              <a href="#" data-submit>Add</a>
+            </form>
+            <form method="post" asp-page-handler="IgnoreSuggestion">
+              <input type="hidden" name="artistId" value="@suggestion.ArtistWatchId"><input type="hidden" name="poolId" value="@suggestion.PoolId">
+              @if (!Model.ShowArtist) { <input type="hidden" name="name" value="@Model.ArtistName"> }
+              <a href="#" data-submit>Ignore</a>
+            </form>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
