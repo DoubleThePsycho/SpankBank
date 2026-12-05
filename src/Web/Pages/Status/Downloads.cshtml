@@ -15,12 +15,6 @@
     <div class="status-downloads" hidden></div>
   </section>
 
-  @{
-      var importHelp = $"Name each file after its post id: 03469863.jpg, [001] 03469863.jpg or 03469863.raw.jpg (when an id has a .raw file, that one is used). "
-          + $"Only posts {SiteConfig.Name} has deleted, or that were lost, and this device does not have are taken; files you already have, or that the site still serves, are not uploaded. "
-          + "A file whose MD5 is the post's is filed as the original; any other is kept as your own edited version (marked custom)."
-          + (Model.SkipInferior ? " Posts deleted as an inferior version or a low-effort edit are skipped too (Settings > Downloads); their reasons are looked up first." : "");
-  }
   <div class="status-top">
     <section class="status-stats">
       <h2>Stats</h2>
@@ -35,9 +29,8 @@
 
     <section class="status-add">
       <h2>Add files from this device
-        <button type="button" class="info-button info-muted" data-toggle-info="import-info" aria-controls="import-info" aria-expanded="false" title="@importHelp" aria-label="How files are matched"><svg-icon name="info" width="16" height="16" /></button>
+        <button type="button" class="info-button info-muted" data-open-dialog="modal-import-help" title="How files are matched" aria-label="How files are matched"><svg-icon name="info" width="16" height="16" /></button>
       </h2>
-      <p class="hint import-info" id="import-info" hidden>@importHelp</p>
       <section class="file-import" id="importer" data-check-url="/status/downloads/check" data-upload-url="/status/downloads/import">
         <div class="file-import-drop" tabindex="0">
           <p>
@@ -46,6 +39,7 @@
             or
             <label class="st-button"><input type="file" multiple webkitdirectory hidden data-pick="folder"> Choose a folder</label>
           </p>
+          <p class="hint">Name each file after its post id, e.g. <code>03469863.jpg</code>. Only posts @SiteConfig.Name has deleted that this device does not have are taken.</p>
         </div>
         <div class="file-import-summary" hidden></div>
         <ul class="file-import-log"></ul>
@@ -81,6 +75,32 @@
   {
     <p class="hint lost-note">@Model.LostCount.ToString("N0") more @(Model.LostCount == 1 ? "post is" : "posts are") lost: deleted on @SiteConfig.Name, and no source or archive has the file. They are not listed; each artist's missing page shows theirs.</p>
   }
+  <div class="st-overlay hidden" id="modal-import-help" role="dialog" aria-modal="true" aria-labelledby="modal-import-help-title" tabindex="-1">
+    <div class="st-overlay-wrapper import-help-dialog">
+      <button type="button" class="st-button close-button" aria-label="Close">&times;</button>
+      <div class="simple_form">
+        <h1 id="modal-import-help-title">Adding files from this device</h1>
+        <h3>File names</h3>
+        <p>Name each file after its post id. All of these work:</p>
+        <ul>
+          <li><code>03469863.jpg</code></li>
+          <li><code>[001] 03469863.jpg</code></li>
+          <li><code>03469863.raw.jpg</code>: when an id has a <code>.raw</code> file, that one is used</li>
+        </ul>
+        <h3>Which posts are taken</h3>
+        <ul>
+          <li>Posts @SiteConfig.Name has deleted, or that were lost, and this device does not have.</li>
+          <li>Files you already have, or that the site still serves, are not uploaded.</li>
+          @if (Model.SkipInferior) { <li>Posts deleted as an inferior version or a low-effort edit are skipped too (Settings &gt; Downloads); their reasons are looked up first.</li> }
+        </ul>
+        <h3>How a file is filed</h3>
+        <ul>
+          <li>Same MD5 as the post: filed as the original.</li>
+          <li>Any other file: kept as your own edited version (marked custom).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
 </div></div>
 <script type="module" src="~/dist/status.js" asp-append-version="true"></script>
 <script type="module" src="~/dist/importer.js" asp-append-version="true"></script>

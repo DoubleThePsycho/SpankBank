@@ -161,31 +161,27 @@ function localStamps (): void {
 }
 localStamps();
 
-const checksumDialog = document.getElementById("modal-checksum");
+// Dialogs (.st-overlay): a button with data-open-dialog opens the one it names; the close button, a click on the backdrop and Escape close.
 document.addEventListener("click", (event) => {
   const target = event.target as HTMLElement;
-  const button = target.closest<HTMLElement>("button[data-checksum]");
-  if (button && checksumDialog) {
-    document.getElementById("checksum-expected")!.textContent = button.dataset.expected ?? "";
-    document.getElementById("checksum-got")!.textContent = button.dataset.got ?? "";
-    checksumDialog.classList.remove("hidden");
+  const checksum = target.closest<HTMLElement>("button[data-checksum]");
+  if (checksum) {
+    document.getElementById("checksum-expected")!.textContent = checksum.dataset.expected ?? "";
+    document.getElementById("checksum-got")!.textContent = checksum.dataset.got ?? "";
+    document.getElementById("modal-checksum")?.classList.remove("hidden");
     return;
   }
-  if (checksumDialog && target.closest("#modal-checksum button.close-button")) checksumDialog.classList.add("hidden");
+  const opener = target.closest<HTMLElement>("[data-open-dialog]");
+  if (opener) {
+    document.getElementById(opener.dataset.openDialog!)?.classList.remove("hidden");
+    return;
+  }
+  if (target.closest("button.close-button")) target.closest(".st-overlay")?.classList.add("hidden");
 });
 document.addEventListener("mousedown", (event) => {
-  if (event.target === checksumDialog) checksumDialog?.classList.add("hidden");
+  const target = event.target as HTMLElement;
+  if (target.classList.contains("st-overlay")) target.classList.add("hidden");
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") checksumDialog?.classList.add("hidden");
-});
-
-// An (i) button with data-toggle-info shows or hides the paragraph it names (its text is also the button's tooltip).
-document.addEventListener("click", (event) => {
-  const button = (event.target as HTMLElement).closest<HTMLElement>("[data-toggle-info]");
-  if (!button) return;
-  const panel = document.getElementById(button.dataset.toggleInfo!);
-  if (!panel) return;
-  panel.hidden = !panel.hidden;
-  button.setAttribute("aria-expanded", String(!panel.hidden));
+  if (event.key === "Escape") document.querySelectorAll(".st-overlay:not(.hidden)").forEach((overlay) => overlay.classList.add("hidden"));
 });
