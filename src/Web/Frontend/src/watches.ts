@@ -309,6 +309,40 @@ document.querySelectorAll<HTMLTableElement>("table.watches-table:not([data-serve
       if (event.key === "Enter" || event.key === " ") { event.preventDefault(); sort(); }
     });
   });
+
+  // A table drawn as cards on a phone has no visible headers: the same sorting gets a row of buttons above it
+  // (hidden from 40rem up, like the server's sort links), each one clicking its header.
+  if (!table.classList.contains("table-cards")) return;
+  const sortable = headers.filter((header) => header.classList.contains("sortable-header"));
+  if (sortable.length === 0) return;
+  const bar = document.createElement("div");
+  bar.className = "table-sort-bar index-list-header";
+  bar.setAttribute("role", "group");
+  bar.setAttribute("aria-label", "Sort by");
+  const buttons = sortable.map((header) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "index-sort-link";
+    const label = document.createElement("span");
+    label.className = "sort-label";
+    label.textContent = header.dataset.cardLabel || header.textContent?.trim() || "";
+    const mark = document.createElement("span");
+    mark.className = "sort-mark";
+    mark.setAttribute("aria-hidden", "true");
+    button.append(label, mark);
+    button.addEventListener("click", () => {
+      header.click();
+      buttons.forEach((other, index) => {
+        const state = sortable[index].getAttribute("aria-sort");
+        other.classList.toggle("is-sorted", state !== null);
+        if (state) other.setAttribute("aria-current", "true"); else other.removeAttribute("aria-current");
+        (other.querySelector(".sort-mark") as HTMLElement).textContent = state === "ascending" ? "\u25B2" : state === "descending" ? "\u25BC" : "";
+      });
+    });
+    return button;
+  });
+  bar.append(...buttons);
+  (table.closest(".table-scroll") ?? table).before(bar);
 });
 
 // ---- Artist page: character table ----------------------------------------------------------------

@@ -5,10 +5,10 @@
     var lead = Model.ShowArtist ? 4 : 3;
     var trail = Model.Editable ? 2 : 1;
 
-    async Task Head(string key, string label, string? cssClass = null, string? icon = null, string? title = null)
+    async Task Head(string key, string label, string? cssClass = null, string? icon = null, string? title = null, string? cardLabel = null)
     {
         var aria = view?.AriaSort(key);
-        <th class="@cssClass" aria-sort="@aria">
+        <th class="@cssClass" aria-sort="@aria" data-card-label="@cardLabel">
           @if (view is null)
           {
             if (icon is null) { @label }
@@ -33,7 +33,7 @@
   <partial name="_CardSortBar" model="new SpankBank.Web.Services.CardSortBarModel(view, keys)" />
 }
 <div class="table-scroll">
-  <table class="striped watches-table pools-table local-pools-table table-cards" @(view is null ? null : "data-server-sorted")>
+  <table class="striped watches-table pools-table local-pools-table table-cards@(Model.ShowArtist ? "" : " no-artist")" @(view is null ? null : "data-server-sorted")>
     <thead>
       <tr class="group-headers">
         <th colspan="@lead" class="group-blank"></th>
@@ -45,8 +45,8 @@
         @if (Model.ShowArtist) { await Head("artist", "Artist"); }
         @{
             await Head("type", "Type");
-            await Head("pages", "In the export", "col-count count-db sep", "database", $"Pages in the {SiteConfig.Name} export");
-            await Head("local", "Local", "col-count count-downloaded", "download", "Pages on this device");
+            await Head("pages", "In the export", "col-count count-db sep", "database", $"Pages in the {SiteConfig.Name} export", "Export");
+            await Head("local", "Local", "col-count count-downloaded", "download", "Pages on this device", "Here");
             await Head("status", "Status", "col-status sep");
         }
         @if (Model.Editable) { <th class="col-auto"></th> }

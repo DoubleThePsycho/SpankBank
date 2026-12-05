@@ -237,29 +237,7 @@
             }
             else
             {
-              <table class="striped">
-                <thead><tr><th>Pool</th><th>Type</th><th>Their share</th><th></th></tr></thead>
-                <tbody>
-                  @foreach (var suggestion in Model.Suggestions)
-                  {
-                    <tr>
-                      <td><a href="/pool/@suggestion.PoolId">@suggestion.PoolName</a></td>
-                      <td>@suggestion.Category</td>
-                      <td>@suggestion.ArtistPosts of @suggestion.PoolPosts (@suggestion.SharePercent.ToString("0")%)@(suggestion.IsRoot ? "" : " · part of a larger pool")</td>
-                      <td class="watch-row-actions" style="white-space: nowrap; text-align: right;">
-                        <form method="post" asp-page-handler="AcceptSuggestion" style="display:inline-block">
-                          <input type="hidden" name="poolId" value="@suggestion.PoolId"><input type="hidden" name="name" value="@artist.Name">
-                          <a href="#" data-submit>Add</a>
-                        </form>
-                        <form method="post" asp-page-handler="IgnoreSuggestion" style="display:inline-block; margin-left: 0.75rem">
-                          <input type="hidden" name="artistId" value="@suggestion.ArtistWatchId"><input type="hidden" name="poolId" value="@suggestion.PoolId"><input type="hidden" name="name" value="@artist.Name">
-                          <a href="#" data-submit>Ignore</a>
-                        </form>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+              <partial name="_SuggestedPoolsTable" model="new SpankBank.Web.Services.SuggestedPoolsTableModel(Model.Suggestions, artist.Name, LocalLinks: true)" />
             }
             <p><a href="/artist/@Uri.EscapeDataString(artist.Name)?tab=pools@(Model.ShowAllSuggestions ? "" : "&all=1")">@(Model.ShowAllSuggestions ? "Show only likely pools" : "Show every pool with at least two of their posts")</a></p>
           </section>
