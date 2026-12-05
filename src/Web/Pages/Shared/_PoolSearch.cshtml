@@ -14,6 +14,15 @@
     @if (Model.Scope == SpankBank.Web.Services.PoolScope.Local)
     {
       <div class="input string"><label for="artist">Artist</label><input type="text" id="artist" name="artist" value="@query.Artist" autocomplete="off"><p class="hint">The artist a pool was added for</p></div>
+      <div class="input select">
+        <label for="pages">Pages</label>
+        <select id="pages" name="pages">
+          <option value="">Any</option>
+          <option value="partial" selected="@(query.Pages == "partial")">Some missing</option>
+          <option value="none" selected="@(query.Pages == "none")">None on this device</option>
+          <option value="stuck" selected="@(query.Pages == "stuck")">None, and nothing left to fetch (lost or unwanted)</option>
+        </select>
+      </div>
       @if (query.ShowDisabled) { <input type="hidden" name="show" value="disabled"> }
       @if (view is not null) { <input type="hidden" name="sort" value="@view.Sort"><input type="hidden" name="dir" value="@(view.Descending ? "desc" : "asc")"> }
     }

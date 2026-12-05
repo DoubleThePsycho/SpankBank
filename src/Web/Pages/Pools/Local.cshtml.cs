@@ -27,7 +27,7 @@ public partial class LocalModel : WatchPageModel
     {
         Query = PoolQuery.From(Request.Query);
         View = new ListView("/pools/local", sort, dir, int.TryParse(Request.Query["page"], out var page) ? page : 1, defaultSort: "id", defaultDescending: true, extraQuery: Query.Extra(PoolScope.Local));
-        Pools = Watches.GetPoolPage(View.Sort, View.Descending, View.Page, ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize)), Query.ShowDisabled, Query.Name, Query.Artist);
+        Pools = Watches.GetPoolPage(View.Sort, View.Descending, View.Page, ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize)), Query.ShowDisabled, Query.Name, Query.Artist, Query.Pages);
         DisabledCount = Watches.CountDisabledPools();
     }
 
