@@ -370,7 +370,8 @@ public sealed class DownloadStore
         cmd.ExecuteNonQuery();
     }
 
-    private const string NotLost = "COALESCE(LastError, '') NOT LIKE 'Deleted on % and not found%' AND COALESCE(LastError, '') NOT LIKE 'The catalog has no file%'";
+    // Not lost, and still wanted: a post no watch matches any more (its artist was removed) is never tried again, so its old failure is no problem.
+    private const string NotLost = "COALESCE(LastError, '') NOT LIKE 'Deleted on % and not found%' AND COALESCE(LastError, '') NOT LIKE 'The catalog has no file%' AND PostId IN (SELECT PostId FROM WatchMatches)";
 
     /// <summary>
     /// Forgets the "lost" verdict (and the put-off) of posts the export says are not deleted: older versions took a missing file for a
@@ -395,7 +396,7 @@ public sealed class DownloadStore
         using var connection = new SqliteConnection($"Data Source={_paths.AppDatabasePath}");
         connection.Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"SELECT COUNT(*) FROM DownloadAttempts WHERE NOT ({NotLost});";
+        cmd.CommandText = "SELECT COUNT(*) FROM DownloadAttempts WHERE LastError LIKE 'Deleted on % and not found%' OR LastError LIKE 'The catalog has no file%';";
         return Convert.ToInt32(cmd.ExecuteScalar());
     }
 
