@@ -25,8 +25,8 @@
     @if (Model.Stats.Unwanted > 0 || Model.ShowUnwanted)
     {
       <p class="missing-switch">
-        @if (Model.ShowUnwanted) { <a href="@missingUrl">Lost and pending (@((Model.Stats.Lost + Model.Stats.Pending).ToString("N0")))</a><text> | </text><strong>Unwanted @Model.Stats.Unwanted.ToString("N0")</strong> }
-        else { <strong>Lost and pending (@((Model.Stats.Lost + Model.Stats.Pending).ToString("N0")))</strong><text> | </text><a href="@missingUrl?show=unwanted">Unwanted @Model.Stats.Unwanted.ToString("N0")</a> }
+        @if (Model.ShowUnwanted) { <a href="@missingUrl">Lost and pending (@((Model.Stats.Lost + Model.Stats.Pending).ToString("N0")))</a><text> | </text><strong>Unwanted (@Model.Stats.Unwanted.ToString("N0"))</strong> }
+        else { <strong>Lost and pending (@((Model.Stats.Lost + Model.Stats.Pending).ToString("N0")))</strong><text> | </text><a href="@missingUrl?show=unwanted">Unwanted (@Model.Stats.Unwanted.ToString("N0"))</a> }
       </p>
     }
 
