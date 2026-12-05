@@ -446,3 +446,64 @@ div#c-tags div#a-index table.striped.tags-table {
   .count-unwanted { color: themed("color-text-muted"); }
   svg { vertical-align: middle; }
 }
+
+// A table drawn as cards on a phone: every row becomes a small card (name and status on top, the facts below), the column
+// headers go and the sorting moves to the sort bar above the table. From 40rem up it is the ordinary table. The cells are
+// found by the classes and data-fields of the pools table.
+.table-sort-bar { display: none; }
+
+@media (max-width: 40rem) {
+  .table-sort-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.5rem;
+    select { flex: 1 1 auto; min-width: 0; }
+    .sort-dir { padding: 0 0.5rem; font-size: 0.9rem; }
+  }
+
+  .table-scroll:has(> table.table-cards) { overflow: visible; }
+
+  table.watches-table.table-cards {
+    &, tbody { display: block; }
+    thead { display: none; }
+
+    tr {
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "name name name status"
+        "id type artist edit"
+        "exported local local local";
+      align-items: center;
+      gap: 0.3rem 0.75rem;
+      margin: 0 0 0.5rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 0.25rem;
+    }
+
+    td {
+      display: block;
+      min-width: 0;
+      width: auto;
+      padding: 0;
+      border: 0;
+      text-align: left;
+      white-space: normal;
+    }
+
+    td[data-field="name"] { grid-area: name; font-weight: bold; overflow-wrap: anywhere; }
+    td.col-status { grid-area: status; justify-self: end; min-width: 0; }
+    td.col-id { grid-area: id; &::before { content: "#"; } }
+    td[data-field="type"] { grid-area: type; }
+    td[data-field="artist"] { grid-area: artist; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; &::before { content: "for "; } }
+    td.col-auto { grid-area: edit; justify-self: end; }
+    td.count-db { grid-area: exported; &::before { content: "In export "; } }
+    td.count-downloaded { grid-area: local; &::before { content: "Here "; } }
+    td.count-db, td.count-downloaded, td.col-id, td[data-field="type"], td[data-field="artist"] { font-size: 0.85rem; color: themed("color-text-muted"); }
+    td.count-downloaded.is-partial { color: #f0a030; }
+    td.count-downloaded.is-none { color: #e05555; }
+
+    tr.is-off td:not(.col-status) { opacity: 0.55; }
+  }
+}

@@ -25,8 +25,22 @@
         </th>
     }
 }
+@if (view is not null)
+{
+  @* Phones have no column headers (each row is a card), so the sorting moves into this bar. *@
+  var keys = new List<(string Key, string Label)> { ("id", "ID"), ("name", "Pool") };
+  if (Model.ShowArtist) keys.Add(("artist", "Artist"));
+  keys.AddRange([("type", "Type"), ("pages", "Pages in the export"), ("local", "Pages here"), ("status", "Status")]);
+  <div class="table-sort-bar">
+    <label for="pools-sort">Sort by</label>
+    <select id="pools-sort" data-sort-select>
+      @foreach (var (key, label) in keys) { <option value="@view.SortUrl(key)" selected="@(view.Sort == key)">@label</option> }
+    </select>
+    <a class="sort-dir" href="@view.SortUrl(view.Sort)" title="Reverse the order" aria-label="Reverse the order">@(view.Descending ? "\u25BC" : "\u25B2")</a>
+  </div>
+}
 <div class="table-scroll">
-  <table class="striped watches-table pools-table" @(view is null ? null : "data-server-sorted")>
+  <table class="striped watches-table pools-table table-cards" @(view is null ? null : "data-server-sorted")>
     <thead>
       <tr class="group-headers">
         <th colspan="@lead" class="group-blank"></th>
