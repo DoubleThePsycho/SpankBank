@@ -84,6 +84,7 @@
 // Pool gallery: one cover per pool with its name underneath.
 #c-pools .pool-gallery {
   .pool-card {
+    position: relative; // the missing-pages pill sits over the cover's corner
     display: flex;
     flex-flow: column;
     align-items: stretch;
@@ -105,6 +106,7 @@
     }
 
     // Pages this device lacks: orange for some, red for all (the gallery's pill, no click)
+    .thm-pills { width: 100%; }
     .thm-pill-missing { color: #f0a030; cursor: default; &.is-all { color: #e05555; } }
   }
 }
