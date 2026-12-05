@@ -38,6 +38,7 @@ builder.Services.AddSingleton(new DownloadedPostSearch(paths));
 builder.Services.AddSingleton(new LocalTagCounts(paths));
 builder.Services.AddSingleton(new CatalogBrowser(paths.ServerDatabasePath));
 builder.Services.AddSingleton(new DownloadedPostsRepository(paths.DeviceDatabasePath));
+builder.Services.AddSingleton<SpankBank.Web.Services.DTextRenderer>();
 builder.Services.AddSingleton(new TagsRepository(paths.ServerDatabasePath));
 var watchesRepository = new WatchesRepository(paths.AppDatabasePath, paths.ServerDatabasePath);
 builder.Services.AddSingleton(watchesRepository);

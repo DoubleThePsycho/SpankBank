@@ -20,6 +20,7 @@
   <ItemGroup>
     <!-- Pure page-number logic of the web app, tested without referencing the whole web project. -->
     <Compile Include="..\..\src\Web\Services\Pager.cs" Link="Pager.cs" />
+    <Compile Include="..\..\src\Web\Services\DTextLinks.cs" Link="DTextLinks.cs" />
   </ItemGroup>
 
   <ItemGroup>

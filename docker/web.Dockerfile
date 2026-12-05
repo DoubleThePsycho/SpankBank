@@ -12,6 +12,11 @@ RUN npx vite build
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /repo
 
+# g++ builds e621ng's DText parser (src/Native/dtext, run by the SpankBank.Core build) into libdtext.so.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends g++ \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY SpankBank.slnx ./
 COPY src/Core/SpankBank.Core.csproj src/Core/
 COPY src/Data/SpankBank.Data.csproj src/Data/

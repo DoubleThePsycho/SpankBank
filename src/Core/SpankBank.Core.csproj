@@ -6,6 +6,25 @@
     <Nullable>enable</Nullable>
     <RootNamespace>SpankBank.Core</RootNamespace>
     <AssemblyName>SpankBank.Core</AssemblyName>
+    <DTextDir>$(MSBuildThisFileDirectory)..\Native\dtext\</DTextDir>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SpankBank.Tests" />
+  </ItemGroup>
+
+  <!-- e621ng's DText parser (src/Native/dtext), built into libdtext.so with g++. Without g++ (or on Windows) nothing is built
+       and SpankBank.Core.Text.DText reports itself unavailable; descriptions are then shown as plain text. -->
+  <Target Name="BuildDText" BeforeTargets="AssignTargetPaths" Condition="'$(OS)' != 'Windows_NT'"
+          Inputs="$(DTextDir)dtext.cpp;$(DTextDir)dtext.h;$(DTextDir)shim.cpp;$(DTextDir)build.sh" Outputs="$(DTextDir)out\libdtext.so">
+    <Exec Command="sh &quot;$(DTextDir)build.sh&quot;" IgnoreExitCode="true" />
+  </Target>
+
+  <Target Name="IncludeDText" BeforeTargets="AssignTargetPaths" AfterTargets="BuildDText" Condition="'$(OS)' != 'Windows_NT'">
+    <ItemGroup>
+      <None Include="$(DTextDir)out\libdtext.so" Condition="Exists('$(DTextDir)out\libdtext.so')" Link="libdtext.so"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 
 </Project>
