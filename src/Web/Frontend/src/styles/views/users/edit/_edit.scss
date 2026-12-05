@@ -173,7 +173,8 @@
       margin-left: 0.25em;
       font-size: 0.85rem;
 
-      label { font-weight: normal; }
+      // forms.scss sets labels to nowrap; a long setting name has to wrap inside its column
+      label { font-weight: normal; white-space: normal; }
     }
 
     settings-body {
@@ -193,6 +194,8 @@
     &.inline {
       grid-template-areas: "head body" "hint hint";
       grid-template-columns: minmax(0, 1fr) auto;
+
+      settings-hint { margin-left: 0.25em; } // lines up with the setting name
 
       settings-body { justify-self: end; }
     }
