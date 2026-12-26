@@ -69,3 +69,35 @@ public class NonArtistTagsTests : IDisposable
         Assert.Empty(_watches.RemoveNonArtistWatches()); // nothing left to remove
     }
 }
+
+public class LocalOnlyTagsTests
+{
+    private static readonly Dictionary<string, int> Local = new() { ["piporete"] = 442, ["pipe_dream"] = 3, ["fox"] = 900, ["gone_general"] = 5 };
+    private static ISet<string> InCatalog(IReadOnlyCollection<string> names) => names.Where(n => n == "pipe_dream" || n == "fox").ToHashSet();
+    private static readonly HashSet<string> Artists = new(StringComparer.OrdinalIgnoreCase) { "piporete" };
+
+    [Fact]
+    public void Offers_a_local_tag_the_catalog_lacks_and_skips_those_it_has()
+    {
+        var found = LocalOnlyTags.Find("pip", null, 20, Local, InCatalog, Artists);
+        Assert.Equal(["piporete"], found.Select(t => t.Name));
+        Assert.Equal(1, found[0].Category); // a watched artist
+        Assert.Equal(0, found[0].PostCount);
+    }
+
+    [Fact]
+    public void Respects_the_category_and_the_room_left()
+    {
+        Assert.Empty(LocalOnlyTags.Find("pip", 4, 20, Local, InCatalog, Artists));
+        Assert.Equal(["piporete"], LocalOnlyTags.Find("pip", 1, 20, Local, InCatalog, Artists).Select(t => t.Name));
+        Assert.Empty(LocalOnlyTags.Find("pip", null, 0, Local, InCatalog, Artists));
+        Assert.Equal(["gone_general"], LocalOnlyTags.Find("gone", 0, 20, Local, InCatalog, Artists).Select(t => t.Name));
+    }
+
+    [Fact]
+    public void Wildcards_work_like_the_catalog_search()
+    {
+        Assert.Equal(["piporete"], LocalOnlyTags.Find("*orete", null, 20, Local, InCatalog, Artists).Select(t => t.Name));
+        Assert.Equal(["piporete"], LocalOnlyTags.Find("p*e", null, 20, Local, InCatalog, Artists).Select(t => t.Name));
+    }
+}

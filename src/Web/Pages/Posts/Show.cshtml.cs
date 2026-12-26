@@ -18,7 +18,7 @@ public class ShowModel : PageModel
     private readonly LocalTagCounts _localCounts;
     private IReadOnlyDictionary<string, int> _localCountsOfPost = new Dictionary<string, int>();
 
-    public ShowModel(DownloadedPostsRepository downloaded, PostsRepository catalog, TagsRepository tags, DownloadedPostSearch search, FavoritesRepository favorites, LocalTagCounts localCounts, DownloadStore downloads, ExtraFilesStore extras)
+    public ShowModel(DownloadedPostsRepository downloaded, PostsRepository catalog, TagsRepository tags, DownloadedPostSearch search, FavoritesRepository favorites, LocalTagCounts localCounts, DownloadStore downloads, ExtraFilesStore extras, WatchesRepository watches)
     {
         _extras = extras;
         _downloads = downloads;
@@ -28,6 +28,7 @@ public class ShowModel : PageModel
         _downloaded = downloaded;
         _catalog = catalog;
         _tags = tags;
+        _watches = watches;
     }
 
     private readonly DownloadStore _downloads;
@@ -205,17 +206,20 @@ public class ShowModel : PageModel
     /// <summary>How many posts on this device carry the tag (the sidebar's "local" column).</summary>
     public int LocalCount(string tag) => _localCountsOfPost.GetValueOrDefault(tag);
 
+    private readonly WatchesRepository _watches;
+
     private void BuildTagGroups()
     {
         var names = Post.TagString.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var known = _tags.GetTagInfo(names).ToDictionary(t => t.Name);
         _localCountsOfPost = _localCounts.Get(names);
+        var artists = _watches.WatchedSources(WatchedItemType.Artist);
 
         var groups = new List<(string, string, IReadOnlyList<TagInfo>)>();
         foreach (var (category, cssName, header) in TagCategories.SidebarOrder)
         {
             var inGroup = names
-                .Select(name => known.TryGetValue(name, out var info) ? info : new TagInfo(name, 0, 0)) // not in the catalog: general
+                .Select(name => known.TryGetValue(name, out var info) ? info : LocalOnlyTags.Unlisted(name, artists)) // not in the catalog: an artist when watched, else general
                 .Where(info => info.Category == category)
                 .OrderBy(info => info.Name, StringComparer.Ordinal)
                 .ToList();

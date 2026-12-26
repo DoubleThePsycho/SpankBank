@@ -180,11 +180,16 @@ app.MapDelete("/favorite_folders/{id:long}", (long id, FavoriteFolders folders) 
 app.MapPost("/favorites/{id:long}/move", (long id, FolderRequest body, FavoriteFolders folders) => Folder(() => { folders.MovePost(id, body.FolderId); return new { id, folder_id = body.FolderId }; }));
 
 // e621ng-compatible tag autocomplete (js/components/autocomplete/providers/TagProvider.ts).
-app.MapGet("/tags/autocomplete.json", (HttpContext http, TagsRepository tags, LocalTagCounts localCounts) =>
+app.MapGet("/tags/autocomplete.json", (HttpContext http, TagsRepository tags, WatchesRepository watches, LocalTagCounts localCounts) =>
 {
     var term = http.Request.Query["search[name_matches]"].ToString();
     int? category = int.TryParse(http.Request.Query["search[category]"], out var c) ? c : null;
-    var found = tags.Autocomplete(term, category);
+    var found = tags.Autocomplete(term, category).ToList();
+    // Tags the catalog has no row for but local posts carry (e.g. a watched artist gone from the site) come last.
+    if (found.Count < 20)
+        found.AddRange(LocalOnlyTags.Find(term, category, 20 - found.Count, localCounts.All(),
+            names => tags.GetTagInfo(names).Select(t => t.Name).ToHashSet(StringComparer.Ordinal),
+            watches.WatchedSources(SpankBank.Core.Models.WatchedItemType.Artist)));
     var local = localCounts.Get(found.Select(t => t.Name));
     return Results.Json(found.Select(t => new
     {

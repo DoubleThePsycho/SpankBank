@@ -1,3 +1,4 @@
+using SpankBank.Core.Models;
 using SpankBank.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -16,13 +17,14 @@ public class IndexModel : PageModel
     private readonly TagsRepository _tags;
     private readonly LocalTagCounts _localCounts;
 
-    public IndexModel(DownloadedPostSearch search, TagsRepository tags, FavoriteFolders folders, CatalogBrowser catalog, LocalTagCounts localCounts)
+    public IndexModel(DownloadedPostSearch search, TagsRepository tags, FavoriteFolders folders, CatalogBrowser catalog, LocalTagCounts localCounts, WatchesRepository watches)
     {
         _localCounts = localCounts;
         _catalog = catalog;
         _folders = folders;
         _search = search;
         _tags = tags;
+        _watches = watches;
     }
 
     [BindProperty(SupportsGet = true, Name = "tags")]
@@ -97,6 +99,7 @@ public class IndexModel : PageModel
         return text.Contains("order:", StringComparison.OrdinalIgnoreCase) ? text : text + " order:favorited";
     }
 
+    private readonly WatchesRepository _watches;
     private IReadOnlyDictionary<string, int> _localCountsOfSidebar = new Dictionary<string, int>();
 
     /// <summary>How many posts on this device carry the tag (the sidebar's "local" column).</summary>
@@ -109,8 +112,9 @@ public class IndexModel : PageModel
         var frequencies = _search.TagFrequencies(Items.Select(i => i.Id).ToList());
         var info = _tags.GetTagInfo(frequencies.Keys.ToList()).ToDictionary(t => t.Name);
 
+        var artists = _watches.WatchedSources(WatchedItemType.Artist);
         var top = frequencies
-            .Select(f => (Name: f.Key, Count: f.Value, Info: info.TryGetValue(f.Key, out var t) ? t : new TagInfo(f.Key, 0, 0)))
+            .Select(f => (Name: f.Key, Count: f.Value, Info: info.TryGetValue(f.Key, out var t) ? t : LocalOnlyTags.Unlisted(f.Key, artists)))
             .OrderByDescending(t => t.Count)
             .ThenByDescending(t => t.Info.PostCount)
             .ThenBy(t => t.Name, StringComparer.Ordinal)
