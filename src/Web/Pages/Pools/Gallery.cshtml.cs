@@ -41,6 +41,9 @@ public class GalleryModel : PageModel
     public int LastPage { get; private set; } = 1;
 
     public PoolQuery Query { get; private set; } = PoolQuery.From(new Microsoft.AspNetCore.Http.QueryCollection());
+
+    /// <summary>The order of the gallery (the sort links; last updated first unless chosen) and its paging links.</summary>
+    public ListView View { get; private set; } = new("/pools/local/gallery", null, null, 1, "updated", true);
     public int DisabledCount { get; private set; }
 
     // Shown by the shared layout; the Add pool dialog (local scope) comes back here with its answer.
@@ -54,6 +57,8 @@ public class GalleryModel : PageModel
         Query = PoolQuery.From(Request.Query);
         PageNumber = int.TryParse(Request.Query["page"], out var page) && page > 0 ? page : 1;
 
+        View = IsLocal ? PoolSort.Local("/pools/local/gallery", Request.Query, Query, PageNumber)
+                       : PoolSort.Online("/pools/online/gallery", Request.Query, Query, PageNumber);
         if (IsLocal) LoadLocal(); else LoadOnline();
         LastPage = (int)Math.Max(1, (Total + PageSize - 1) / PageSize);
         return Page();
@@ -61,12 +66,12 @@ public class GalleryModel : PageModel
 
     private void LoadLocal()
     {
-        // The same pools, search and paging as the list (sorted by name), shown as covers.
-        var found = _watches.GetPoolPage("name", false, PageNumber, PageSize, Query.ShowDisabled, Query.Name, Query.Artist, Query.Pages);
+        // The same pools, search, order and paging as the list, shown as covers.
+        var found = _watches.GetPoolPage(View.Sort, View.Descending, PageNumber, PageSize, Query.ShowDisabled, Query.Name, Query.Artist, Query.Pages, Query.Category);
         Total = found.Total;
         DisabledCount = _watches.CountDisabledPools();
         PageNumber = Math.Min(PageNumber, found.LastPage);
-        if (PageNumber != found.Page) found = _watches.GetPoolPage("name", false, PageNumber, PageSize, Query.ShowDisabled, Query.Name, Query.Artist, Query.Pages);
+        if (PageNumber != found.Page) found = _watches.GetPoolPage(View.Sort, View.Descending, PageNumber, PageSize, Query.ShowDisabled, Query.Name, Query.Artist, Query.Pages, Query.Category);
 
         var cards = new List<Card>();
         foreach (var item in found.Items)
@@ -89,13 +94,13 @@ public class GalleryModel : PageModel
     private void LoadOnline()
     {
         bool? active = Query.Status == "active" ? true : Query.Status == "inactive" ? false : null;
-        var result = _catalog.SearchPools(Query.Name, Query.Description, Query.Category, active, Query.Order, PageNumber, PageSize);
+        var result = _catalog.SearchPools(Query.Name, Query.Description, Query.Category, active, View.Sort, PageNumber, PageSize, View.Descending);
         Total = result.Total;
         var lastPage = (int)Math.Max(1, (Total + PageSize - 1) / PageSize);
         if (PageNumber > lastPage)
         {
             PageNumber = lastPage;
-            result = _catalog.SearchPools(Query.Name, Query.Description, Query.Category, active, Query.Order, PageNumber, PageSize);
+            result = _catalog.SearchPools(Query.Name, Query.Description, Query.Category, active, View.Sort, PageNumber, PageSize, View.Descending);
         }
 
         var covers = _catalog.CoverMd5s(result.Rows.Select(r => r.Id).ToList());
@@ -106,5 +111,5 @@ public class GalleryModel : PageModel
             $"{r.PostCount:N0} posts{(watched.Contains(r.Id.ToString()) ? " · local" : "")}")).ToList();
     }
 
-    public string PageUrl(int page) => $"/pools/{Scope}/gallery?page={page}{Query.Extra(IsLocal ? PoolScope.Local : PoolScope.Online)}";
+    public string PageUrl(int page) => View.PageUrl(page);
 }

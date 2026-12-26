@@ -4,6 +4,7 @@
 <div class="watches-header">
   <h1>@Model.Title</h1>
   <div class="header-actions">
+    @if (Model.SortBar is not null) { <div class="header-sort@(Model.SortBarOnPhoneOnly ? " phone-only" : "")"><partial name="_CardSortBar" model="Model.SortBar" /></div> }
     @if (Model.AddText is not null)
     {
       <button type="button" class="st-button" data-open-modal="@Model.AddModal">@Model.AddText</button>

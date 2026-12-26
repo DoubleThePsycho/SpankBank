@@ -145,12 +145,13 @@ public sealed partial class WatchesRepository
         return new WatchPage<ArtistListItem>(list.Skip((page - 1) * pageSize).Take(pageSize).ToList(), list.Count, page, pageSize);
     }
 
-    /// <param name="sort">id (default), name, artist, type, pages, local or status.</param>
+    /// <param name="sort">id (default), updated, name, artist, type, pages, local or status.</param>
     /// <param name="includeDisabled">Disabled pool watches are left out of the list unless asked for.</param>
     /// <param name="name">Only pools whose name matches (see <see cref="NameFilter"/>); a pool id matches too.</param>
     /// <param name="artist">Only pools added for an artist whose name matches.</param>
+    /// <param name="category">Only series or collections (e621's pool category); null = both.</param>
     /// <param name="pages">Only pools by their pages on this device: partial, none or stuck (see <see cref="WatchPostStats.MatchesPages"/>).</param>
-    public WatchPage<WatchedPoolItem> GetPoolPage(string? sort, bool descending, int page, int pageSize, bool includeDisabled, string? name = null, string? artist = null, string? pages = null)
+    public WatchPage<WatchedPoolItem> GetPoolPage(string? sort, bool descending, int page, int pageSize, bool includeDisabled, string? name = null, string? artist = null, string? pages = null, string? category = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Max(1, pageSize);
@@ -160,6 +161,7 @@ public sealed partial class WatchesRepository
             "name" => $"COALESCE(NULLIF(w.LocalName, ''), p.Name, w.DisplayName) COLLATE NOCASE {direction}",
             "artist" => $"COALESCE(w.Origin, '') COLLATE NOCASE {direction}",
             "type" => $"COALESCE(p.Category, '') {direction}",
+            "updated" => $"COALESCE(p.UpdatedAt, '') {direction}",
             "pages" => $"COALESCE(p.PostCount, 0) {direction}",
             "status" => $"w.Enabled {direction}",
             "local" => $"(SELECT COUNT(*) FROM WatchMatches lm JOIN dev.Posts ld ON ld.Id = lm.PostId AND ld.SavedAt IS NOT NULL WHERE lm.WatchedItemId = w.Id) {direction}",
@@ -169,6 +171,7 @@ public sealed partial class WatchesRepository
         const string poolName = "lower(replace(COALESCE(NULLIF(w.LocalName, ''), p.Name, w.DisplayName), '_', ' '))";
         if (!NameFilter.IsEmpty(name)) where += $" AND ({poolName} LIKE $name ESCAPE '\\' OR w.SourceValue = $nameExact)";
         if (!NameFilter.IsEmpty(artist)) where += " AND lower(replace(COALESCE(w.Origin, ''), '_', ' ')) LIKE $artist ESCAPE '\\'";
+        if (category is "series" or "collection") where += " AND p.Category = $category";
 
         if (pages is "partial" or "none" or "stuck")
         {
@@ -179,7 +182,7 @@ public sealed partial class WatchesRepository
             using (var cmd = pick.CreateCommand())
             {
                 cmd.CommandText = $"SELECT w.Id, COALESCE(p.PostCount, 0) FROM WatchedItems w LEFT JOIN srv.Pools p ON p.Id = CAST(w.SourceValue AS INTEGER) WHERE {where};";
-                AddPoolFilters(cmd, name, artist);
+                AddPoolFilters(cmd, name, artist, category);
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
                     if (allStats.GetValueOrDefault(reader.GetInt64(0), WatchPostStats.None).MatchesPages(pages, reader.GetInt32(1))) matching.Add(reader.GetInt64(0));
@@ -192,7 +195,7 @@ public sealed partial class WatchesRepository
         using (var count = connection.CreateCommand())
         {
             count.CommandText = $"SELECT COUNT(*) FROM WatchedItems w LEFT JOIN srv.Pools p ON p.Id = CAST(w.SourceValue AS INTEGER) WHERE {where};";
-            AddPoolFilters(count, name, artist);
+            AddPoolFilters(count, name, artist, category);
             total = Convert.ToInt32(count.ExecuteScalar());
         }
 
@@ -209,7 +212,7 @@ public sealed partial class WatchesRepository
                 """;
             cmd.Parameters.AddWithValue("$limit", pageSize);
             cmd.Parameters.AddWithValue("$offset", (page - 1) * pageSize);
-            AddPoolFilters(cmd, name, artist);
+            AddPoolFilters(cmd, name, artist, category);
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
@@ -229,7 +232,7 @@ public sealed partial class WatchesRepository
         return new WatchPage<WatchedPoolItem>(items, total, page, pageSize);
     }
 
-    private static void AddPoolFilters(SqliteCommand cmd, string? name, string? artist)
+    private static void AddPoolFilters(SqliteCommand cmd, string? name, string? artist, string? category = null)
     {
         if (!NameFilter.IsEmpty(name))
         {
@@ -237,6 +240,7 @@ public sealed partial class WatchesRepository
             cmd.Parameters.AddWithValue("$nameExact", name!.Trim());
         }
         if (!NameFilter.IsEmpty(artist)) cmd.Parameters.AddWithValue("$artist", NameFilter.ToLike(artist!));
+        if (category is "series" or "collection") cmd.Parameters.AddWithValue("$category", category);
     }
 
     public int CountDisabledPools()

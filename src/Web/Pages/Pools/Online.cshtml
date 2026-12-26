@@ -4,17 +4,18 @@
 @* Markup follows e621ng app/views/pools/index.html.erb and _search.html.erb (BSD-2, see THIRD-PARTY-NOTICES.md); the table looks like the one of the local pools. *@
 @{
     ViewData["Title"] = "Online pools";
-    ViewData["PoolList"] = new PoolListFrame(PoolScope.Online, "Online pools", Model.Query);
+    ViewData["PoolList"] = new PoolListFrame(PoolScope.Online, "Online pools", Model.Query, View: Model.View);
     Layout = "_PoolListLayout";
+    var view = Model.View;
 }
 <div class="table-scroll">
-  <table class="striped watches-table pools-table online-pools-table table-cards">
+  <table class="striped watches-table pools-table online-pools-table table-cards" data-server-sorted>
     <thead>
       <tr class="column-headers">
-        <th class="col-id">ID</th>
-        <th>Pool</th>
+        <th class="col-id" aria-sort="@view.AriaSort("created")"><a href="@view.SortUrl("created")" title="The pool's id: ids grow with time, so this is the order they were made">Created<span class="sort-mark">@(view.Mark("created"))</span></a></th>
+        <th aria-sort="@view.AriaSort("name")"><a href="@view.SortUrl("name")">Pool<span class="sort-mark">@(view.Mark("name"))</span></a></th>
         <th>Type</th>
-        <th class="col-count count-db sep"><span title="Posts in the pool on @SiteConfig.Name"><svg-icon name="database" width="16" height="16" /><span class="sr-only">Posts</span></span></th>
+        <th class="col-count count-db sep" aria-sort="@view.AriaSort("count")"><a href="@view.SortUrl("count")" title="Pages in the pool on @SiteConfig.Name"><svg-icon name="database" width="16" height="16" /><span class="sr-only"># Online</span><span class="sort-mark">@(view.Mark("count"))</span></a></th>
         <th class="col-status sep">Local</th>
       </tr>
     </thead>

@@ -7,7 +7,7 @@ public enum PoolScope { Local, Online, Suggested }
 
 /// <summary>
 /// The search fields of the pool pages, read from the query string in one place (the local and online lists and galleries all
-/// use it), plus the paging-link tail and whether a search is in effect. Local pools use Name and Artist, online pools Name,
+/// use it), plus the paging-link tail and whether a search is in effect. Local pools use Name, Artist, Pages and Category, online pools Name,
 /// Description, Status, Category and Order.
 /// </summary>
 public sealed class PoolQuery
@@ -22,6 +22,9 @@ public sealed class PoolQuery
     public string Order { get; private init; } = "updated";
     /// <summary>Local pools: also list the disabled ones (<c>?show=disabled</c>).</summary>
     public bool ShowDisabled { get; private init; }
+
+    /// <summary>The online orders the gallery's sort links offer (they use the list's <c>sort</c>/<c>dir</c> address; the search form's Order select still works).</summary>
+    public static readonly string[] OnlineOrders = ["updated", "created", "name", "count"];
 
     public static PoolQuery From(IQueryCollection query) => new()
     {
@@ -38,19 +41,19 @@ public sealed class PoolQuery
     /// <summary>Any filter (or a non-default order) is in effect: the folded search form starts open.</summary>
     public bool Active(PoolScope scope) => scope switch
     {
-        PoolScope.Local => Name.Length > 0 || Artist.Length > 0 || Pages is not null,
+        PoolScope.Local => Name.Length > 0 || Artist.Length > 0 || Pages is not null || Category is not null,
         PoolScope.Online => Name.Length > 0 || Description.Length > 0 || Category is not null || Status is not null || Order != "updated",
         _ => false,
     };
 
     /// <summary>The search part of a paging link ("&amp;name=..."), so the next page keeps the search.</summary>
-    public string Extra(PoolScope scope)
+    public string Extra(PoolScope scope, bool withOrder = true)
     {
         static string Part(string key, string? value) => string.IsNullOrEmpty(value) ? "" : $"&{key}={Uri.EscapeDataString(value)}";
         return scope switch
         {
-            PoolScope.Local => (ShowDisabled ? "&show=disabled" : "") + Part("name", Name) + Part("artist", Artist) + Part("pages", Pages),
-            PoolScope.Online => Part("name", Name) + Part("description", Description) + Part("category", Category) + Part("status", Status) + (Order == "updated" ? "" : Part("order", Order)),
+            PoolScope.Local => (ShowDisabled ? "&show=disabled" : "") + Part("name", Name) + Part("artist", Artist) + Part("pages", Pages) + Part("category", Category),
+            PoolScope.Online => Part("name", Name) + Part("description", Description) + Part("category", Category) + Part("status", Status) + (Order == "updated" || !withOrder ? "" : Part("order", Order)),
             _ => "",
         };
     }
@@ -59,7 +62,7 @@ public sealed class PoolQuery
 /// <summary>
 /// What the shared pool list layout (<c>Pages/Shared/_PoolListLayout.cshtml</c>) needs from a page: set as <c>ViewData["PoolList"]</c>.
 /// </summary>
-/// <param name="View">The list's sorting, when it has sort links (kept in the search form so a search keeps the order).</param>
+/// <param name="View">The list's sorting: the layout draws the sort links from it in the header, and the local search form keeps it.</param>
 /// <param name="PageId">The id of the inner div (the galleries use "gallery").</param>
 public sealed record PoolListFrame(PoolScope Scope, string Title, PoolQuery Query, string? Message = null, string? Error = null,
     ListView? View = null, int DisabledCount = 0, string PageId = "index")

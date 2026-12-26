@@ -25,13 +25,6 @@
         </th>
     }
 }
-@if (view is not null)
-{
-  var keys = new List<SpankBank.Web.Services.CardSortKey> { new("id", "ID"), new("name", "Name") };
-  if (Model.ShowArtist) keys.Add(new("artist", "Artist"));
-  keys.AddRange([new("type", "Type"), new("pages", "Export"), new("local", "Here"), new("status", "Status")]);
-  <partial name="_CardSortBar" model="new SpankBank.Web.Services.CardSortBarModel(view, keys)" />
-}
 <div class="table-scroll">
   <table class="striped watches-table pools-table local-pools-table table-cards@(Model.ShowArtist ? "" : " no-artist")" @(view is null ? null : "data-server-sorted")>
     <thead>
@@ -41,12 +34,12 @@
         <th colspan="@trail" class="group-blank sep"></th>
       </tr>
       <tr class="column-headers">
-        @{ await Head("id", "ID", "col-id"); await Head("name", "Name"); }
+        @{ await Head("id", "Created", "col-id", title: "The pool's id: ids grow with time, so this is the order they were made"); await Head("name", "Name"); }
         @if (Model.ShowArtist) { await Head("artist", "Artist"); }
         @{
             await Head("type", "Type");
-            await Head("pages", "In the export", "col-count count-db sep", "database", $"Pages in the {SiteConfig.Name} export", "Export");
-            await Head("local", "Local", "col-count count-downloaded", "download", "Pages on this device", "Here");
+            await Head("pages", "# Online", "col-count count-db sep", "database", $"Pages in the pool on {SiteConfig.Name}", "# Online");
+            await Head("local", "# Local", "col-count count-downloaded", "download", "Pages on this device", "# Local");
             await Head("status", "Status", "col-status sep");
         }
         @if (Model.Editable) { <th class="col-auto"></th> }
@@ -65,7 +58,7 @@
             <td data-field="artist">@if (artistName is null) { <text>-</text> } else { <a href="/artist/@Uri.EscapeDataString(artistName)" class="tag-type-1">@artistName</a> }</td>
           }
           <td data-field="type">@(pool.Pool?.Category ?? "-")</td>
-          <td class="col-count count-db sep" title="Pages in the @SiteConfig.Name export"><svg-icon name="database" width="16" height="16" class="cell-icon" />@(pool.Pool is null ? "-" : item.PagesInExport.ToString("N0"))</td>
+          <td class="col-count count-db sep" title="Pages in the pool on @SiteConfig.Name"><svg-icon name="database" width="16" height="16" class="cell-icon" />@(pool.Pool is null ? "-" : item.PagesInExport.ToString("N0"))</td>
           @{
               // Pages this device lacks: orange when some are missing, red when none is here (red and struck-through when nothing is left to fetch).
               var missing = pool.Pool is null ? 0 : item.Stats.MissingOf(item.PagesInExport);

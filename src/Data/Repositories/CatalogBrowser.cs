@@ -195,7 +195,8 @@ public sealed class CatalogBrowser
     // ---------------------------------------------------------------- pools
 
     /// <param name="order">"updated" (default), "name", "created" or "count".</param>
-    public Page<PoolRow> SearchPools(string? name, string? description, string? category, bool? active, string? order, int page, int pageSize)
+    /// <param name="descending">Reverses or confirms the order's own direction; null = the natural one.</param>
+    public Page<PoolRow> SearchPools(string? name, string? description, string? category, bool? active, string? order, int page, int pageSize, bool? descending = null)
     {
         var parameters = new List<(string, object)>();
         var where = new StringBuilder("1 = 1");
@@ -221,12 +222,14 @@ public sealed class CatalogBrowser
             parameters.Add(("$active", isActive ? 1 : 0));
         }
 
+        // Each order has a natural direction (names A-Z, the rest newest or biggest first); the gallery's sort links can reverse it.
+        string Dir(bool naturalDescending) => (descending ?? naturalDescending) ? "DESC" : "ASC";
         var orderBy = order switch
         {
-            "name" => "Name COLLATE NOCASE ASC",
-            "created" => "CreatedAt DESC",
-            "count" => "PostCount DESC, Name ASC",
-            _ => "UpdatedAt DESC",
+            "name" => $"Name COLLATE NOCASE {Dir(false)}",
+            "created" => $"CreatedAt {Dir(true)}",
+            "count" => $"PostCount {Dir(true)}, Name ASC",
+            _ => $"UpdatedAt {Dir(true)}",
         };
 
         return Query(

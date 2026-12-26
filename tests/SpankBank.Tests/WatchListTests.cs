@@ -232,6 +232,38 @@ public class WatchListTests : IDisposable
     }
 
     [Fact]
+    public void Pools_sort_by_when_they_last_changed_and_filter_by_type()
+    {
+        Pool(1, "Old_Series", "series", 3); Pool(2, "Fresh_Collection", "collection", 3); Pool(3, "Middle_Series", "series", 3);
+        Server("UPDATE Pools SET UpdatedAt = '2024-03-01' WHERE Id = 1; UPDATE Pools SET UpdatedAt = '2026-05-01' WHERE Id = 2; UPDATE Pools SET UpdatedAt = '2025-02-01' WHERE Id = 3;");
+
+        string[] Ids(bool desc, string? category = null) => _watches.GetPoolPage("updated", desc, 1, 50, false, category: category).Items.Select(i => i.Entry.SourceValue).ToArray();
+        Assert.Equal(["2", "3", "1"], Ids(desc: true));
+        Assert.Equal(["1", "3", "2"], Ids(desc: false));
+        Assert.Equal(["3", "1"], Ids(desc: true, "series"));
+        Assert.Equal(["2"], Ids(desc: true, "collection"));
+        Assert.Equal(1, _watches.GetPoolPage(null, false, 1, 50, false, category: "collection").Total);
+    }
+
+    [Fact]
+    public void The_online_pool_search_orders_each_way()
+    {
+        Pool(1, "Bravo", "series", 5); Pool(2, "Alpha", "series", 9); Pool(3, "Charlie", "series", 7);
+        Server("UPDATE Pools SET UpdatedAt = '2024-03-01', CreatedAt = '2020-01-01' WHERE Id = 1; UPDATE Pools SET UpdatedAt = '2026-05-01', CreatedAt = '2022-01-01' WHERE Id = 2; UPDATE Pools SET UpdatedAt = '2025-02-01', CreatedAt = '2021-01-01' WHERE Id = 3;");
+        var catalog = new CatalogBrowser(_db.Paths.ServerDatabasePath);
+
+        long[] Ids(string order, bool? descending = null) => catalog.SearchPools(null, null, null, null, order, 1, 50, descending).Rows.Select(r => r.Id).ToArray();
+        Assert.Equal([2, 3, 1], Ids("updated"));                 // natural: newest first
+        Assert.Equal([1, 3, 2], Ids("updated", false));
+        Assert.Equal([2, 1, 3], Ids("name"));                    // natural: A-Z (Alpha, Bravo, Charlie)
+        Assert.Equal([3, 1, 2], Ids("name", true));              // Z-A
+        Assert.Equal([2, 3, 1], Ids("count"));                   // biggest first
+        Assert.Equal([1, 3, 2], Ids("count", false));
+        Assert.Equal([2, 3, 1], Ids("created"));
+        Assert.Equal([1, 3, 2], Ids("created", false));
+    }
+
+    [Fact]
     public void Pool_pages_slice_the_list()
     {
         for (var i = 1; i <= 25; i++) Pool(i, $"P{i}", "series", i);

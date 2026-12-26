@@ -12,6 +12,21 @@
 
     // [Add ...] [Search]: the same pair of buttons, in the same place, on every list page.
     .header-actions { display: flex; flex: none; gap: 0.5rem; align-items: center; .st-button { white-space: nowrap; } }
+    .header-sort { margin-right: 0.25rem; }
+    // Where the navigation turns into the menu (50rem) the title, the buttons and the sort links stack too.
+    @include window-smaller-than(50rem) {
+      // Title and buttons on the first line (the buttons pushed right), the sort links on a second line of their own.
+      &:has(.header-sort) {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 0.25rem 0.5rem;
+        // The title may wrap to two lines so both buttons always stay beside it.
+        h1 { flex: 1 1 0; min-width: 5rem; }
+        .header-actions { display: contents; }
+        .header-sort { order: 3; flex: 1 0 100%; margin: 0; }
+        .header-sort + .st-button { margin-left: auto; }
+      }
+    }
   }
 
   .watches-table tbody tr[data-open-modal] {
@@ -89,13 +104,16 @@
     position: relative; // the missing-pages pill sits over the cover's corner
     display: flex;
     flex-flow: column;
-    align-items: stretch;
+    align-items: center; // the cover is capped at --thumb-image-max, so the title below it has to be as well
     min-width: 0;
 
     .pool-card-title {
       box-sizing: border-box;
       width: 100%;
+      max-width: var(--thumb-image-max, 165px); // as wide as the cover, however wide the grid column is
       min-width: 0;
+      // A long name must not widen the card past its cover: the title takes no part in the card's intrinsic width.
+      contain: inline-size;
       display: flex;
       flex-flow: column;
       padding: 0.25rem 0.35rem;
@@ -103,14 +121,14 @@
       border-radius: 0 0 0.25rem 0.25rem;
       font-size: 0.85rem;
 
-      a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       span { color: theme.color("text-muted"); font-size: 0.8rem; }
       // "5/5 [image]": how many of the pool's pages are here, centred so it never wraps on a small card.
       .pool-card-count { display: flex; align-items: center; justify-content: center; gap: 0.25rem; white-space: nowrap; svg { flex: none; } }
     }
 
     // Pages this device lacks: orange for some, red for all (the gallery's pill, no click)
-    .thm-pills { width: 100%; }
+    .thm-pills { width: 100%; max-width: var(--thumb-image-max, 165px); }
     .thm-pill-missing { color: #f0a030; cursor: default; &.is-all { color: #e05555; } }
   }
 }
@@ -534,6 +552,21 @@ button.index-sort-link { background: none; border: 0; font: inherit; color: them
   &:hover .sort-label { text-decoration: underline; }
   &[aria-current] { font-weight: bold; }
   .sort-mark { display: inline-block; width: 1em; font-size: 0.75em; text-align: center; }
+}
+// The pool gallery has no table, so its sort bar sits in the header beside [Add pool] [Search] at every width; on a phone
+// the header wraps and the bar gets its own justified line (the rule below).
+// The list pages have column headers on a desktop; only the galleries need the links there.
+@media (min-width: 50.01rem) { .header-sort.phone-only { display: none; } }
+.header-sort .table-sort-bar.index-list-header {
+  display: flex;
+  margin: 0;
+  .index-sort-link { white-space: nowrap; }
+  // Tight spacing: a link only needs its text and a small caret slot, so the six of them stay on one line beside the buttons
+  // and, on their own line below 50rem, in front of the edge of a phone.
+  gap: 0 0.5rem;
+  .index-sort-link { gap: 0.1em; }
+  .sort-mark { width: 0.75em; }
+  @include window-smaller-than(50rem) { flex-wrap: wrap; justify-content: flex-start; }
 }
 .cell-icon { display: none; }
 .card-text { display: none; }

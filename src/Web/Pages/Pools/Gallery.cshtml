@@ -5,7 +5,7 @@
 @{
     ViewData["Title"] = (Model.IsLocal ? "Local" : "Online") + " gallery";
     ViewData["PoolList"] = new PoolListFrame(Model.IsLocal ? PoolScope.Local : PoolScope.Online, Model.IsLocal ? "Local gallery" : "Online gallery",
-        Model.Query, Model.Message, Model.Error, DisabledCount: Model.DisabledCount, PageId: "gallery");
+        Model.Query, Model.Message, Model.Error, View: Model.View, DisabledCount: Model.DisabledCount, PageId: "gallery");
     Layout = "_PoolListLayout";
 }
 <section class="posts-container pool-gallery">

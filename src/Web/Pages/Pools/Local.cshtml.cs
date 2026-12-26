@@ -19,15 +19,15 @@ public partial class LocalModel : WatchPageModel
     protected override string ModalBodyPartial => "_PoolModalBody";
 
     public WatchPage<WatchedPoolItem> Pools { get; private set; } = new([], 0, 1, 1);
-    public ListView View { get; private set; } = new("/pools/local", null, null, 1, "id", true);
+    public ListView View { get; private set; } = new("/pools/local", null, null, 1, "updated", true);
     public PoolQuery Query { get; private set; } = PoolQuery.From(new QueryCollection());
     public int DisabledCount { get; private set; }
 
     public void OnGet(string? sort = null, string? dir = null)
     {
         Query = PoolQuery.From(Request.Query);
-        View = new ListView("/pools/local", sort, dir, int.TryParse(Request.Query["page"], out var page) ? page : 1, defaultSort: "id", defaultDescending: true, extraQuery: Query.Extra(PoolScope.Local));
-        Pools = Watches.GetPoolPage(View.Sort, View.Descending, View.Page, ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize)), Query.ShowDisabled, Query.Name, Query.Artist, Query.Pages);
+        View = PoolSort.Local("/pools/local", Request.Query, Query, int.TryParse(Request.Query["page"], out var page) ? page : 1);
+        Pools = Watches.GetPoolPage(View.Sort, View.Descending, View.Page, ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize)), Query.ShowDisabled, Query.Name, Query.Artist, Query.Pages, Query.Category);
         DisabledCount = Watches.CountDisabledPools();
     }
 

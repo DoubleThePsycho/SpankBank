@@ -4,6 +4,8 @@
 @{
     var query = Model.Query;
     var view = Model.View;
+    // The online gallery's sort links set the order too, so the select shows the one in effect.
+    var order = Model.Scope == SpankBank.Web.Services.PoolScope.Online && view is not null ? view.Sort : query.Order;
 }
 <search-dialog action="@Context.Request.Path">
     <div class="input string">
@@ -22,6 +24,14 @@
           <option value="stuck" selected="@(query.Pages == "stuck")">None, and nothing left to fetch (lost or unwanted)</option>
         </select>
       </div>
+      <div class="input select">
+        <label for="category">Type</label>
+        <select id="category" name="category">
+          <option value="">Any</option>
+          <option value="series" selected="@(query.Category == "series")">Series</option>
+          <option value="collection" selected="@(query.Category == "collection")">Collection</option>
+        </select>
+      </div>
       @if (query.ShowDisabled) { <input type="hidden" name="show" value="disabled"> }
       @if (view is not null) { <input type="hidden" name="sort" value="@view.Sort"><input type="hidden" name="dir" value="@(view.Descending ? "desc" : "asc")"> }
     }
@@ -37,7 +47,7 @@
         </select>
       </div>
       <div class="input select">
-        <label for="category">Category</label>
+        <label for="category">Type</label>
         <select id="category" name="category">
           <option value="">Any</option>
           <option value="series" selected="@(query.Category == "series")">Series</option>
@@ -47,10 +57,10 @@
       <div class="input select">
         <label for="order">Order</label>
         <select id="order" name="order">
-          <option value="updated" selected="@(query.Order == "updated")">Last updated</option>
-          <option value="name" selected="@(query.Order == "name")">Name</option>
-          <option value="created" selected="@(query.Order == "created")">Recently created</option>
-          <option value="count" selected="@(query.Order == "count")">Post count</option>
+          <option value="updated" selected="@(order == "updated")">Last updated</option>
+          <option value="name" selected="@(order == "name")">Name</option>
+          <option value="created" selected="@(order == "created")">Recently created</option>
+          <option value="count" selected="@(order == "count")">Post count</option>
         </select>
       </div>
     }
@@ -61,13 +71,14 @@
     if (Model.Scope == SpankBank.Web.Services.PoolScope.Local)
     {
         if (!string.IsNullOrWhiteSpace(query.Artist)) filters.Add(("Artist", query.Artist));
+        if (!string.IsNullOrEmpty(query.Category)) filters.Add(("Type", query.Category));
         if (!string.IsNullOrEmpty(query.Pages)) filters.Add(("Pages", query.Pages switch { "partial" => "some missing", "none" => "none on this device", _ => "none, nothing left to fetch" }));
     }
     else
     {
         if (!string.IsNullOrWhiteSpace(query.Description)) filters.Add(("Description", query.Description));
         if (!string.IsNullOrEmpty(query.Status)) filters.Add(("Status", query.Status));
-        if (!string.IsNullOrEmpty(query.Category)) filters.Add(("Category", query.Category));
+        if (!string.IsNullOrEmpty(query.Category)) filters.Add(("Type", query.Category));
     }
 }
 <partial name="_ActiveFilters" model='new SpankBank.Web.Services.ActiveFiltersModel(filters, Context.Request.Path.Value ?? "/")' />
