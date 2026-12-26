@@ -4,7 +4,9 @@ using SpankBank.Data.Repositories;
 namespace SpankBank.Data.Downloads;
 
 /// <summary>How many local posts <see cref="LocalCatalogSync"/> changed.</summary>
-public sealed record LocalSyncResult(int Tags, int Counters);
+/// <param name="Expunged">Posts newly found missing from the catalog altogether (see <see cref="LocalCatalogSync.MaxNewExpunged"/>).</param>
+/// <param name="ExpungedSkipped">So many posts looked missing at once that none were marked: more likely a broken catalog than expunged posts.</param>
+public sealed record LocalSyncResult(int Tags, int Counters, int Expunged = 0, int ExpungedSkipped = 0);
 
 /// <summary>
 /// Keeps what searching needs from the catalog (server.sqlite, about 8 GB) copied onto the posts on this device (device.sqlite):
@@ -17,11 +19,14 @@ public sealed class LocalCatalogSync
 {
     private readonly DatabasePaths _paths;
 
+    /// <summary>More new "missing" posts than this in one run are not believed (the site expunges a handful at a time).</summary>
+    public const int MaxNewExpunged = 1000;
+
     public LocalCatalogSync(DatabasePaths paths) => _paths = paths;
 
     public LocalSyncResult Run()
     {
-        int tags, counters;
+        int tags, counters, expunged = 0, skipped = 0;
         using (var connection = new SqliteConnection($"Data Source={_paths.DeviceDatabasePath};Pooling=False"))
         {
             connection.Open();
@@ -40,12 +45,38 @@ public sealed class LocalCatalogSync
                 FROM srv.Posts AS s
                 WHERE s.Id = Posts.Id AND (Posts.FavCount IS NOT s.FavCount OR Posts.IsDeleted IS NOT s.IsDeleted);
                 """);
+
+            // A post the catalog does not have at all was expunged by the site's staff (a deleted post keeps its row). Only judged against
+            // a catalog that has posts, and a post that comes back loses the mark.
+            if (Scalar(connection, "SELECT EXISTS (SELECT 1 FROM srv.Posts);") != 0)
+            {
+                Update(connection, "UPDATE Posts SET ExpungedAt = NULL WHERE ExpungedAt IS NOT NULL AND EXISTS (SELECT 1 FROM srv.Posts s WHERE s.Id = Posts.Id);");
+                const string missing = "SavedAt IS NOT NULL AND Id > 0 AND ExpungedAt IS NULL AND NOT EXISTS (SELECT 1 FROM srv.Posts s WHERE s.Id = Posts.Id)";
+                var found = (int)Scalar(connection, $"SELECT COUNT(*) FROM Posts WHERE {missing};");
+                if (found > MaxNewExpunged) skipped = found;
+                else if (found > 0)
+                {
+                    using var mark = connection.CreateCommand();
+                    mark.CommandTimeout = 600;
+                    mark.CommandText = $"UPDATE Posts SET ExpungedAt = $now WHERE {missing};";
+                    mark.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("o"));
+                    expunged = mark.ExecuteNonQuery();
+                }
+            }
         }
 
         // The web process rebuilds its local tag counts when this changes.
         if (tags > 0)
             new SettingsRepository(_paths.AppDatabasePath).Set(WorkerSettingsKeys.LocalTagsSyncedAt, DateTimeOffset.UtcNow.ToString("o"));
-        return new LocalSyncResult(tags, counters);
+        return new LocalSyncResult(tags, counters, expunged, skipped);
+    }
+
+    private static long Scalar(SqliteConnection connection, string sql)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandTimeout = 600;
+        cmd.CommandText = sql;
+        return Convert.ToInt64(cmd.ExecuteScalar());
     }
 
     private static int Update(SqliteConnection connection, string sql)

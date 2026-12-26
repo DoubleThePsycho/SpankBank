@@ -367,6 +367,14 @@ public sealed class DownloadedPostSearch
                     "false" or "none" => "NOT EXISTS (SELECT 1 FROM app.Favorites f WHERE f.PostId = d.Id)",
                     _ => null,
                 };
+            case "expunged":
+                // The site has removed the post altogether (see LocalCatalogSync); not the same as deleted, which keeps its row.
+                return value switch
+                {
+                    "true" => "d.ExpungedAt IS NOT NULL",
+                    "false" => "d.ExpungedAt IS NULL",
+                    _ => null,
+                };
             case "stray":
                 // A local post nothing keeps: no enabled watch matches it and it is not a favorite.
                 return value switch

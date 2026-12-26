@@ -98,6 +98,9 @@ public class ShowModel : PageModel
     /// <summary>The post was deleted on the site, or what is shown here is a restored copy.</summary>
     public bool ShowDeletedNotice => Extras?.IsDeleted == true || Post.Status is LocalPostStatus.Recovered or LocalPostStatus.SampleOnly;
 
+    /// <summary>The site no longer has the post at all: its staff expunged it (row and file), so this copy is the only one left.</summary>
+    public bool IsExpunged => Post.ExpungedAt is not null;
+
     /// <summary>The file came from the user's own PC (an upload on a lost or pending post), original or edited.</summary>
     public bool ManualUpload => Post.Status == LocalPostStatus.Custom || Post.RestoredFrom == SpankBank.Data.Downloads.LocalImportStore.Source;
 

@@ -97,7 +97,7 @@
           <div class="post-sidebar-value">@post.FileExt.ToUpperInvariant()</div>
 
           <div class="post-sidebar-label">Status</div>
-          <div class="post-sidebar-value">@(Model.Extras?.IsDeleted == true ? "Deleted" : "Active")</div>
+          <div class="post-sidebar-value">@(Model.IsExpunged ? "Expunged" : Model.Extras?.IsDeleted == true ? "Deleted" : "Active")</div>
 
           <div class="post-sidebar-break"></div>
 
@@ -145,7 +145,13 @@
       <div id="image-and-nav">
         <div id="nav-links-top" class="ui-corner-all nav-notice"><partial name="_SearchNav" model="Model" />@if (Model.PoolNav.Count > 0) { <partial name="_PoolNav" model="Model.PoolNav" /> }</div>
 
-        @if (Model.ShowDeletedNotice)
+        @if (Model.IsExpunged)
+        {
+          <div class="deleted-notice" role="note">
+            <span class="deleted-notice-text"><strong>Post expunged.</strong> @SiteConfig.Name has removed this post completely, so this copy is the only one left.</span>
+          </div>
+        }
+        else if (Model.ShowDeletedNotice)
         {
           @* One pill like the tag rows on a phone, with a red left edge: what happened to the post and why. *@
           <div class="deleted-notice" role="note">

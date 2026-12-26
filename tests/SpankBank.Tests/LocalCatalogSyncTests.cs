@@ -92,3 +92,58 @@ public class LocalCatalogSyncTests : IDisposable
         Assert.Equal([1L], second.Items.Select(i => i.Id).ToArray());
     }
 }
+
+public class ExpungedPostTests : IDisposable
+{
+    private readonly TempDatabases _db = new();
+
+    public void Dispose() => _db.Dispose();
+
+    private void Local(int id) => _db.Execute(_db.Paths.DeviceDatabasePath,
+        $"INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, TagString, SavedAt, Status) VALUES ({id}, '2024-01-01', '2024-01-01', '{id:D32}', 'png', 'fox', '2026-01-01T00:00:00+00:00', 1);");
+
+    private void Catalog(int id, int deleted = 0) => _db.Execute(_db.Paths.ServerDatabasePath,
+        $"INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, TagString, IsDeleted) VALUES ({id}, '2024-01-01', '2024-01-01', '{id:D32}', 'png', 'fox', {deleted});");
+
+    private string[] Search(string text) => new DownloadedPostSearch(_db.Paths).Search(text, 1, 50).Items.Select(i => i.Id.ToString()).ToArray();
+
+    [Fact]
+    public void A_post_the_catalog_no_longer_has_is_marked_but_a_deleted_one_is_not()
+    {
+        Local(1); Local(2); Local(3);
+        Catalog(1); Catalog(2, deleted: 1); // 3 is gone from the export altogether
+
+        var result = new LocalCatalogSync(_db.Paths).Run();
+
+        Assert.Equal(1, result.Expunged);
+        Assert.Equal(["3"], Search("expunged:true"));
+        Assert.Equal(["1", "2"], Search("expunged:false").Order().ToArray());
+        Assert.Equal(0, new LocalCatalogSync(_db.Paths).Run().Expunged); // already marked: not counted again
+    }
+
+    [Fact]
+    public void An_empty_catalog_marks_nothing()
+    {
+        Local(1);
+        Assert.Equal(0, new LocalCatalogSync(_db.Paths).Run().Expunged);
+        Assert.Empty(Search("expunged:true"));
+    }
+
+    [Fact]
+    public void A_post_that_comes_back_loses_the_mark_and_a_flood_of_missing_posts_is_not_believed()
+    {
+        Local(1); Local(2); Catalog(2);
+        new LocalCatalogSync(_db.Paths).Run();
+        Assert.Equal(["1"], Search("expunged:true"));
+
+        Catalog(1);
+        new LocalCatalogSync(_db.Paths).Run();
+        Assert.Empty(Search("expunged:true"));
+
+        for (var id = 100; id < 100 + LocalCatalogSync.MaxNewExpunged + 1; id++) Local(id);
+        var flood = new LocalCatalogSync(_db.Paths).Run();
+        Assert.Equal(0, flood.Expunged);
+        Assert.Equal(LocalCatalogSync.MaxNewExpunged + 1, flood.ExpungedSkipped);
+        Assert.Empty(Search("expunged:true"));
+    }
+}

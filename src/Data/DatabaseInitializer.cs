@@ -182,6 +182,10 @@ public static class DatabaseInitializer
         EnsureColumn(connection, "Posts", "FavCount", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(connection, "Posts", "IsDeleted", "INTEGER NOT NULL DEFAULT 0");
 
+        // When LocalCatalogSync found that the site no longer has the post at all (staff expunged it: the row and the file are gone, so
+        // the export has no line for it). NULL while the catalog has it.
+        EnsureColumn(connection, "Posts", "ExpungedAt", "TEXT");
+
         // Posts that belong together without being parent and child (alts of one another, the same set): one row for each direction,
         // so "the posts related to X" is a single lookup. Either side can be a post of the site or a custom post; the ids need not be on
         // this device.

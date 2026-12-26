@@ -164,6 +164,8 @@ public sealed class ExportRefreshJob
         {
             var synced = await Task.Run(() => new LocalCatalogSync(_paths).Run(), cancellationToken);
             if (synced.Tags > 0) _logger.LogInformation("Updated the tags of {Count:N0} local posts.", synced.Tags);
+            if (synced.Expunged > 0) _logger.LogInformation("{Count:N0} local posts are no longer on the site at all (expunged).", synced.Expunged);
+            if (synced.ExpungedSkipped > 0) _logger.LogWarning("{Count:N0} local posts look missing from the catalog at once; none were marked as expunged (is the import complete?).", synced.ExpungedSkipped);
         }
 
         _progress.StartPhase(PhaseMatch);
