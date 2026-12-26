@@ -34,6 +34,15 @@ public sealed class TempDatabases : IDisposable
         return Convert.ToInt64(cmd.ExecuteScalar());
     }
 
+    public string? Text(string databasePath, string sql)
+    {
+        using var connection = new SqliteConnection($"Data Source={databasePath};Pooling=False");
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = sql;
+        return cmd.ExecuteScalar() as string;
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

@@ -94,6 +94,57 @@ public class LocalImportTests : IDisposable
     }
 
     [Fact]
+    public void A_post_the_export_no_longer_lists_is_wanted_even_though_the_catalog_still_says_it_is_not_deleted()
+    {
+        AddPost(1, new string('a', 32), lost: false);   // matched, in the catalog as live, but the site expunged it
+        AddPost(2, new string('b', 32), lost: false);
+        _db.Execute(_db.Paths.ServerDatabasePath, $"INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, IsDeleted) VALUES (3, '2026-01-01', '2026-01-01', '{new string('c', 32)}', 'png', 0);");
+        _db.Execute(_db.Paths.ServerDatabasePath, "INSERT INTO PostsNotInExport (Id) VALUES (1), (3);");
+
+        var verdicts = Check(false, 1, 2, 3);
+
+        Assert.Equal(ImportVerdict.Wanted, verdicts[1].Verdict);
+        Assert.Equal(ImportVerdict.StillOnline, verdicts[2].Verdict);
+        Assert.Equal(ImportVerdict.Wanted, verdicts[3].Verdict); // not watched by anyone: still wanted, nothing else will ever fetch it
+    }
+
+    [Fact]
+    public void An_expunged_post_is_wanted_with_the_skip_setting_on_whatever_deletion_reason_it_once_had()
+    {
+        AddPost(1, new string('a', 32), lost: false);   // expunged while the catalog still said live; no reason anywhere
+        AddPost(2, new string('b', 32), lost: true);    // deleted first (IsDeleted), then expunged; the site had called it an inferior version
+        AddPost(3, new string('c', 32), lost: true);    // deleted as an inferior version, still listed: refused as before
+        _db.Execute(_db.Paths.ServerDatabasePath, "INSERT INTO PostsNotInExport (Id) VALUES (1), (2);");
+        _store.SaveDeletionReasons(new Dictionary<long, string?>
+        {
+            [2] = "Duplicate or inferior version of another post (post #9)",
+            [3] = "Duplicate or inferior version of another post (post #9)",
+        });
+
+        var verdicts = Check(true, 1, 2, 3);
+
+        Assert.Equal(ImportVerdict.Wanted, verdicts[1].Verdict);
+        Assert.Equal(ImportVerdict.Wanted, verdicts[2].Verdict);
+        Assert.Equal(ImportVerdict.Inferior, verdicts[3].Verdict);
+    }
+
+    [Fact]
+    public void An_expunged_post_still_answers_to_the_bin_the_blacklist_and_a_copy_already_here()
+    {
+        _db.Execute(_db.Paths.ServerDatabasePath, $"INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, IsDeleted, TagString) VALUES (1, '2026-01-01', '2026-01-01', '{new string('a', 32)}', 'png', 0, 'plain'), (2, '2026-01-01', '2026-01-01', '{new string('b', 32)}', 'png', 0, 'plain'), (3, '2026-01-01', '2026-01-01', '{new string('c', 32)}', 'png', 0, 'unwanted_tag');");
+        _db.Execute(_db.Paths.ServerDatabasePath, "INSERT INTO PostsNotInExport (Id) VALUES (1), (2), (3);");
+        _db.Execute(_db.Paths.AppDatabasePath, "INSERT INTO DeletedPosts (PostId, DeletedAt, State, Reason) VALUES (1, '2026-01-01', 1, 'user');");
+        _store.MarkSaved(_store.GetCatalogPost(2)!, LocalPostStatus.Recovered);
+        new SpankBank.Data.Blacklist.BlacklistRepository(_db.Paths.AppDatabasePath).SetAll(["unwanted_tag"]);
+
+        var verdicts = Check(true, 1, 2, 3);
+
+        Assert.Equal(ImportVerdict.Binned, verdicts[1].Verdict);
+        Assert.Equal(ImportVerdict.AlreadyLocal, verdicts[2].Verdict);
+        Assert.Equal(ImportVerdict.Blacklisted, verdicts[3].Verdict);
+    }
+
+    [Fact]
     public void Posts_the_site_still_has_say_whether_a_watch_matches_them_and_the_blacklist_applies_to_any_post()
     {
         AddPost(1, new string('a', 32), lost: false); // matched by the enabled watch, not deleted

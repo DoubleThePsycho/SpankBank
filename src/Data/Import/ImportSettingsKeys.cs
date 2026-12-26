@@ -15,5 +15,7 @@ public static class ImportSettingsKeys
     public const string LastExportDownloadStatusText = "Import.LastExportDownloadStatusText";
     /// <summary>"true" lets the next posts import shrink the catalog by more than the sanity limit; cleared after that import succeeds.</summary>
     public const string ForceNextPostsImport = "Import.ForceNextPostsImport";
+    /// <summary>"true" lets the next sync mark more than <c>LocalCatalogSync.MaxNewExpunged</c> saved posts as expunged at once (the site really removed that many); cleared by that sync.</summary>
+    public const string AcceptNextExpunged = "Import.AcceptNextExpunged";
     public const string PromptSuppressedUntilDate = "Import.PromptSuppressedUntilDate";
 }

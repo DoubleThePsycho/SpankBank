@@ -35,6 +35,16 @@ public class ReplacementFilesTests : IDisposable
     }
 
     [Fact]
+    public void An_expunged_post_is_not_looked_for_a_replacement()
+    {
+        Post(3, Md5('c'), Md5('d'));   // replaced on the site ...
+        Post(4, Md5('e'), Md5('f'));   // ... and one the site then expunged
+        _db.Execute(_db.Paths.ServerDatabasePath, "INSERT INTO PostsNotInExport (Id) VALUES (4);");
+
+        Assert.Equal([3L], _replacements.FindDrifted().Select(p => p.PostId).ToArray());
+    }
+
+    [Fact]
     public async Task A_fetched_file_is_recorded_as_an_extra_file_of_the_post_and_not_looked_for_again()
     {
         Post(3, Md5('c'), Md5('d'));

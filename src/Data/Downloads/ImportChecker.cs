@@ -92,7 +92,8 @@ public sealed class ImportChecker
                        p.IsDeleted, p.CommentCount, p.CreatedAt, p.Md5,
                        d.Id IS NOT NULL, g.PostId IS NOT NULL, x.PostId IS NOT NULL, r.PostId IS NOT NULL, r.Kind, r.Reason,
                        EXISTS (SELECT 1 FROM WatchMatches m JOIN WatchedItems w ON w.Id = m.WatchedItemId AND w.Enabled = 1 WHERE m.PostId = p.Id),
-                       EXISTS (SELECT 1 FROM WatchMatches m JOIN WatchedItems w ON w.Id = m.WatchedItemId AND w.IgnoreBlacklist = 1 WHERE m.PostId = p.Id)
+                       EXISTS (SELECT 1 FROM WatchMatches m JOIN WatchedItems w ON w.Id = m.WatchedItemId AND w.IgnoreBlacklist = 1 WHERE m.PostId = p.Id),
+                       EXISTS (SELECT 1 FROM srv.PostsNotInExport k WHERE k.Id = p.Id)
                 FROM srv.Posts p
                 LEFT JOIN dev.Posts d ON d.Id = p.Id AND d.SavedAt IS NOT NULL
                 LEFT JOIN DeletedPosts g ON g.PostId = p.Id
@@ -109,15 +110,15 @@ public sealed class ImportChecker
                 var (local, binned, lost, hasReason) = (reader.GetInt32(14) != 0, reader.GetInt32(15) != 0, reader.GetInt32(16) != 0, reader.GetInt32(17) != 0);
                 var kind = reader.IsDBNull(18) ? null : reader.GetString(18);
                 var reason = reader.IsDBNull(19) ? null : DeletionReasons.PlainText(reader.GetString(19));
-                var (watched, exempt) = (reader.GetInt32(20) != 0, reader.GetInt32(21) != 0);
+                var (watched, exempt, expunged) = (reader.GetInt32(20) != 0, reader.GetInt32(21) != 0, reader.GetInt32(22) != 0);
                 var blocked = !exempt && rules.Count > 0 && rules.Matches(tagString, row);
 
                 var verdict = local ? ImportVerdict.AlreadyLocal
                     : binned ? ImportVerdict.Binned
                     : blocked ? ImportVerdict.Blacklisted
-                    : !row.IsDeleted && !lost ? (watched ? ImportVerdict.StillOnline : ImportVerdict.NotWatched)
+                    : !row.IsDeleted && !expunged && !lost ? (watched ? ImportVerdict.StillOnline : ImportVerdict.NotWatched)
                     : md5.Length != 32 ? ImportVerdict.NotInCatalog
-                    : !skipInferior ? ImportVerdict.Wanted
+                    : !skipInferior || expunged ? ImportVerdict.Wanted // an expunged post has no deletion record to judge: whatever reason it once had, it is wanted
                     : !hasReason ? ImportVerdict.ReasonUnknown
                     : kind == "inferior" ? ImportVerdict.Inferior
                     : kind == "edit" ? ImportVerdict.LowEffortEdit

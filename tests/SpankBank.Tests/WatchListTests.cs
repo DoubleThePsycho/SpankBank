@@ -45,6 +45,24 @@ public class WatchListTests : IDisposable
     }
 
     [Fact]
+    public void An_expunged_post_counts_as_lost_not_pending_and_is_still_listed_so_a_file_can_be_added_by_hand()
+    {
+        var a = Artist("alpha");
+        Match(a, 1, 2, 3, 4);
+        Server("INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, IsDeleted) VALUES (1, '2024-01-01', '2024-01-01', 'd1', 'png', 0), (2, '2024-01-01', '2024-01-01', 'd2', 'png', 0), (3, '2024-01-01', '2024-01-01', 'd3', 'png', 0), (4, '2024-01-01', '2024-01-01', 'd4', 'png', 0);");
+        Server("INSERT INTO PostsNotInExport (Id) VALUES (2), (3), (4);");
+        Local(3, 2);                                              // an expunged post already here: downloaded/restored as before
+        App("INSERT INTO DeletedPosts (PostId, DeletedAt, State, Reason) VALUES (4, '2026-01-01', 1, 'user');"); // an expunged one in the bin: left out
+
+        Assert.Equal(new WatchPostStats(Downloaded: 0, Restored: 1, Lost: 1, Pending: 1, Unwanted: 0), _watches.GetPostStats(WatchedItemType.Artist)[a]);
+
+        var missing = _watches.GetMissingPosts(a, 1, 50).Items.OrderBy(p => p.Id).ToList();
+        Assert.Equal([1L, 2L], missing.Select(p => p.Id).ToArray());
+        Assert.Equal([false, true], missing.Select(p => p.IsLost).ToArray());
+        Assert.StartsWith("Expunged", missing[1].LastError);
+    }
+
+    [Fact]
     public void Posts_deleted_as_inferior_or_low_effort_are_unwanted_not_lost_or_pending()
     {
         var a = Artist("alpha");

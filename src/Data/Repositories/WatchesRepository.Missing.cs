@@ -14,7 +14,8 @@ public sealed record MissingPost(long Id, string Md5, string Ext, bool IsDeleted
 
 public sealed partial class WatchesRepository
 {
-    // The same rules as GetPostStats: lost = a recorded "deleted and not found" failure; pending = not tried yet or waiting for a retry.
+    // The same rules as GetPostStats: lost = a recorded "deleted and not found" failure, or a post the export no longer lists (expunged: never
+    // fetched automatically, a file can be added by hand); pending = not tried yet or waiting for a retry.
     private const string MissingFrom = $"""
         FROM WatchMatches m
         JOIN srv.Posts p ON p.Id = m.PostId
@@ -25,6 +26,7 @@ public sealed partial class WatchesRepository
         LEFT JOIN LocalImports i ON i.PostId = m.PostId
         LEFT JOIN DownloadAttempts a ON a.PostId = m.PostId
         LEFT JOIN DeletionReasons r ON r.PostId = m.PostId
+        LEFT JOIN srv.PostsNotInExport k ON k.Id = m.PostId
         """;
 
     private const string MissingWhere = "m.WatchedItemId = $watch AND d.Id IS NULL AND (x.PostId IS NOT NULL OR (b.PostId IS NULL AND g.PostId IS NULL))";
@@ -44,8 +46,9 @@ public sealed partial class WatchesRepository
 
         using var cmd = connection.CreateCommand();
         cmd.CommandText = $"""
-            SELECT p.Id, COALESCE(p.Md5, ''), COALESCE(p.FileExt, ''), p.IsDeleted, x.PostId IS NOT NULL, p.Rating, COALESCE(p.Score, 0), p.CreatedAt, p.FileSize,
-                   p.ImageWidth, p.ImageHeight, COALESCE(p.TagString, ''), a.LastError, i.PostId IS NOT NULL, i.Error, r.Reason
+            SELECT p.Id, COALESCE(p.Md5, ''), COALESCE(p.FileExt, ''), p.IsDeleted, x.PostId IS NOT NULL OR k.Id IS NOT NULL, p.Rating, COALESCE(p.Score, 0), p.CreatedAt, p.FileSize,
+                   p.ImageWidth, p.ImageHeight, COALESCE(p.TagString, ''),
+                   COALESCE(a.LastError, CASE WHEN k.Id IS NOT NULL THEN 'Expunged: no longer on the site, and not fetched automatically.' END), i.PostId IS NOT NULL, i.Error, r.Reason
             {MissingFrom}
             WHERE {where}
             ORDER BY p.Id DESC LIMIT $limit OFFSET $offset;

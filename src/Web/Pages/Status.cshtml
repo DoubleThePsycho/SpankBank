@@ -1,5 +1,6 @@
 @page "/status"
 @model SpankBank.Web.Pages.StatusModel
+@using SpankBank.Data.Import
 @using SpankBank.Web.Services
 @{
     ViewData["Title"] = "Status";
@@ -43,7 +44,11 @@
         </td>
       </tr>
       <tr><th>Daily run</th><td>@Model.DailyRunTimeUtc UTC</td></tr>
-      <tr><th>Posts in catalog</th><td>@Model.PostCount.ToString("N0")</td></tr>
+      <tr><th>Posts in catalog</th><td>@Model.PostCount.ToString("N0") @if (Model.KeptCount > 0) { <span class="hint">@((Model.PostCount - Model.KeptCount).ToString("N0")) in the latest export, @Model.KeptCount.ToString("N0") kept from earlier exports (the site no longer lists them)</span> }</td></tr>
+      @if (Model.ExpungedHeldBack > 0)
+      {
+        <tr><th>Not marked as expunged</th><td>@Model.ExpungedHeldBack.ToString("N0") <span class="hint">saved posts are missing from the export, but that many at once looks like an incomplete export, so they are not marked. A complete export clears this by itself; if the site really removed them, set <code>@ImportSettingsKeys.AcceptNextExpunged</code> to <code>true</code> in the settings table and the next update marks them.</span></td></tr>
+      }
       <tr><th>Stray posts</th><td>@if (Model.StrayCount == 0) { <text>none</text> } else { <a href="/posts?tags=stray%3Atrue">@Model.StrayCount.ToString("N0")</a> <span class="hint">downloaded, but no watch matches them and they are not favorites. <a href="/bin">Move them to the bin</a></span> }</td></tr>
     </tbody>
   </table>

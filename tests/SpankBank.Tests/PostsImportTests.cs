@@ -58,7 +58,7 @@ public class PostsImportTests : IDisposable
 
         var first = await _importer.ImportPostsAsync(Csv(Header, 5));
         Assert.True(first.History.Succeeded, first.History.ErrorMessage);
-        Assert.Equal(5, PostCount());
+        Assert.Equal(1000, PostCount()); // the rows the small export lacks are kept
         Assert.Equal("false", _settings.Get(ImportSettingsKeys.ForceNextPostsImport));
     }
 

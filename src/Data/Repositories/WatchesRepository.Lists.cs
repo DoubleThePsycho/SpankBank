@@ -62,6 +62,7 @@ public sealed partial class WatchesRepository
 
     /// <summary>
     /// Per watch of a type: how many of its matched posts are downloaded, restored (Wayback) or lost. One pass over the matches.
+    /// A post the export no longer lists (expunged) is never fetched automatically, so it counts as lost, not pending.
     /// </summary>
     public Dictionary<long, WatchPostStats> GetPostStats(WatchedItemType type, IReadOnlyCollection<long>? watchIds = null)
     {
@@ -81,8 +82,8 @@ public sealed partial class WatchesRepository
             SELECT m.WatchedItemId,
                    COALESCE(SUM(d.Status = 1), 0),
                    COALESCE(SUM(d.Status IN (2, 3, 4)), 0),
-                   COALESCE(SUM(d.Id IS NULL AND x.PostId IS NOT NULL AND NOT {UnwantedCondition}), 0),
-                   COALESCE(SUM(d.Id IS NULL AND x.PostId IS NULL AND b.PostId IS NULL AND g.PostId IS NULL AND NOT {UnwantedCondition}), 0),
+                   COALESCE(SUM(d.Id IS NULL AND (x.PostId IS NOT NULL OR (k.Id IS NOT NULL AND b.PostId IS NULL AND g.PostId IS NULL)) AND NOT {UnwantedCondition}), 0),
+                   COALESCE(SUM(d.Id IS NULL AND x.PostId IS NULL AND k.Id IS NULL AND b.PostId IS NULL AND g.PostId IS NULL AND NOT {UnwantedCondition}), 0),
                    COALESCE(SUM(d.Id IS NULL AND {UnwantedCondition} AND (x.PostId IS NOT NULL OR (b.PostId IS NULL AND g.PostId IS NULL))), 0)
             FROM WatchMatches m
             JOIN WatchedItems w ON w.Id = m.WatchedItemId AND w.ItemType = $type{idFilter}
@@ -91,6 +92,7 @@ public sealed partial class WatchesRepository
             LEFT JOIN BlockedPosts b ON b.PostId = m.PostId
             LEFT JOIN DeletedPosts g ON g.PostId = m.PostId
             LEFT JOIN DeletionReasons r ON r.PostId = m.PostId
+            LEFT JOIN srv.PostsNotInExport k ON k.Id = m.PostId
             GROUP BY m.WatchedItemId;
             """;
         cmd.Parameters.AddWithValue("$type", (int)type);

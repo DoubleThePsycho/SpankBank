@@ -12,8 +12,10 @@ public sealed class DownloadStore
 
     /// <summary>
     /// Matched posts of enabled watches that are neither on this device, blacklisted nor waiting out a retry delay.
-    /// Posts the export does not mark deleted come first. The others have to be looked for at their sources and in the
+    /// Posts the export does not mark deleted come first. The deleted ones have to be looked for at their sources and in the
     /// Wayback Machine, which is slow and rate-limited, so they only get a few places per batch and never hold up the files e621 serves.
+    /// Posts the export no longer lists (expunged, for copyright, legal or safety reasons that the catalog cannot tell apart) are never in
+    /// the queue: they are not fetched or recovered automatically. The catalog keeps their row and a file can still be added by hand.
     /// </summary>
     /// <param name="includeDeleted">False while the Wayback Machine is off limits: deleted posts can only come from there (or their sources).</param>
     /// <param name="skipInferiorDeleted">
@@ -32,24 +34,35 @@ public sealed class DownloadStore
 
     private enum PendingKind { NotDeleted, Deleted }
 
+    /// <summary>
+    /// The posts the downloader may fetch, before the lane: matched by an enabled watch, not on this device, not waiting out a retry, not
+    /// blacklisted or binned, and still listed by the export. <see cref="NextPending"/> and <see cref="CountPending"/> both start here, so the
+    /// count is the queue's own. Needs <c>m</c> = WatchMatches, <c>p</c> = srv.Posts and <c>$now</c>.
+    /// </summary>
+    private const string PendingFrom = """
+        FROM WatchMatches m
+        JOIN WatchedItems w ON w.Id = m.WatchedItemId AND w.Enabled = 1
+        LEFT JOIN srv.Posts p ON p.Id = m.PostId
+        WHERE NOT EXISTS (SELECT 1 FROM dev.Posts d WHERE d.Id = m.PostId AND d.SavedAt IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM DownloadAttempts a WHERE a.PostId = m.PostId AND a.NextAttemptAt > $now)
+          AND NOT EXISTS (SELECT 1 FROM BlockedPosts b WHERE b.PostId = m.PostId)
+          AND NOT EXISTS (SELECT 1 FROM DeletedPosts x WHERE x.PostId = m.PostId)
+          AND NOT EXISTS (SELECT 1 FROM srv.PostsNotInExport k WHERE k.Id = m.PostId)
+        """;
+
+    /// <summary>The condition that puts a post in a queue lane: not deleted on the site, or deleted (with a known, wanted reason when that setting is on).</summary>
+    private static string Lane(PendingKind kind, bool skipInferiorDeleted) => kind == PendingKind.NotDeleted
+        ? "COALESCE(p.IsDeleted, 0) = 0"
+        : skipInferiorDeleted
+            ? "(p.IsDeleted = 1 AND EXISTS (SELECT 1 FROM DeletionReasons r WHERE r.PostId = m.PostId AND r.Kind IS NULL))"
+            : "p.IsDeleted = 1";
+
     private static List<long> QueryPending(SqliteConnection connection, int limit, DateTimeOffset now, PendingKind kind, bool skipInferiorDeleted)
     {
         if (limit <= 0) return [];
 
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"""
-            SELECT DISTINCT m.PostId
-            FROM WatchMatches m
-            JOIN WatchedItems w ON w.Id = m.WatchedItemId AND w.Enabled = 1
-            LEFT JOIN srv.Posts p ON p.Id = m.PostId
-            WHERE NOT EXISTS (SELECT 1 FROM dev.Posts d WHERE d.Id = m.PostId AND d.SavedAt IS NOT NULL)
-              AND NOT EXISTS (SELECT 1 FROM DownloadAttempts a WHERE a.PostId = m.PostId AND a.NextAttemptAt > $now)
-              AND NOT EXISTS (SELECT 1 FROM BlockedPosts b WHERE b.PostId = m.PostId)
-              AND NOT EXISTS (SELECT 1 FROM DeletedPosts x WHERE x.PostId = m.PostId)
-              AND COALESCE(p.IsDeleted, 0) {(kind == PendingKind.Deleted ? "= 1" : "= 0")}
-              {(kind == PendingKind.Deleted && skipInferiorDeleted ? "AND EXISTS (SELECT 1 FROM DeletionReasons r WHERE r.PostId = m.PostId AND r.Kind IS NULL)" : "")}
-            LIMIT $limit;
-            """;
+        cmd.CommandText = $"SELECT DISTINCT m.PostId {PendingFrom} AND {Lane(kind, skipInferiorDeleted)} LIMIT $limit;";
         cmd.Parameters.AddWithValue("$now", now.ToString("o"));
         cmd.Parameters.AddWithValue("$limit", limit);
         using var reader = cmd.ExecuteReader();
@@ -97,27 +110,19 @@ public sealed class DownloadStore
         return retry.Count;
     }
 
+    /// <summary>How many posts <see cref="NextPending"/> can hand out in total (both lanes, however many batches that takes).</summary>
     public int CountPending(DateTimeOffset now, bool skipInferiorDeleted = false)
     {
         using var connection = OpenAttached();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT COUNT(DISTINCT m.PostId)
-            FROM WatchMatches m
-            JOIN WatchedItems w ON w.Id = m.WatchedItemId AND w.Enabled = 1
-            WHERE NOT EXISTS (SELECT 1 FROM dev.Posts d WHERE d.Id = m.PostId AND d.SavedAt IS NOT NULL)
-              AND NOT EXISTS (SELECT 1 FROM DownloadAttempts a WHERE a.PostId = m.PostId AND a.NextAttemptAt > $now)
-              AND NOT EXISTS (SELECT 1 FROM BlockedPosts b WHERE b.PostId = m.PostId)
-              AND NOT EXISTS (SELECT 1 FROM DeletedPosts x WHERE x.PostId = m.PostId)
-              AND ($skip = 0 OR NOT EXISTS (SELECT 1 FROM DeletionReasons r WHERE r.PostId = m.PostId AND r.Kind IS NOT NULL));
-            """;
+        cmd.CommandText = $"SELECT COUNT(DISTINCT m.PostId) {PendingFrom} AND ({Lane(PendingKind.NotDeleted, skipInferiorDeleted)} OR {Lane(PendingKind.Deleted, skipInferiorDeleted)});";
         cmd.Parameters.AddWithValue("$now", now.ToString("o"));
-        cmd.Parameters.AddWithValue("$skip", skipInferiorDeleted ? 1 : 0);
         return Convert.ToInt32(cmd.ExecuteScalar());
     }
 
     /// <summary>
-    /// Pending posts the export marks deleted whose deletion reason has not been looked up yet (same conditions as
+    /// Pending posts the export marks deleted whose deletion reason has not been looked up yet (posts the export no longer lists have no
+    /// reason to look up and are never in the queue; same conditions as
     /// <see cref="NextPending"/>, except that a retry delay does not matter: the lookup is cheap and keeps no attempt).
     /// </summary>
     public IReadOnlyList<long> PostsNeedingDeletionReason(int limit)
@@ -129,7 +134,8 @@ public sealed class DownloadStore
             FROM WatchMatches m
             JOIN WatchedItems w ON w.Id = m.WatchedItemId AND w.Enabled = 1
             JOIN srv.Posts p ON p.Id = m.PostId AND p.IsDeleted = 1
-            WHERE NOT EXISTS (SELECT 1 FROM dev.Posts d WHERE d.Id = m.PostId AND d.SavedAt IS NOT NULL)
+            WHERE NOT EXISTS (SELECT 1 FROM srv.PostsNotInExport k WHERE k.Id = m.PostId)
+              AND NOT EXISTS (SELECT 1 FROM dev.Posts d WHERE d.Id = m.PostId AND d.SavedAt IS NOT NULL)
               AND NOT EXISTS (SELECT 1 FROM BlockedPosts b WHERE b.PostId = m.PostId)
               AND NOT EXISTS (SELECT 1 FROM DeletedPosts x WHERE x.PostId = m.PostId)
               AND NOT EXISTS (SELECT 1 FROM DeletionReasons r WHERE r.PostId = m.PostId)
@@ -154,6 +160,7 @@ public sealed class DownloadStore
             SELECT d.Id
             FROM dev.Posts d JOIN srv.Posts p ON p.Id = d.Id AND p.IsDeleted = 1
             WHERE d.SavedAt IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM srv.PostsNotInExport k WHERE k.Id = d.Id)
               AND NOT EXISTS (SELECT 1 FROM DeletionReasons r WHERE r.PostId = d.Id)
             LIMIT $limit;
             """;
@@ -236,7 +243,8 @@ public sealed class DownloadStore
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
             SELECT Id, Md5, FileExt, IsDeleted, Rating, Score, ImageWidth, ImageHeight, FileSize,
-                   CreatedAt, UpdatedAt, TagString, Description, Duration, ParentId, Source, FavCount
+                   CreatedAt, UpdatedAt, TagString, Description, Duration, ParentId, Source, FavCount,
+                   EXISTS (SELECT 1 FROM PostsNotInExport k WHERE k.Id = Posts.Id)
             FROM Posts WHERE Id = $id;
             """;
         cmd.Parameters.AddWithValue("$id", id);
@@ -260,12 +268,14 @@ public sealed class DownloadStore
             reader.IsDBNull(13) ? null : reader.GetDouble(13),
             reader.IsDBNull(14) ? null : reader.GetInt64(14),
             reader.IsDBNull(15) ? null : reader.GetString(15),
-            reader.IsDBNull(16) ? 0 : reader.GetInt32(16));
+            reader.IsDBNull(16) ? 0 : reader.GetInt32(16),
+            reader.GetInt32(17) != 0);
     }
 
     /// <summary>
     /// Records that the file is on disk: the post enters device.sqlite (the source of truth, also for the daily count)
-    /// and any retry bookkeeping is cleared. Saving again keeps the original SavedAt. A crash between the two steps is harmless: the post counts as saved, and
+    /// and any retry bookkeeping is cleared. Saving again updates the post in place: the original SavedAt, an earlier RestoredFrom, and
+    /// everything the sync or the user added since (Source, an ExpungedAt mark) stay as they are; a post the catalog says is expunged is marked. A crash between the two steps is harmless: the post counts as saved, and
     /// the leftover retry row is ignored because saved posts are never pending.
     /// </summary>
     public void MarkSaved(CatalogPost post, LocalPostStatus status, string? restoredFrom = null)
@@ -277,15 +287,21 @@ public sealed class DownloadStore
             device.Open();
             using var cmd = device.CreateCommand();
             cmd.CommandText = """
-                INSERT OR REPLACE INTO Posts
+                INSERT INTO Posts
                     (Id, CreatedAt, UpdatedAt, Md5, Rating, Score, ImageWidth, ImageHeight, FileSize, FileExt,
-                     TagString, Description, Duration, ParentId, SavedAt, Status, RestoredFrom, FavCount, IsDeleted)
+                     TagString, Description, Duration, ParentId, SavedAt, Status, RestoredFrom, FavCount, IsDeleted, ExpungedAt)
                 VALUES
                     ($id, $created, $updated, $md5, $rating, $score, $width, $height, $size, $ext,
-                     $tags, $description, $duration, $parent,
-                     COALESCE((SELECT SavedAt FROM Posts WHERE Id = $id), $saved), $status,
-                     COALESCE($from, (SELECT RestoredFrom FROM Posts WHERE Id = $id)),
-                     $favs, $deleted);
+                     $tags, $description, $duration, $parent, $saved, $status, $from, $favs, $deleted, $expunged)
+                ON CONFLICT (Id) DO UPDATE SET
+                    CreatedAt = excluded.CreatedAt, UpdatedAt = excluded.UpdatedAt, Md5 = excluded.Md5, Rating = excluded.Rating,
+                    Score = excluded.Score, ImageWidth = excluded.ImageWidth, ImageHeight = excluded.ImageHeight,
+                    FileSize = excluded.FileSize, FileExt = excluded.FileExt, TagString = excluded.TagString,
+                    Description = excluded.Description, Duration = excluded.Duration, ParentId = excluded.ParentId,
+                    SavedAt = COALESCE(Posts.SavedAt, excluded.SavedAt), Status = excluded.Status,
+                    RestoredFrom = COALESCE(excluded.RestoredFrom, Posts.RestoredFrom),
+                    FavCount = excluded.FavCount, IsDeleted = excluded.IsDeleted,
+                    ExpungedAt = COALESCE(Posts.ExpungedAt, excluded.ExpungedAt);
                 """;
             cmd.Parameters.AddWithValue("$id", post.Id);
             cmd.Parameters.AddWithValue("$created", post.CreatedAt);
@@ -306,6 +322,9 @@ public sealed class DownloadStore
             cmd.Parameters.AddWithValue("$from", (object?)restoredFrom ?? DBNull.Value);
             cmd.Parameters.AddWithValue("$favs", post.FavCount);
             cmd.Parameters.AddWithValue("$deleted", post.IsDeleted ? 1 : 0);
+            // A post the catalog keeps although the export no longer lists it is expunged from the moment it is saved; waiting for the next
+            // sync would show it as an ordinary post for a day. An existing mark stays, and the sync clears it if the post is listed again.
+            cmd.Parameters.AddWithValue("$expunged", post.Expunged ? now : DBNull.Value);
             cmd.ExecuteNonQuery();
         }
 

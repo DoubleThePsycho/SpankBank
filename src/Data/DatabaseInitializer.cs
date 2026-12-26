@@ -94,6 +94,10 @@ public static class DatabaseInitializer
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_Posts_FileSize ON Posts (FileSize);");
         Execute(connection, "CREATE INDEX IF NOT EXISTS IX_Posts_Md5 ON Posts (Md5);");
 
+        // Posts saved on this device that the latest export no longer lists (expunged by the site); their catalog rows are kept.
+        // Written by the posts import, read by LocalCatalogSync.
+        Execute(connection, "CREATE TABLE IF NOT EXISTS PostsNotInExport (Id INTEGER PRIMARY KEY);");
+
         Execute(connection, """
             CREATE TABLE IF NOT EXISTS Tags (
                 Id        INTEGER PRIMARY KEY,

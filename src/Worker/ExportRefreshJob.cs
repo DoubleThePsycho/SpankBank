@@ -37,7 +37,7 @@ public sealed class ExportRefreshJob
         _logger = logger;
         _settings = new SettingsRepository(paths.AppDatabasePath);
         _history = new ImportHistoryRepository(paths.AppDatabasePath);
-        _importer = new E621ExportImportService(paths.ServerDatabasePath, paths.AppDatabasePath);
+        _importer = new E621ExportImportService(paths.ServerDatabasePath, paths.AppDatabasePath, paths.DeviceDatabasePath);
         _matcher = new WatchMatcher(paths, message => logger.LogInformation("{Message}", message));
     }
 
@@ -165,7 +165,7 @@ public sealed class ExportRefreshJob
             var synced = await Task.Run(() => new LocalCatalogSync(_paths).Run(), cancellationToken);
             if (synced.Tags > 0) _logger.LogInformation("Updated the tags of {Count:N0} local posts.", synced.Tags);
             if (synced.Expunged > 0) _logger.LogInformation("{Count:N0} local posts are no longer on the site at all (expunged).", synced.Expunged);
-            if (synced.ExpungedSkipped > 0) _logger.LogWarning("{Count:N0} local posts look missing from the catalog at once; none were marked as expunged (is the import complete?).", synced.ExpungedSkipped);
+            if (synced.ExpungedSkipped > 0) _logger.LogWarning("{Count:N0} saved posts are missing from the export at once; none were marked as expunged (is the export complete? A real mass removal is accepted by setting {Key} to true).", synced.ExpungedSkipped, ImportSettingsKeys.AcceptNextExpunged);
         }
 
         _progress.StartPhase(PhaseMatch);

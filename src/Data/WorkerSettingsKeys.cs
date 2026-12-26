@@ -23,6 +23,8 @@ public static class WorkerSettingsKeys
     public const string UiThemeExtra = "Ui.ThemeExtra";
     /// <summary>When the tags of the local posts were last changed to match the catalog's (<c>LocalCatalogSync</c>); the web rebuilds its local tag counts when it changes.</summary>
     public const string LocalTagsSyncedAt = "Library.LocalTagsSyncedAt";
+    /// <summary>How many saved posts the export no longer lists but the sync did not mark as expunged because there were too many at once; "0" when none (shown on the Status page).</summary>
+    public const string ExpungedHeldBack = "Library.ExpungedHeldBack";
     public const string DailyRunTimeUtc = "Worker.DailyRunTimeUtc";
     public const string LastRunStartedAt = "Worker.LastRunStartedAt";
     public const string LastRunCompletedAt = "Worker.LastRunCompletedAt";

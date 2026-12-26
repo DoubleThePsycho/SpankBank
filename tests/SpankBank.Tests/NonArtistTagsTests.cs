@@ -73,7 +73,11 @@ public class NonArtistTagsTests : IDisposable
 public class LocalOnlyTagsTests
 {
     private static readonly Dictionary<string, int> Local = new() { ["piporete"] = 442, ["pipe_dream"] = 3, ["fox"] = 900, ["gone_general"] = 5 };
-    private static ISet<string> InCatalog(IReadOnlyCollection<string> names) => names.Where(n => n == "pipe_dream" || n == "fox").ToHashSet();
+    // The catalog rows: two live tags, and a tag the export stopped listing (kept with no live posts, its category known).
+    private static IReadOnlyList<TagInfo> InCatalog(IReadOnlyCollection<string> names) => new[]
+    {
+        new TagInfo("pipe_dream", 0, 500, 11), new TagInfo("fox", 5, 90_000, 12), new TagInfo("gone_general", 3, 0, 13),
+    }.Where(t => names.Contains(t.Name)).ToList();
     private static readonly HashSet<string> Artists = new(StringComparer.OrdinalIgnoreCase) { "piporete" };
 
     [Fact]
@@ -91,7 +95,16 @@ public class LocalOnlyTagsTests
         Assert.Empty(LocalOnlyTags.Find("pip", 4, 20, Local, InCatalog, Artists));
         Assert.Equal(["piporete"], LocalOnlyTags.Find("pip", 1, 20, Local, InCatalog, Artists).Select(t => t.Name));
         Assert.Empty(LocalOnlyTags.Find("pip", null, 0, Local, InCatalog, Artists));
-        Assert.Equal(["gone_general"], LocalOnlyTags.Find("gone", 0, 20, Local, InCatalog, Artists).Select(t => t.Name));
+        Assert.Empty(LocalOnlyTags.Find("gone", 0, 20, Local, InCatalog, Artists));          // its kept row says species (3), not general
+        Assert.Equal(["gone_general"], LocalOnlyTags.Find("gone", 3, 20, Local, InCatalog, Artists).Select(t => t.Name));
+    }
+
+    [Fact]
+    public void A_kept_row_gives_the_real_category_and_id_and_a_missing_row_is_guessed()
+    {
+        var kept = LocalOnlyTags.Find("gone", null, 20, Local, InCatalog, Artists).Single();
+        Assert.Equal((13L, 3, 0L), (kept.Id, kept.Category, kept.PostCount));
+        Assert.Equal(0, LocalOnlyTags.Find("pip", 0, 20, Local, InCatalog, new HashSet<string>()).Single().Category); // not watched: general
     }
 
     [Fact]
@@ -99,5 +112,83 @@ public class LocalOnlyTagsTests
     {
         Assert.Equal(["piporete"], LocalOnlyTags.Find("*orete", null, 20, Local, InCatalog, Artists).Select(t => t.Name));
         Assert.Equal(["piporete"], LocalOnlyTags.Find("p*e", null, 20, Local, InCatalog, Artists).Select(t => t.Name));
+    }
+}
+
+/// <summary>The whole tag box path: the tag import keeps a tag the export stopped listing, the catalog search leaves it out, local posts bring it back.</summary>
+public class LocalOnlyTagsPathTests : IDisposable
+{
+    private readonly TempDatabases _db = new();
+    private readonly string _csvFolder = Path.Combine(Path.GetTempPath(), "spankbank-csv-" + Guid.NewGuid().ToString("N"));
+    private readonly TagsRepository _tags;
+    private readonly SpankBank.Data.Import.E621ExportImportService _importer;
+
+    public LocalOnlyTagsPathTests()
+    {
+        Directory.CreateDirectory(_csvFolder);
+        _tags = new TagsRepository(_db.Paths.ServerDatabasePath);
+        _importer = new SpankBank.Data.Import.E621ExportImportService(_db.Paths.ServerDatabasePath, _db.Paths.AppDatabasePath);
+    }
+
+    public void Dispose()
+    {
+        _db.Dispose();
+        try { Directory.Delete(_csvFolder, recursive: true); } catch (IOException) { }
+    }
+
+    private async Task Import(params string[] rows)
+    {
+        var path = Path.Combine(_csvFolder, Guid.NewGuid().ToString("N") + ".csv");
+        File.WriteAllLines(path, new[] { "id,name,category,post_count" }.Concat(rows));
+        var result = await _importer.ImportTagsAsync(path);
+        Assert.True(result.History.Succeeded, result.History.ErrorMessage);
+    }
+
+    private static readonly IReadOnlyDictionary<string, int> Local = new Dictionary<string, int>
+    {
+        ["common_tag"] = 40, ["gone_artist"] = 7, ["gone_character"] = 2, ["unknown_artist"] = 1, ["never_listed"] = 3, ["old_watched"] = 4,
+    };
+    private static readonly ISet<string> Watched = new HashSet<string> { "old_watched" };
+
+    private List<TagSuggestion> Box(string term, int? category = null) => LocalOnlyTags.Complete(_tags, term, category, Local, Watched).ToList();
+
+    private async Task Seed()
+    {
+        // Day 1 lists the tags; day 2 no longer lists the artist, the character, the marker tag and a tag no local post carries.
+        await Import("1,common_tag,0,900", "2,gone_artist,1,5", "3,gone_character,4,1", "4,unknown_artist,1,50", "5,unused_kept,1,2");
+        await Import("1,common_tag,0,950");
+    }
+
+    [Fact]
+    public async Task A_kept_tag_local_posts_carry_is_offered_with_its_real_category()
+    {
+        await Seed();
+
+        var artist = Box("gone").Single(t => t.Name == "gone_artist");
+        Assert.Equal((1, 0L, 2L), (artist.Category, artist.PostCount, artist.Id));
+        Assert.Equal(4, Box("gone").Single(t => t.Name == "gone_character").Category);
+        Assert.Equal(["gone_artist"], Box("gone", 1).Select(t => t.Name));
+        Assert.Equal(["gone_character"], Box("gone", 4).Select(t => t.Name));
+        Assert.Empty(Box("gone", 0));
+    }
+
+    [Fact]
+    public async Task A_kept_tag_no_local_post_carries_is_not_offered_and_a_live_tag_is_listed_once()
+    {
+        await Seed();
+
+        Assert.Empty(Box("unused"));
+        Assert.Equal(["common_tag"], Box("com").Select(t => t.Name));
+        Assert.Equal(950, Box("com").Single().PostCount); // from the catalog's own search, not a local-only entry
+    }
+
+    [Fact]
+    public async Task The_artist_box_still_leaves_out_marker_tags_and_tags_without_a_row_are_guessed()
+    {
+        await Seed();
+
+        Assert.Empty(Box("unknown_artist", 1));                                     // a kept marker tag with a local post
+        Assert.Equal(0, Box("never_listed").Single().Category);                     // no row at all: general
+        Assert.Equal(1, Box("old_watched").Single().Category);                      // no row, but a watched artist
     }
 }

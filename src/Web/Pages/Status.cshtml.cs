@@ -29,7 +29,12 @@ public class StatusModel : PageModel
     public string? LastRunResult { get; private set; }
     public string DailyRunTimeUtc { get; private set; } = "04:00";
     public bool RunRequested { get; private set; }
+    /// <summary>Posts in the catalog: the ones the latest export lists plus <see cref="KeptCount"/>.</summary>
     public long PostCount { get; private set; }
+    /// <summary>Posts kept from earlier exports that the site has expunged since.</summary>
+    public long KeptCount { get; private set; }
+    /// <summary>Saved posts the export no longer lists that were not marked as expunged because there were too many at once.</summary>
+    public int ExpungedHeldBack { get; private set; }
     public int StrayCount { get; private set; }
     public IReadOnlyList<ImportHistoryEntry> Imports { get; private set; } = [];
 
@@ -56,6 +61,8 @@ public class StatusModel : PageModel
         DailyRunTimeUtc = _settings.Get(WorkerSettingsKeys.DailyRunTimeUtc) ?? "04:00";
         RunRequested = _settings.Get(WorkerSettingsKeys.RunNowRequested) is "true" or "running";
         PostCount = _posts.CountPosts();
+        KeptCount = _posts.CountPostsNotInExport();
+        ExpungedHeldBack = int.TryParse(_settings.Get(WorkerSettingsKeys.ExpungedHeldBack), out var held) ? held : 0;
         StrayCount = _strays.Count();
         Imports = _history.GetRecent(10);
     }

@@ -35,6 +35,35 @@ public class DownloadStoreTests : IDisposable
     }
 
     [Fact]
+    public void Saving_a_post_again_keeps_what_the_sync_and_the_first_save_recorded()
+    {
+        _store.MarkSaved(Post(1), LocalPostStatus.Recovered, "Wayback Machine");
+        _db.Execute(_db.Paths.DeviceDatabasePath, "UPDATE Posts SET ExpungedAt = '2026-12-01T00:00:00+00:00', Source = 'https://example.com/a' WHERE Id = 1;");
+        var savedAt = _db.Text(_db.Paths.DeviceDatabasePath, "SELECT SavedAt FROM Posts WHERE Id = 1;");
+
+        _store.MarkSaved(Post(1) with { TagString = "changed", Score = 5 }, LocalPostStatus.Downloaded);
+
+        Assert.Equal("2026-12-01T00:00:00+00:00", _db.Text(_db.Paths.DeviceDatabasePath, "SELECT ExpungedAt FROM Posts WHERE Id = 1;"));
+        Assert.Equal("https://example.com/a", _db.Text(_db.Paths.DeviceDatabasePath, "SELECT Source FROM Posts WHERE Id = 1;"));
+        Assert.Equal(savedAt, _db.Text(_db.Paths.DeviceDatabasePath, "SELECT SavedAt FROM Posts WHERE Id = 1;"));
+        Assert.Equal("Wayback Machine", _db.Text(_db.Paths.DeviceDatabasePath, "SELECT RestoredFrom FROM Posts WHERE Id = 1;"));
+        Assert.Equal("changed", _db.Text(_db.Paths.DeviceDatabasePath, "SELECT TagString FROM Posts WHERE Id = 1;")); // the values themselves are updated
+        Assert.Equal(1, _db.Scalar(_db.Paths.DeviceDatabasePath, "SELECT COUNT(*) FROM Posts;"));
+    }
+
+    [Fact]
+    public void A_post_saved_again_after_a_bin_restore_gap_keeps_its_expunged_mark()
+    {
+        _store.MarkSaved(Post(1), LocalPostStatus.Downloaded);
+        _db.Execute(_db.Paths.DeviceDatabasePath, "UPDATE Posts SET ExpungedAt = '2026-12-01T00:00:00+00:00', SavedAt = NULL WHERE Id = 1;"); // binned, not purged
+
+        _store.MarkSaved(Post(1), LocalPostStatus.Downloaded);
+
+        Assert.Equal("2026-12-01T00:00:00+00:00", _db.Text(_db.Paths.DeviceDatabasePath, "SELECT ExpungedAt FROM Posts WHERE Id = 1;"));
+        Assert.NotEqual(0, _db.Scalar(_db.Paths.DeviceDatabasePath, "SELECT SavedAt IS NOT NULL FROM Posts WHERE Id = 1;"));
+    }
+
+    [Fact]
     public void Posts_the_export_marks_deleted_come_after_the_others_and_never_crowd_them_out()
     {
         foreach (var id in new[] { 1, 2 })
@@ -46,6 +75,83 @@ public class DownloadStoreTests : IDisposable
         // In a small batch the normal posts keep every place; deleted ones only get their few reserved places in big batches.
         Assert.Equal([3L], _store.NextPending(2, Now).Where(id => id == 3).ToArray());
         Assert.Equal(2, _store.NextPending(2, Now).Count);
+    }
+
+    [Fact]
+    public void An_expunged_post_is_never_queued_but_keeps_its_catalog_row_and_its_mark()
+    {
+        foreach (var id in new[] { 1, 2, 3 })
+            _db.Execute(_db.Paths.ServerDatabasePath, $"INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, IsDeleted) VALUES ({id}, '2026-01-01', '2026-01-01', '{new string('a', 32)}', 'png', {(id == 2 ? 1 : 0)});");
+        _db.Execute(_db.Paths.ServerDatabasePath, "INSERT INTO PostsNotInExport (Id) VALUES (1), (2);"); // the export stopped listing a live and a deleted post
+
+        foreach (var skip in new[] { false, true })
+        {
+            Assert.Equal([3L], _store.NextPending(100, Now, skipInferiorDeleted: skip).ToArray());
+            Assert.Equal(1, _store.CountPending(Now, skip));
+        }
+        Assert.Equal(3, _db.Scalar(_db.Paths.ServerDatabasePath, "SELECT COUNT(*) FROM Posts;"));
+        Assert.Equal(2, _db.Scalar(_db.Paths.AppDatabasePath, "SELECT COUNT(*) FROM WatchMatches WHERE PostId IN (1, 2);")); // still matched
+    }
+
+    [Fact]
+    public void Deletion_reasons_are_not_looked_up_for_posts_the_export_no_longer_lists()
+    {
+        MarkDeletedInExport(1, 2);
+        _db.Execute(_db.Paths.ServerDatabasePath, "INSERT INTO PostsNotInExport (Id) VALUES (1);"); // deleted on the site, then expunged
+        foreach (var id in new[] { 1, 2 })
+            _store.MarkSaved(_store.GetCatalogPost(id)!, LocalPostStatus.Downloaded);
+        _db.Execute(_db.Paths.AppDatabasePath, "DELETE FROM DeletionReasons;");
+
+        Assert.Equal([2L], _store.LocalDeletedPostsNeedingReason(10).ToArray());
+
+        _db.Execute(_db.Paths.DeviceDatabasePath, "UPDATE Posts SET SavedAt = NULL;"); // back to waiting in the queue
+        Assert.Equal([2L], _store.PostsNeedingDeletionReason(10).ToArray());
+    }
+
+    [Fact]
+    public void The_pending_count_is_what_the_queue_can_hand_out_whatever_the_setting()
+    {
+        // 1 normal, 2 deleted with no reason known yet, 3 deleted as an inferior version, 4 deleted for another reason, 5 expunged, 6 on this device, 7 waiting out a retry.
+        _db.Execute(_db.Paths.ServerDatabasePath, string.Join(" ", Enumerable.Range(1, 7).Select(id =>
+            $"INSERT OR REPLACE INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, IsDeleted) VALUES ({id}, '2026-01-01', '2026-01-01', '{new string('a', 32)}', 'png', {(id is 2 or 3 or 4 ? 1 : 0)});")));
+        var watch = _db.Scalar(_db.Paths.AppDatabasePath, "SELECT Id FROM WatchedItems LIMIT 1;");
+        foreach (var id in new[] { 4, 5, 6, 7 })
+            _db.Execute(_db.Paths.AppDatabasePath, $"INSERT INTO WatchMatches (WatchedItemId, PostId) VALUES ({watch}, {id});");
+        _db.Execute(_db.Paths.ServerDatabasePath, "INSERT INTO PostsNotInExport (Id) VALUES (5);");
+        _store.SaveDeletionReasons(new Dictionary<long, string?> { [3] = "Duplicate or inferior version of another post (post #9)", [4] = "Paysite, commercial, or subscription content", [5] = "Duplicate or inferior version of another post (post #9)" });
+        _store.MarkSaved(_store.GetCatalogPost(6)!, LocalPostStatus.Downloaded);
+        _db.Execute(_db.Paths.AppDatabasePath, $"INSERT INTO DownloadAttempts (PostId, Attempts, LastAttemptAt, NextAttemptAt, LastError) VALUES (7, 1, '2026-01-01', '2027-01-01', 'timed out');");
+
+        Assert.Equal([1L, 2L, 3L, 4L], _store.NextPending(100, Now).Order().ToArray());
+        Assert.Equal(4, _store.CountPending(Now));
+        // The setting holds back 3 (inferior) and 2 (reason not looked up yet): they are not in the queue, so they are not in the count either.
+        Assert.Equal([1L, 4L], _store.NextPending(100, Now, skipInferiorDeleted: true).Order().ToArray());
+        Assert.Equal(2, _store.CountPending(Now, skipInferiorDeleted: true));
+    }
+
+    [Fact]
+    public void A_post_saved_while_expunged_is_marked_at_once_keeps_an_earlier_mark_and_loses_it_when_listed_again()
+    {
+        foreach (var id in new[] { 1, 2 })
+            _db.Execute(_db.Paths.ServerDatabasePath, $"INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, IsDeleted) VALUES ({id}, '2026-01-01', '2026-01-01', '{new string('a', 32)}', 'png', 0);");
+        _db.Execute(_db.Paths.ServerDatabasePath, "INSERT INTO PostsNotInExport (Id) VALUES (1);");
+        string? Mark(int id) => _db.Text(_db.Paths.DeviceDatabasePath, $"SELECT ExpungedAt FROM Posts WHERE Id = {id};");
+
+        Assert.True(_store.GetCatalogPost(1)!.Expunged);
+        Assert.False(_store.GetCatalogPost(2)!.Expunged);
+
+        _store.MarkSaved(_store.GetCatalogPost(1)!, LocalPostStatus.Recovered, "Wayback Machine");
+        _store.MarkSaved(_store.GetCatalogPost(2)!, LocalPostStatus.Downloaded);
+        var first = Mark(1);
+        Assert.NotNull(first);                  // no waiting for the next sync
+        Assert.Null(Mark(2));                   // an ordinary post is not marked
+
+        _store.MarkSaved(_store.GetCatalogPost(1)!, LocalPostStatus.Downloaded); // saved again: the mark stays as it was
+        Assert.Equal(first, Mark(1));
+
+        _db.Execute(_db.Paths.ServerDatabasePath, "DELETE FROM PostsNotInExport;"); // a later export lists it again
+        new LocalCatalogSync(_db.Paths).Run();
+        Assert.Null(Mark(1));
     }
 
     private void MarkDeletedInExport(params int[] ids)

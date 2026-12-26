@@ -1,10 +1,11 @@
 using Microsoft.Data.Sqlite;
+using SpankBank.Data.Import;
 using SpankBank.Data.Repositories;
 
 namespace SpankBank.Data.Downloads;
 
 /// <summary>How many local posts <see cref="LocalCatalogSync"/> changed.</summary>
-/// <param name="Expunged">Posts newly found missing from the catalog altogether (see <see cref="LocalCatalogSync.MaxNewExpunged"/>).</param>
+/// <param name="Expunged">Posts newly found missing from the site's export (their catalog rows are kept) (see <see cref="LocalCatalogSync.MaxNewExpunged"/>).</param>
 /// <param name="ExpungedSkipped">So many posts looked missing at once that none were marked: more likely a broken catalog than expunged posts.</param>
 public sealed record LocalSyncResult(int Tags, int Counters, int Expunged = 0, int ExpungedSkipped = 0);
 
@@ -19,13 +20,20 @@ public sealed class LocalCatalogSync
 {
     private readonly DatabasePaths _paths;
 
-    /// <summary>More new "missing" posts than this in one run are not believed (the site expunges a handful at a time).</summary>
+    /// <summary>
+    /// More new "missing" posts than this in one run are held back, not marked: the site expunges a handful at a time, and a large number is more
+    /// likely an export that was cut short (the import's own size check only catches a drop of more than 10 %). Nothing is lost by waiting: the
+    /// next complete export empties the list again, and for a real mass removal <see cref="Import.ImportSettingsKeys.AcceptNextExpunged"/> lets
+    /// the next sync mark them. The number held back is kept in <see cref="WorkerSettingsKeys.ExpungedHeldBack"/> for the Status page.
+    /// </summary>
     public const int MaxNewExpunged = 1000;
 
     public LocalCatalogSync(DatabasePaths paths) => _paths = paths;
 
     public LocalSyncResult Run()
     {
+        var settings = new SettingsRepository(_paths.AppDatabasePath);
+        bool accepted = false;
         int tags, counters, expunged = 0, skipped = 0;
         using (var connection = new SqliteConnection($"Data Source={_paths.DeviceDatabasePath};Pooling=False"))
         {
@@ -46,14 +54,20 @@ public sealed class LocalCatalogSync
                 WHERE s.Id = Posts.Id AND (Posts.FavCount IS NOT s.FavCount OR Posts.IsDeleted IS NOT s.IsDeleted);
                 """);
 
-            // A post the catalog does not have at all was expunged by the site's staff (a deleted post keeps its row). Only judged against
-            // a catalog that has posts, and a post that comes back loses the mark.
-            if (Scalar(connection, "SELECT EXISTS (SELECT 1 FROM srv.Posts);") != 0)
+            // The posts import keeps the catalog row of every saved post the site's export no longer lists (the site's staff expunged it) and
+            // lists their ids in PostsNotInExport: those are the expunged posts. A post that is listed again loses the mark. A marked post
+            // with no catalog row at all (a row an older import dropped) is left alone until the next import rebuilds it.
+            if (Scalar(connection, "SELECT COUNT(*) FROM srv.sqlite_master WHERE type = 'table' AND name = 'PostsNotInExport';") != 0)
             {
-                Update(connection, "UPDATE Posts SET ExpungedAt = NULL WHERE ExpungedAt IS NOT NULL AND EXISTS (SELECT 1 FROM srv.Posts s WHERE s.Id = Posts.Id);");
-                const string missing = "SavedAt IS NOT NULL AND Id > 0 AND ExpungedAt IS NULL AND NOT EXISTS (SELECT 1 FROM srv.Posts s WHERE s.Id = Posts.Id)";
+                Update(connection, """
+                    UPDATE Posts SET ExpungedAt = NULL
+                    WHERE ExpungedAt IS NOT NULL AND EXISTS (SELECT 1 FROM srv.Posts s WHERE s.Id = Posts.Id)
+                      AND NOT EXISTS (SELECT 1 FROM srv.PostsNotInExport k WHERE k.Id = Posts.Id);
+                    """);
+                const string missing = "SavedAt IS NOT NULL AND Id > 0 AND ExpungedAt IS NULL AND EXISTS (SELECT 1 FROM srv.PostsNotInExport k WHERE k.Id = Posts.Id)";
                 var found = (int)Scalar(connection, $"SELECT COUNT(*) FROM Posts WHERE {missing};");
-                if (found > MaxNewExpunged) skipped = found;
+                accepted = settings.Get(ImportSettingsKeys.AcceptNextExpunged) == "true";
+                if (found > MaxNewExpunged && !accepted) skipped = found;
                 else if (found > 0)
                 {
                     using var mark = connection.CreateCommand();
@@ -65,9 +79,13 @@ public sealed class LocalCatalogSync
             }
         }
 
+        if (accepted) settings.Set(ImportSettingsKeys.AcceptNextExpunged, "false"); // one run only, like the import's size check
+        if (settings.Get(WorkerSettingsKeys.ExpungedHeldBack) != skipped.ToString())
+            settings.Set(WorkerSettingsKeys.ExpungedHeldBack, skipped.ToString());
+
         // The web process rebuilds its local tag counts when this changes.
         if (tags > 0)
-            new SettingsRepository(_paths.AppDatabasePath).Set(WorkerSettingsKeys.LocalTagsSyncedAt, DateTimeOffset.UtcNow.ToString("o"));
+            settings.Set(WorkerSettingsKeys.LocalTagsSyncedAt, DateTimeOffset.UtcNow.ToString("o"));
         return new LocalSyncResult(tags, counters, expunged, skipped);
     }
 

@@ -44,6 +44,7 @@ public sealed class ReplacementFiles
             WHERE d.SavedAt IS NOT NULL AND d.Id > 0
               AND s.Md5 IS NOT NULL AND LENGTH(s.Md5) = 32 AND s.FileExt IS NOT NULL AND s.FileExt <> ''
               AND s.IsDeleted = 0
+              AND NOT EXISTS (SELECT 1 FROM srv.PostsNotInExport k WHERE k.Id = d.Id)
               AND d.Md5 IS NOT s.Md5 COLLATE NOCASE
               AND NOT EXISTS (SELECT 1 FROM app.PostExtraFiles x WHERE x.PostId = d.Id AND x.Md5 = s.Md5 COLLATE NOCASE)
               AND NOT EXISTS (SELECT 1 FROM app.ReplacementMisses m WHERE m.PostId = d.Id AND m.Md5 = s.Md5 COLLATE NOCASE AND m.RetryAt > $now)

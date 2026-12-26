@@ -49,6 +49,10 @@ It runs as a small Docker stack on a home server or any always-on machine:
 
 - **Complete local catalog.** Imports e621's database exports (posts, tags, tag aliases, pools) into
   SQLite, refreshed every day. Millions of posts are searchable without touching the site.
+- **Expunged posts are kept.** When the site removes a post altogether (staff expunge it), it drops out of the export, but
+  the catalog keeps its row and a post saved on this device gets a ghost badge (`expunged:true` finds them). It is an
+  ordinary post otherwise (watches still match it, tags and search still work), except that it is never downloaded or
+  recovered automatically: the downloader leaves it alone, and a file can still be added by hand (see below).
 - **Watches decide what is downloaded.** Watch an *artist* (with their aliases and characters found automatically),
   a *pool*, or any *search* in e621 syntax. Only posts matched by an enabled watch are downloaded.
 - **e621 look and search.** Posts, pools, artists and tags pages reproduce e621ng's markup and styles, so it feels like
@@ -87,8 +91,10 @@ It runs as a small Docker stack on a home server or any always-on machine:
 ```
 
 - **Three SQLite databases** (WAL mode) in `data/db` (`/data/db` in the containers):
-  - `server.sqlite`: the raw imported catalog, rebuilt from the exports. Big (about 9 GB with all of e621) but
-    disposable: the next import recreates it.
+  - `server.sqlite`: the imported catalog. Big (about 9 GB with all of e621). The daily export updates it in place and
+    never deletes a post: a post the site has expunged (it is gone from the export) keeps its catalog row, so this file
+    holds posts that no current export has. It **cannot be rebuilt from the exports** and is not disposable; back it up
+    like the other two. (Tags are kept the same way: a tag the export stops listing keeps its row with no live posts.)
   - `device.sqlite`: what is downloaded or restored on this device.
   - `SpankBank.sqlite`: your state: watches, favorites, blacklist, settings, queue, import history.
 - **Imported is not downloaded.** The catalog knows every post on the site; only watched posts become local files.
@@ -304,11 +310,23 @@ reasons are remembered (table `DeletionReasons`), and switching the setting off 
 the site has deleted or that were lost. File names are matched to posts by id: `03469863.jpg`, `[001] 03469863.jpg` and
 `03469863.raw.jpg` all work, and when an id has a `.raw` file the others for it are ignored. The ids are checked before
 anything is uploaded, so files are skipped without being sent when their post is already on the device, has not been deleted by the site (the
-real original is not replaced), is in the rubbish bin or is hidden by the blacklist. With the skip setting above
+real original is not replaced; a post the site expunged counts as deleted), is in the rubbish bin or is hidden by the blacklist. With the skip setting above
 switched on, posts deleted as an inferior version or a low-effort edit are skipped as well (their reasons are looked up
 first). A file whose MD5 is the post's is filed as the original; any other is kept as your own edited version and shown as
 a manual upload on the post page. The web app stages the upload in `<data>/uploads` and the worker files it under the media
 root. An artist's page links its *lost* and *pending* counts to `/artist/<name>/missing`, which lists those posts.
+
+**Expunged posts**
+
+Unlike ordinary deletions, posts may be expunged for copyright,
+legal or safety-related reasons. SpankBank cannot distinguish
+between these reasons.
+
+Due to the nature of periodic database exports and automated
+downloads, SpankBank may acquire material before its expungement
+is reflected in the catalog. Users are encouraged to periodically
+review expungement notices and ensure that inappropriate or unlawful
+material is not retained, recovered or redistributed.
 
 ### Flash
 
@@ -364,14 +382,24 @@ docker compose ps
 ```
 
 **Back up.** What is irreplaceable: `SpankBank.sqlite` (your watches, favorites, settings), `device.sqlite` (what is
-downloaded), and the media folder. `server.sqlite` can be rebuilt from the exports and the keys folder only holds
+downloaded), `server.sqlite` (the catalog, which also keeps the posts the site has expunged and that no export lists any
+more; the exports can only rebuild the part the site still has), and the media folder. The keys folder only holds
 antiforgery keys. Do not copy the databases while the worker is writing: either stop the stack first
 (`docker compose stop`) or take a consistent copy of each file with SQLite's online backup:
 
 ```bash
 sqlite3 data/db/SpankBank.sqlite ".backup 'backup/SpankBank.sqlite'"
 sqlite3 data/db/device.sqlite    ".backup 'backup/device.sqlite'"
+sqlite3 data/db/server.sqlite    ".backup 'backup/server.sqlite'"
 ```
+
+`server.sqlite` is large and changes a little every day, so it is the one worth backing up less often (weekly is
+plenty) if space is short; losing it loses only what was expunged since the last copy.
+
+**Restoring.** Put the three files back with the stack stopped. If only `server.sqlite` is lost, start with an empty one
+and update from e621: the catalog is then complete for everything the site still has, and posts on this device that the
+site has expunged since get their catalog row rebuilt from `device.sqlite` at the first import (tags, rating, size and md5 as
+saved). What cannot come back is the catalog row of an expunged post that was never downloaded.
 
 Back up the media folder with any file tool (`rsync -a` is fine).
 
@@ -380,9 +408,9 @@ services), `docker compose up -d`. If you replace or recreate a data folder *whi
 afterwards: a container keeps the folder it first mounted, so it would otherwise see an empty or deleted one and fail
 with "unable to open database file".
 
-**Start over.** Stop the stack and delete `data/db/*` to forget everything (including watches and favorites), or only
-`data/db/server.sqlite` to rebuild the catalog at the next update. Media is never deleted by SpankBank except through the
-bin.
+**Start over.** Stop the stack and delete `data/db/*` to forget everything (including watches and favorites). Do not
+delete only `data/db/server.sqlite` as a way to "refresh" the catalog: the next update rebuilds it from the current export,
+which no longer has the posts the site expunged. Media is never deleted by SpankBank except through the bin.
 
 ## Archiving more than one site
 

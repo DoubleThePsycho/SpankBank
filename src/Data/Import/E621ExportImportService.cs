@@ -1,3 +1,4 @@
+using System.Text;
 using System.Globalization;
 using System.IO.Compression;
 using Microsoft.Data.Sqlite;
@@ -11,9 +12,15 @@ public sealed class E621ExportImportService
     private readonly ImportHistoryRepository _historyRepository;
     private readonly string _connectionString;
     private readonly SettingsRepository _settings;
+    private readonly string? _deviceDatabasePath;
 
-    public E621ExportImportService(string serverDatabasePath, string appDatabasePath)
+    /// <param name="deviceDatabasePath">
+    /// The device database (the posts saved on this machine), used to rebuild the catalog row of a saved post that has none, see
+    /// <see cref="RefreshPosts"/>. Null: no rebuilding.
+    /// </param>
+    public E621ExportImportService(string serverDatabasePath, string appDatabasePath, string? deviceDatabasePath = null)
     {
+        _deviceDatabasePath = deviceDatabasePath;
         _connectionString = $"Data Source={serverDatabasePath}";
         _settings = new SettingsRepository(appDatabasePath);
         _historyRepository = new ImportHistoryRepository(appDatabasePath);
@@ -215,8 +222,10 @@ public sealed class E621ExportImportService
                 throw new InvalidOperationException("Posts export is empty or missing a header row.");
 
             var header = PostsCsvHeader.Parse(records.Current);
-            using var connection = new SqliteConnection(_connectionString);
+            // Not pooled: a pooled connection would keep the device database attached, and the next import's ATTACH would fail.
+            using var connection = new SqliteConnection(_connectionString + ";Pooling=False");
             connection.Open();
+            var deviceAttached = AttachDevice(connection);
             using var transaction = connection.BeginTransaction();
 
             using (var dropCmd = connection.CreateCommand())
@@ -302,40 +311,30 @@ public sealed class E621ExportImportService
                     progress?.Report(new PostsImportProgress(rowsRead, rowsImported, "Importing posts..."));
             }
 
+            // The guard compares with the previous export, not with the whole catalog: the catalog also keeps the posts earlier exports
+            // listed and this one does not (PostsNotInExport, as the last import left it), and those must not make a normal day look like a
+            // shrinking export. Several small, genuine drops in a row would otherwise add up to a refusal.
             long existingPosts;
+            using (var createCmd = connection.CreateCommand())
+            {
+                createCmd.Transaction = transaction;
+                createCmd.CommandText = "CREATE TABLE IF NOT EXISTS PostsNotInExport (Id INTEGER PRIMARY KEY);";
+                createCmd.ExecuteNonQuery();
+            }
             using (var countCmd = connection.CreateCommand())
             {
                 countCmd.Transaction = transaction;
-                countCmd.CommandText = "SELECT COUNT(*) FROM Posts;";
+                countCmd.CommandText = """
+                    SELECT (SELECT COUNT(*) FROM Posts)
+                         - (SELECT COUNT(*) FROM PostsNotInExport k WHERE EXISTS (SELECT 1 FROM Posts p WHERE p.Id = k.Id));
+                    """;
                 existingPosts = Convert.ToInt64(countCmd.ExecuteScalar());
             }
 
             if (ImportGuard.Check(existingPosts, rowsImported, forced) is { } refusal)
                 throw new InvalidOperationException(refusal);
 
-            using (var replaceCmd = connection.CreateCommand())
-            {
-                replaceCmd.Transaction = transaction;
-                replaceCmd.CommandText = """
-                    DELETE FROM Posts;
-                    INSERT INTO Posts (
-                        Id, UploaderId, CreatedAt, UpdatedAt, Md5, Source, Rating,
-                        ImageWidth, ImageHeight, TagString, LockedTags, FavCount, FileExt,
-                        ParentId, ChangeSeq, ApproverId, FileSize, CommentCount, Description,
-                        Duration, IsDeleted, IsPending, IsFlagged, Score, UpScore, DownScore,
-                        IsRatingLocked, IsStatusLocked, IsNoteLocked
-                    )
-                    SELECT
-                        Id, UploaderId, CreatedAt, UpdatedAt, Md5, Source, Rating,
-                        ImageWidth, ImageHeight, TagString, LockedTags, FavCount, FileExt,
-                        ParentId, ChangeSeq, ApproverId, FileSize, CommentCount, Description,
-                        Duration, IsDeleted, IsPending, IsFlagged, Score, UpScore, DownScore,
-                        IsRatingLocked, IsStatusLocked, IsNoteLocked
-                    FROM PostsImport;
-                    DROP TABLE IF EXISTS temp.PostsImport;
-                    """;
-                replaceCmd.ExecuteNonQuery();
-            }
+            RefreshPosts(connection, transaction, deviceAttached);
 
             transaction.Commit();
             progress?.Report(new PostsImportProgress(rowsRead, rowsImported, "Posts import complete."));
@@ -363,6 +362,76 @@ public sealed class E621ExportImportService
 
         _historyRepository.Add(result);
         return new PostsImportResult(result, rowsRead, rowsImported);
+    }
+
+    /// <summary>The columns of the catalog's Posts table, in the order the export staging table has them.</summary>
+    private static readonly string[] PostColumns =
+    [
+        "Id", "UploaderId", "CreatedAt", "UpdatedAt", "Md5", "Source", "Rating", "ImageWidth", "ImageHeight", "TagString", "LockedTags",
+        "FavCount", "FileExt", "ParentId", "ChangeSeq", "ApproverId", "FileSize", "CommentCount", "Description", "Duration", "IsDeleted",
+        "IsPending", "IsFlagged", "Score", "UpScore", "DownScore", "IsRatingLocked", "IsStatusLocked", "IsNoteLocked",
+    ];
+
+    /// <summary>
+    /// Brings the catalog's Posts up to the export staged in temp.PostsImport, changing only what differs (a daily export differs from the
+    /// day before in a small share of its rows, so the rest is read but not written):
+    /// rows that are new or changed are written; rows the export no longer lists are kept (the site expunged them; this archive keeps what it
+    /// has). Their ids are listed in PostsNotInExport (rewritten by every import), which is how <c>LocalCatalogSync</c> learns which local posts
+    /// are expunged; a saved post that has no catalog row at all (it was dropped by an earlier import that rebuilt the table) gets one rebuilt
+    /// from its device copy.
+    /// </summary>
+    private void RefreshPosts(SqliteConnection connection, SqliteTransaction transaction, bool deviceAttached)
+    {
+        var columns = string.Join(", ", PostColumns);
+        var changed = string.Join(", ", PostColumns.Skip(1).Select(c => $"Posts.{c}"));
+        var incoming = string.Join(", ", PostColumns.Skip(1).Select(c => $"excluded.{c}"));
+        var assignments = string.Join(", ", PostColumns.Skip(1).Select(c => $"{c} = excluded.{c}"));
+
+        var sql = new StringBuilder();
+        sql.AppendLine($"""
+            INSERT INTO Posts ({columns})
+            SELECT {columns} FROM PostsImport WHERE true
+            ON CONFLICT (Id) DO UPDATE SET {assignments}
+            WHERE ({changed}) IS NOT ({incoming});
+            """);
+        sql.AppendLine("DELETE FROM PostsNotInExport;");
+        // Nothing is deleted: a post the export stopped listing stays in the catalog and is only recorded here. Only ids are read for the
+        // anti-join, so SQLite can use a covering index instead of reading the whole table.
+        sql.AppendLine("""
+            INSERT INTO PostsNotInExport (Id)
+            SELECT p.Id FROM Posts p WHERE NOT EXISTS (SELECT 1 FROM PostsImport i WHERE i.Id = p.Id);
+            """);
+        if (deviceAttached)
+            sql.AppendLine("""
+                INSERT OR IGNORE INTO PostsNotInExport (Id)
+                SELECT d.Id FROM dev.Posts d
+                WHERE d.SavedAt IS NOT NULL AND d.Id > 0 AND NOT EXISTS (SELECT 1 FROM PostsImport i WHERE i.Id = d.Id);
+                """);
+        if (deviceAttached)
+            sql.AppendLine("""
+                INSERT OR IGNORE INTO Posts (Id, CreatedAt, UpdatedAt, Md5, Rating, Score, ImageWidth, ImageHeight, FileSize, FileExt, TagString,
+                                             Description, Duration, ParentId, FavCount, IsDeleted)
+                SELECT d.Id, d.CreatedAt, d.UpdatedAt, d.Md5, d.Rating, d.Score, d.ImageWidth, d.ImageHeight, d.FileSize, d.FileExt, d.TagString,
+                       d.Description, d.Duration, d.ParentId, d.FavCount, d.IsDeleted
+                FROM dev.Posts d JOIN PostsNotInExport k ON k.Id = d.Id;
+                """);
+        sql.AppendLine("DROP TABLE IF EXISTS temp.PostsImport;");
+
+        using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandTimeout = 0;
+        cmd.CommandText = sql.ToString();
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Attaches the device database as "dev" (outside any transaction: SQLite refuses ATTACH inside one). False when there is none.</summary>
+    private bool AttachDevice(SqliteConnection connection)
+    {
+        if (_deviceDatabasePath is not { } device || !File.Exists(device)) return false;
+        using var attach = connection.CreateCommand();
+        attach.CommandText = $"ATTACH DATABASE '{device.Replace("'", "''")}' AS dev;";
+        attach.ExecuteNonQuery();
+        return true;
     }
 
     private TagsImportResult ImportTags(
@@ -460,10 +529,11 @@ public sealed class E621ExportImportService
             {
                 replaceCmd.Transaction = transaction;
                 replaceCmd.CommandText = """
-                    DELETE FROM Tags;
+                    DELETE FROM Tags WHERE Id IN (SELECT Id FROM TagsImport) OR Name IN (SELECT Name FROM TagsImport);
                     INSERT INTO Tags (Id, Name, Category, PostCount)
                     SELECT Id, Name, Category, PostCount
                     FROM TagsImport;
+                    UPDATE Tags SET PostCount = 0 WHERE PostCount > 0 AND Id NOT IN (SELECT Id FROM TagsImport);
                     DELETE FROM TagAliases
                     WHERE ConsequentName NOT IN (SELECT Name FROM Tags);
                     DROP TABLE IF EXISTS temp.TagsImport;

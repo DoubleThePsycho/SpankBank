@@ -24,6 +24,19 @@ public sealed class PostsRepository
         return (long)(cmd.ExecuteScalar() ?? 0L);
     }
 
+    /// <summary>
+    /// Posts the catalog keeps although the latest export no longer lists them (the site expunged them; see <c>PostsNotInExport</c>).
+    /// <see cref="CountPosts"/> counts them too, so the posts the latest export lists are the difference.
+    /// </summary>
+    public long CountPostsNotInExport()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM PostsNotInExport k WHERE EXISTS (SELECT 1 FROM Posts p WHERE p.Id = k.Id);";
+        return (long)(cmd.ExecuteScalar() ?? 0L);
+    }
+
     public IReadOnlyList<PostListItem> GetRecentPosts(
         int limit,
         PostOrderField orderBy = PostOrderField.DateUploaded,
