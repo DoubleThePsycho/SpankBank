@@ -226,7 +226,27 @@ public sealed class WatchMatcher
         }
 
         _tagIndex = tagIndex;
+        _loadedSettings = watches.ToDictionary(w => w.Id, w => WatchSettings(w.Id));
         return watches;
+    }
+
+    /// <summary>What each watch was matched with: one changed while a scan runs must be matched again, not marked as checked.</summary>
+    private Dictionary<long, string> _loadedSettings = new();
+
+    private string WatchSettings(long watchId)
+    {
+        using var connection = new SqliteConnection(_appConnectionString);
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT w.Enabled || '|' || w.SourceValue || '|' || w.Whitelist || '|' || w.Blacklist || '|' ||
+                   COALESCE((SELECT group_concat(Tag, ',') FROM (SELECT Tag FROM WatchedArtistTags
+                             WHERE WatchedItemId = w.Id AND Enabled = 1 AND Kind = $character ORDER BY Tag)), '')
+            FROM WatchedItems w WHERE w.Id = $id;
+            """;
+        cmd.Parameters.AddWithValue("$id", watchId);
+        cmd.Parameters.AddWithValue("$character", (int)ArtistTagKind.Character);
+        return cmd.ExecuteScalar() as string ?? "";
     }
 
     private Dictionary<string, int> _tagIndex = new();
@@ -427,7 +447,9 @@ public sealed class WatchMatcher
                 """;
             update.Parameters.AddWithValue("$id", watchId);
             update.Parameters.AddWithValue("$count", postIds.Count);
-            update.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("o"));
+            // Changed since it was loaded (a switch flipped during the scan): stays flagged, so the next pass matches it again.
+            var changed = _loadedSettings.TryGetValue(watchId, out var loaded) && loaded != WatchSettings(watchId);
+            update.Parameters.AddWithValue("$now", changed ? DBNull.Value : DateTimeOffset.UtcNow.ToString("o"));
             update.Parameters.AddWithValue("$error", (object?)error ?? DBNull.Value);
             update.Parameters.AddWithValue("$summary", $"{postIds.Count:N0} posts");
             update.ExecuteNonQuery();

@@ -37,6 +37,38 @@ public class ArtistFilterTests : IDisposable
         return ids.ToArray();
     }
 
+    [Fact]
+    public void A_post_with_only_an_enabled_character_of_the_artist_matches()
+    {
+        _db.Execute(_db.Paths.ServerDatabasePath, """
+            INSERT INTO Tags (Id, Name, Category, PostCount) VALUES (4, 'zed_(alpha)', 4, 2);
+            INSERT INTO Posts (Id, CreatedAt, UpdatedAt, TagString, Rating) VALUES (7, '2024-01-01', '2024-01-01', 'zed_(alpha) feline', 0);
+            """);
+        _db.Execute(_db.Paths.AppDatabasePath, $"INSERT INTO WatchedArtistTags (WatchedItemId, Tag, Kind, IsManual, Enabled) VALUES ({_alpha}, 'zed_(alpha)', 1, 0, 1);");
+
+        new WatchMatcher(_db.Paths).Run(all: true);
+        Assert.Equal(1, _db.Scalar(_db.Paths.AppDatabasePath, $"SELECT COUNT(*) FROM WatchMatches WHERE WatchedItemId = {_alpha} AND PostId = 7;"));
+    }
+
+    [Fact]
+    public void A_character_switched_on_during_a_scan_is_matched_by_the_next_pass()
+    {
+        _db.Execute(_db.Paths.ServerDatabasePath, """
+            INSERT INTO Tags (Id, Name, Category, PostCount) VALUES (4, 'zed_(alpha)', 4, 2);
+            INSERT INTO Posts (Id, CreatedAt, UpdatedAt, TagString, Rating) VALUES (7, '2024-01-01', '2024-01-01', 'zed_(alpha) feline', 0);
+            """);
+        _db.Execute(_db.Paths.AppDatabasePath, $"INSERT INTO WatchedArtistTags (WatchedItemId, Tag, Kind, IsManual, Enabled) VALUES ({_alpha}, 'zed_(alpha)', 1, 0, 0);");
+        var row = _db.Scalar(_db.Paths.AppDatabasePath, $"SELECT Id FROM WatchedArtistTags WHERE WatchedItemId = {_alpha} AND Tag = 'zed_(alpha)';");
+
+        // The matcher logs just before it scans: the user flips the character on at that moment.
+        new WatchMatcher(_db.Paths, _ => _watches.SetArtistTagEnabled(row, true)).Run(all: false);
+        Assert.Equal(1, new WatchMatcher(_db.Paths).CountChanged());
+
+        new WatchMatcher(_db.Paths).Run(all: false);
+        Assert.Equal(0, new WatchMatcher(_db.Paths).CountChanged());
+        Assert.Equal(1, _db.Scalar(_db.Paths.AppDatabasePath, $"SELECT COUNT(*) FROM WatchMatches WHERE WatchedItemId = {_alpha} AND PostId = 7;"));
+    }
+
     [Fact] public void Without_filters_every_post_of_the_artist_matches() => Assert.Equal([1L, 2L, 3L, 4L, 5L], Matched());
 
     [Fact]
