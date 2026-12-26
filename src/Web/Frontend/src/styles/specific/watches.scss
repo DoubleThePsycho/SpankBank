@@ -582,8 +582,9 @@ button.index-sort-link { background: none; border: 0; font: inherit; color: them
 .card-text { display: none; }
 
 @media (max-width: 50rem) {
-  // One line: the links are spread across the full width (justified), with no "Sort by" caption.
-  .table-sort-bar.index-list-header { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0 0.25rem; margin: 0 0 0.5rem; }
+  // One line, no "Sort by" caption: text links sit left-aligned; only a row of icon-only links is spread across the width.
+  .table-sort-bar.index-list-header { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 0 0.75rem; margin: 0 0 0.5rem; }
+  .table-sort-bar.index-list-header.icon-sort { justify-content: space-between; gap: 0 0.25rem; }
 
   .table-scroll:has(> table.table-cards) { overflow: visible; }
 
