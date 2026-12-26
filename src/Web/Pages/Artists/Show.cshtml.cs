@@ -50,7 +50,12 @@ public class ShowModel : PageModel
 
     public IActionResult OnGet(string name)
     {
-        var artist = _catalog.GetArtist(name.ToLowerInvariant().Replace(' ', '_'));
+        var key = name.ToLowerInvariant().Replace(' ', '_');
+        var artist = _catalog.GetArtist(key);
+        // The site's tag list leaves out tags without live posts, so an artist whose posts were all deleted has no tag row any more.
+        // A watched one still has a page: this device keeps their posts, and the watch is managed here.
+        if (artist is null && _watches.GetAll(WatchedItemType.Artist).Any(w => string.Equals(w.SourceValue, key, StringComparison.OrdinalIgnoreCase)))
+            artist = new ArtistRow(key, 0, []);
         if (artist is null) return NotFound();
         if (!string.Equals(artist.Name, name, StringComparison.Ordinal))
             return RedirectToPage(null, new { name = artist.Name }); // an alias: go to the real name
