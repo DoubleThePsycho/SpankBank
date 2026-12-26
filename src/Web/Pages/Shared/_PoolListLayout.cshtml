@@ -13,7 +13,7 @@
 @section Scripts {
   <script type="module" src="~/dist/watches.js" asp-append-version="true"></script>
 }
-<div id="c-pools" class="container-fluid">
+<div id="c-pools" class="page-content">
   <div id="a-@frame.PageId">
     <partial name="_ListHeader" model='new ListHeaderModel(frame.Title, frame.SearchActive, frame.CanAdd ? "Add pool" : null, HasSearch: frame.HasSearch)' />
     @if (frame.HasSearch) { <partial name="_PoolSearch" model="frame" /> }

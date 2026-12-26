@@ -11,7 +11,7 @@
 @section SecondaryNav {
   <partial name="_AreaNav" model='"artists"' />
 }
-<div id="c-artists" class="container-fluid">
+<div id="c-artists" class="page-content">
   <div id="a-index">
     @* The search form is folded away until the Search button is pressed; it is open while a search is active. *@
     <partial name="_ListHeader" model='new SpankBank.Web.Services.ListHeaderModel("Online artists", Model.SearchActive)' />

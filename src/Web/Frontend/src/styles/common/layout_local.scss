@@ -1,7 +1,14 @@
 // SpankBank additions.
+@use "colors/theme";
+
+// The wrapper of the list, status and upload pages: the full width of the content area with a little room at the sides.
+.page-content {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: 0.75rem;
+}
 
 // The posts sidebar sits on the plain foreground colour, without the theme's hexagon pattern.
-@use "colors/theme";
 .post-index > .sidebar {
   background-color: theme.color("foreground");
   background-image: none;

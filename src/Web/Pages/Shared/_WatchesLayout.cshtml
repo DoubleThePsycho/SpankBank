@@ -4,7 +4,7 @@
 @section SecondaryNav {
   <partial name="_AreaNav" model='(ViewData["Area"] as string) ?? ""' />
 }
-<div id="c-watches" class="container">
+<div id="c-watches" class="page-content">
   @RenderBody()
 </div>
 <script type="module" src="~/dist/watches.js" asp-append-version="true"></script>
