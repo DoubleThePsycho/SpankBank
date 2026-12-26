@@ -4,6 +4,7 @@ using SpankBank.Web.Services;
 
 namespace SpankBank.Tests;
 
+[Collection("SiteConfig")]
 public class DTextTests
 {
     // The parser is a native library built with g++ (src/Native/dtext). Without it these tests have nothing to check.
