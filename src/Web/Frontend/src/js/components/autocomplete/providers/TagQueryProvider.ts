@@ -21,11 +21,14 @@ export default class TagQueryProvider extends Provider<Types.AutocompleteItem> {
     if (!parsed.metatag && parsed.term.length < 3)
       return [];
 
+    // The posts search offers only tags that posts on this device carry (data-autocomplete-local); the other boxes offer every tag.
+    const localOnly = input.dataset.autocompleteLocal === "true";
+
     let results: Types.AutocompleteItem[] = [];
     if (parsed.metatag)
-      results = await TagQueryProvider.findMetatags(parsed.metatag, parsed.term || "");
+      results = await TagQueryProvider.findMetatags(parsed.metatag, parsed.term || "", localOnly);
     else {
-      results = await TagProvider.findTags(parsed.term);
+      results = await TagProvider.findTags(parsed.term, undefined, localOnly);
 
       if (LStorage.Posts.AutocompleteCache) {
         const scores = new Map(results.map((item, index) => [
@@ -161,7 +164,7 @@ export default class TagQueryProvider extends Provider<Types.AutocompleteItem> {
       .slice(0, 10);
   }
 
-  private static async findMetatags (metatag: string, term: string): Promise<Types.AutocompleteItem[]> {
+  private static async findMetatags (metatag: string, term: string, localOnly = false): Promise<Types.AutocompleteItem[]> {
     if (Constants.STATIC_METATAGS[metatag])
       return this.getStaticMetatags(metatag, term);
 
@@ -194,7 +197,7 @@ export default class TagQueryProvider extends Provider<Types.AutocompleteItem> {
           // Autocomplete does not support searching by category.
           // Additionally, the backend does not match tags on posts with category prefix, so the result is empty.
           // For that reason, we skip adding the category prefix here.
-          return Provider.clampSearchResults<Types.TagItem>(term, TagProvider.findTags);
+          return Provider.clampSearchResults<Types.TagItem>(term, (query) => TagProvider.findTags(query, undefined, localOnly));
         }
         return [];
     }

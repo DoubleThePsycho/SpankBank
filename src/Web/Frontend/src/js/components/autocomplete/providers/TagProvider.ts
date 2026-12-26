@@ -32,12 +32,16 @@ export default class TagProvider extends Provider<TagItem> {
   }
 
 
-  public static async findTags (term: string, category?: number): Promise<TagItem[]> {
+  /**
+   * @param localOnly Only tags some post on this device carries (the posts search); otherwise every tag of the catalog.
+   */
+  public static async findTags (term: string, category?: number, localOnly = false): Promise<TagItem[]> {
     const params = new URLSearchParams({
       "search[name_matches]": term,
       "expiry": "7",
     });
     if (category !== undefined) params.set("search[category]", String(category));
+    if (localOnly) params.set("search[local_only]", "true");
 
     try {
       const response = await fetch(`/tags/autocomplete.json?${params}`);

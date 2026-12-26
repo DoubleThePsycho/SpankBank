@@ -191,4 +191,60 @@ public class LocalOnlyTagsPathTests : IDisposable
         Assert.Equal(0, Box("never_listed").Single().Category);                     // no row at all: general
         Assert.Equal(1, Box("old_watched").Single().Category);                      // no row, but a watched artist
     }
+
+    // The posts search: only tags some local post carries.
+    private List<TagSuggestion> LocalBox(string term, int? category = null, IReadOnlyDictionary<string, int>? local = null)
+        => LocalOnlyTags.CompleteLocal(_tags, term, category, local ?? Local, Watched).ToList();
+
+    [Fact]
+    public async Task The_posts_search_offers_only_tags_local_posts_carry_and_the_catalog_box_still_offers_all()
+    {
+        await Seed();
+        await Import("6,common_other,0,800", "7,common_empty,0,0", "1,common_tag,0,950");
+
+        Assert.Equal(["common_other", "common_tag"], Box("common").Select(t => t.Name).Order());   // the other boxes: the whole catalog
+        var local = LocalBox("common");
+        Assert.Equal(["common_tag"], local.Select(t => t.Name));                                    // the posts search: what is on the device
+        Assert.Equal(950, local.Single().PostCount);                                                // still with its online count
+    }
+
+    [Fact]
+    public async Task The_posts_search_still_offers_kept_and_unlisted_tags_local_posts_carry_with_their_categories()
+    {
+        // Tags the export dropped (their posts may be expunged) keep being found: they have local posts, which is what counts.
+        await Seed();
+
+        var artist = LocalBox("gone").Single(t => t.Name == "gone_artist");
+        Assert.Equal((1, 0L), (artist.Category, artist.PostCount));
+        Assert.Equal(["gone_artist"], LocalBox("gone", 1).Select(t => t.Name));
+        Assert.Equal(["gone_character"], LocalBox("gone", 4).Select(t => t.Name));
+        Assert.Equal(0, LocalBox("never_listed").Single().Category);       // no row at all
+        Assert.Empty(LocalBox("unused"));                                  // a kept row no local post carries
+    }
+
+    [Fact]
+    public async Task The_posts_search_lists_the_tag_with_most_local_posts_first_and_follows_wildcards()
+    {
+        await Seed();
+        await Import("8,wolf_pack,0,10", "9,wolf_den,0,5000", "10,wolf_solo,0,50");
+        var counts = new Dictionary<string, int> { ["wolf_pack"] = 9, ["wolf_den"] = 2, ["wolf_solo"] = 30 };
+
+        Assert.Equal(["wolf_solo", "wolf_pack", "wolf_den"], LocalBox("wolf", local: counts).Select(t => t.Name));  // not by online count
+        Assert.Equal(["wolf_solo"], LocalBox("wolf_*o", local: counts).Select(t => t.Name));
+        Assert.Equal(["wolf_pack"], LocalBox("wolf_*k", local: counts).Select(t => t.Name));
+    }
+
+    [Fact]
+    public async Task The_posts_search_offers_an_alias_when_the_tag_it_stands_for_is_local()
+    {
+        await Seed();
+        await Import("11,hound,0,300", "12,pup,0,200");
+        _db.Execute(_db.Paths.ServerDatabasePath,
+            "INSERT INTO TagAliases (Id, AntecedentName, ConsequentName, Status) VALUES (1, 'old_hound', 'hound', 'active'), (2, 'old_pup', 'pup', 'active');");
+        var counts = new Dictionary<string, int> { ["hound"] = 4 };
+
+        var offered = LocalBox("old_", local: counts);
+        Assert.Equal(["hound"], offered.Select(t => t.Name));
+        Assert.Equal("old_hound", offered.Single().AntecedentName);
+    }
 }

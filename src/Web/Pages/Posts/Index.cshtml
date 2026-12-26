@@ -25,7 +25,7 @@
       <span class="post-search-help"></span>
 
       <form method="get" action="@Model.BasePath" rel="search" class="post-search-form">
-        <textarea name="tags" id="tags" data-autocomplete="tag-query" placeholder="Search posts by tag" rows="1">@Model.Tags</textarea>
+        <textarea name="tags" id="tags" data-autocomplete="tag-query" data-autocomplete-local="true" placeholder="Search posts by tag" rows="1">@Model.Tags</textarea>
         <button type="submit" title="Search"><svg-icon name="search" /></button>
       </form>
     </section>

@@ -184,8 +184,12 @@ app.MapGet("/tags/autocomplete.json", (HttpContext http, TagsRepository tags, Wa
 {
     var term = http.Request.Query["search[name_matches]"].ToString();
     int? category = int.TryParse(http.Request.Query["search[category]"], out var c) ? c : null;
-    // Tags the catalog does not offer but local posts carry (e.g. a watched artist gone from the site) come last.
-    var found = LocalOnlyTags.Complete(tags, term, category, localCounts.All(), watches.WatchedSources(SpankBank.Core.Models.WatchedItemType.Artist));
+    var watched = watches.WatchedSources(SpankBank.Core.Models.WatchedItemType.Artist);
+    // The posts search offers only tags some post on this device carries; every other box looks at the whole catalog, then adds the tags
+    // the catalog does not offer but local posts carry (e.g. a watched artist gone from the site).
+    var found = http.Request.Query["search[local_only]"] == "true"
+        ? LocalOnlyTags.CompleteLocal(tags, term, category, localCounts.All(), watched)
+        : LocalOnlyTags.Complete(tags, term, category, localCounts.All(), watched);
     var local = localCounts.Get(found.Select(t => t.Name));
     return Results.Json(found.Select(t => new
     {

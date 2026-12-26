@@ -24,16 +24,35 @@ public static class LocalOnlyTags
         return found;
     }
 
+    /// <summary>
+    /// What the tag box of the posts search shows for <paramref name="term"/>: only tags some post on this device carries, the one with
+    /// most local posts first, whether the catalog lists it or not (a kept row of a tag the export dropped, or a tag with no row, is in
+    /// as well as long as a local post holds it, an expunged post included). A tag no local post carries is left out, so are empty
+    /// ones and the site's ghosts. An alias is offered when the tag it stands for is local. The boxes that look for something not on
+    /// this device yet (blacklist, watches, uploads) keep <see cref="Complete"/>.
+    /// </summary>
+    public static IReadOnlyList<TagSuggestion> CompleteLocal(
+        TagsRepository tags, string term, int? category, IReadOnlyDictionary<string, int> localCounts, ISet<string> watchedArtists, int limit = 20)
+    {
+        var found = Find(term, category, limit, localCounts, tags.GetTagInfo, watchedArtists, includeListed: true).ToList();
+        if (found.Count < limit)
+            foreach (var alias in tags.Autocomplete(term, category, 100).Where(s => s.AntecedentName is not null && localCounts.ContainsKey(s.Name)))
+                if (found.Count < limit && found.All(f => f.Name != alias.Name)) found.Add(alias);
+        return found;
+    }
+
     /// <param name="term">What the user typed ("*" is a wildcard, otherwise a prefix).</param>
     /// <param name="category">The category the box asks for, or null for any.</param>
     /// <param name="localCounts">Every tag some local post carries, with its count.</param>
     /// <param name="lookup">The catalog rows of the candidate names (a name without a row is left out of the answer).</param>
     /// <param name="watchedArtists">Artist watches; for a tag with no catalog row their names are artist tags (category 1), anything else counts as general.</param>
+    /// <param name="includeListed">Also the tags the catalog's normal search offers (they come with their online count), not only the others.</param>
     public static IReadOnlyList<TagSuggestion> Find(
         string term, int? category, int room,
         IReadOnlyDictionary<string, int> localCounts,
         Func<IReadOnlyCollection<string>, IReadOnlyList<TagInfo>> lookup,
-        ISet<string> watchedArtists)
+        ISet<string> watchedArtists,
+        bool includeListed = false)
     {
         var pattern = term.Trim().ToLowerInvariant().Replace(' ', '_');
         if (pattern.Length == 0 || room <= 0) return [];
@@ -51,11 +70,11 @@ public static class LocalOnlyTags
         foreach (var (name, _) in candidates)
         {
             rows.TryGetValue(name, out var row);
-            if (row is { PostCount: > 0 }) continue; // the normal search offers it
+            if (row is { PostCount: > 0 } && !includeListed) continue; // the normal search offers it
             var tagCategory = row?.Category ?? (watchedArtists.Contains(name) ? 1 : 0);
             if (category is not null && category != tagCategory) continue;
             if (tagCategory == 1 && category == 1 && NonArtistTags.Contains(name)) continue; // the artist box never offers marker tags
-            result.Add(new TagSuggestion(row?.Id ?? 0, name, tagCategory, 0, null));
+            result.Add(new TagSuggestion(row?.Id ?? 0, name, tagCategory, row?.PostCount ?? 0, null));
             if (result.Count == room) break;
         }
         return result;
