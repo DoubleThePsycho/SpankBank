@@ -1,6 +1,6 @@
 import SVGIcon from "../../utility/SVGIcon";
 import SearchQuery, {
-  MEDIA_ALL, MEDIA_LETTERS, ORDER_ASC, ORDER_CUSTOM, ORDER_DESC, ORDER_VALUES, RATINGS, STATUSES,
+  MEDIA_ALL, MEDIA_LETTERS, ORDER_ASC, ORDER_CUSTOM, ORDER_DESC, ORDER_VALUES, RATINGS, STATUSES, TOGGLE_TERMS,
   SOUND_BOTH, SOUND_NO_SOUND, SOUND_ONLY, SOUND_WARNING_ONLY,
 } from "./SearchQuery";
 
@@ -25,9 +25,7 @@ export default class SearchFilters {
   }
 
   private $sortInputs: JQuery<HTMLInputElement>;
-  private $inpoolToggle: JQuery<HTMLLabelElement>;
-  private $ischildToggle: JQuery<HTMLLabelElement>;
-  private $isparentToggle: JQuery<HTMLLabelElement>;
+  private $toggles: Record<string, JQuery<HTMLLabelElement>> = {};
   private $statusCheckboxes: JQuery<HTMLInputElement>;
   private statusUpdateInProgress = false;
   private $ratingCheckboxes: JQuery<HTMLInputElement>;
@@ -39,9 +37,8 @@ export default class SearchFilters {
 
   constructor (private $textarea: JQuery<HTMLTextAreaElement>, private $controls: JQuery<HTMLDivElement>) {
     this.$sortInputs = this.$controls.find<HTMLInputElement>("[name='advanced-search-sort']");
-    this.$inpoolToggle = this.$controls.find<HTMLLabelElement>("[data-advanced-search=inpool]").first();
-    this.$ischildToggle = this.$controls.find<HTMLLabelElement>("[data-advanced-search=ischild]").first();
-    this.$isparentToggle = this.$controls.find<HTMLLabelElement>("[data-advanced-search=isparent]").first();
+    for (const term of TOGGLE_TERMS)
+      this.$toggles[term] = this.$controls.find<HTMLLabelElement>(`[data-advanced-search=${term}]`).first();
     this.$statusCheckboxes = this.$controls.find<HTMLInputElement>("[name='advanced-search-status']");
     this.$ratingCheckboxes = this.$controls.find<HTMLInputElement>("[name='advanced-search-rating']");
     this.$mediaCheckboxes = this.$controls.find<HTMLInputElement>("[name='advanced-search-media']");
@@ -65,9 +62,8 @@ export default class SearchFilters {
       event.stopPropagation();
       this.toggleAsc();
     });
-    this.$controls.on("click", "[data-advanced-search=inpool]", (event) => this.updateInpool(event));
-    this.$controls.on("click", "[data-advanced-search=ischild]", (event) => this.updateIschild(event));
-    this.$controls.on("click", "[data-advanced-search=isparent]", (event) => this.updateIsparent(event));
+    for (const term of TOGGLE_TERMS)
+      this.$controls.on("click", `[data-advanced-search=${term}]`, (event) => this.updateToggle(term, event));
     this.$statusCheckboxes.on("change", () => this.updateStatuses());
     this.$ratingCheckboxes.on("change", () => this.updateRatings());
     this.$mediaCheckboxes.on("change", () => this.updateMediaTypes());
@@ -79,9 +75,8 @@ export default class SearchFilters {
   private syncControls (): void {
     const q = this.query;
     if (this.$sortInputs.length) this.setSortValue(q.order, q.direction);
-    if (this.$inpoolToggle.length) this.setInpoolState(q.inpool);
-    if (this.$ischildToggle.length) this.setIschildState(q.ischild);
-    if (this.$isparentToggle.length) this.setIsparentState(q.isparent);
+    for (const term of TOGGLE_TERMS)
+      if (this.$toggles[term].length) this.setToggleState(term, q.toggle(term));
     this.syncStatusControls(q.statuses);
     this.syncRatingControls(q.ratings);
     this.syncMediaControls(q.media, q.mediaCustom);
@@ -111,14 +106,9 @@ export default class SearchFilters {
     }
   }
 
-  private setInpoolState (value: string): void {
+  private setToggleState (term: string, value: string): void {
     const state = TOGGLE_STATE_MAP[value] || "unset";
-    this.$inpoolToggle.attr("data-state", state).attr("aria-label", `In pool: ${state}`);
-  }
-
-  private setIschildState (value: string): void {
-    const state = TOGGLE_STATE_MAP[value] || "unset";
-    this.$ischildToggle.attr("data-state", state).attr("aria-label", `Has parent: ${state}`);
+    this.$toggles[term].attr("data-state", state).attr("aria-label", `${this.$toggles[term].data("label") ?? term}: ${state}`);
   }
 
   private syncStatusControls (statuses: string[]): void {
@@ -126,11 +116,6 @@ export default class SearchFilters {
     this.$statusCheckboxes.each((_index, element) => {
       $(element).prop("checked", statuses.includes(element.value));
     });
-  }
-
-  private setIsparentState (value: string): void {
-    const state = TOGGLE_STATE_MAP[value] || "unset";
-    this.$isparentToggle.attr("data-state", state).attr("aria-label", `Has child: ${state}`);
   }
 
   private syncRatingControls (ratings: string): void {
@@ -195,7 +180,7 @@ export default class SearchFilters {
     this.query = q.withOrder(q.order, newDirection);
   }
 
-  private updateInpool (event: JQuery.ClickEvent): void {
+  private updateToggle (term: string, event: JQuery.ClickEvent): void {
     const $el = $(event.currentTarget);
     const spanIndex = $el.find(".sto-tri").toArray().indexOf(event.target);
     let next: string;
@@ -205,20 +190,7 @@ export default class SearchFilters {
       const cur = TOGGLE_STATES.indexOf($el.attr("data-state") || "");
       next = TOGGLE_STATES[(cur < 0 ? 1 : cur + 1) % TOGGLE_STATES.length];
     }
-    this.query = this.query.withInpool(TOGGLE_VALUES[next]);
-  }
-
-  private updateIschild (event: JQuery.ClickEvent): void {
-    const $el = $(event.currentTarget);
-    const spanIndex = $el.find(".sto-tri").toArray().indexOf(event.target);
-    let next: string;
-    if (spanIndex >= 0) {
-      next = TOGGLE_STATES[spanIndex];
-    } else {
-      const cur = TOGGLE_STATES.indexOf($el.attr("data-state") || "");
-      next = TOGGLE_STATES[(cur < 0 ? 1 : cur + 1) % TOGGLE_STATES.length];
-    }
-    this.query = this.query.withIschild(TOGGLE_VALUES[next]);
+    this.query = this.query.withToggle(term, TOGGLE_VALUES[next]);
   }
 
   private updateStatuses (): void {
@@ -233,19 +205,6 @@ export default class SearchFilters {
     } finally {
       this.statusUpdateInProgress = false;
     }
-  }
-
-  private updateIsparent (event: JQuery.ClickEvent): void {
-    const $el = $(event.currentTarget);
-    const spanIndex = $el.find(".sto-tri").toArray().indexOf(event.target);
-    let next: string;
-    if (spanIndex >= 0) {
-      next = TOGGLE_STATES[spanIndex];
-    } else {
-      const cur = TOGGLE_STATES.indexOf($el.attr("data-state") || "");
-      next = TOGGLE_STATES[(cur < 0 ? 1 : cur + 1) % TOGGLE_STATES.length];
-    }
-    this.query = this.query.withIsparent(TOGGLE_VALUES[next]);
   }
 
   private updateRatings (): void {

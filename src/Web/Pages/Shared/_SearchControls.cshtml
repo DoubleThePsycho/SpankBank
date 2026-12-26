@@ -93,7 +93,7 @@
         </div>
 
         <div class="ssc-body">
-          <label class="sto-toggle sto-toggle--tri" id="ssc-in-pool" data-advanced-search="inpool" data-state="unset">
+          <label class="sto-toggle sto-toggle--tri" id="ssc-in-pool" data-advanced-search="inpool" data-label="In pool" data-state="unset">
             <span class="sto-tri">Any</span>
             <span class="sto-tri">Yes</span>
             <span class="sto-tri">No</span>
@@ -110,7 +110,7 @@
         </div>
 
         <div class="ssc-body">
-          <label class="sto-toggle sto-toggle--tri" id="ssc-has-parent" data-advanced-search="ischild" data-state="unset">
+          <label class="sto-toggle sto-toggle--tri" id="ssc-has-parent" data-advanced-search="ischild" data-label="Has parent" data-state="unset">
             <span class="sto-tri">Any</span>
             <span class="sto-tri">Yes</span>
             <span class="sto-tri">No</span>
@@ -125,7 +125,7 @@
         </div>
 
         <div class="ssc-body">
-          <label class="sto-toggle sto-toggle--tri" id="ssc-has-child" data-advanced-search="isparent" data-state="unset">
+          <label class="sto-toggle sto-toggle--tri" id="ssc-has-child" data-advanced-search="isparent" data-label="Has child" data-state="unset">
             <span class="sto-tri">Any</span>
             <span class="sto-tri">Yes</span>
             <span class="sto-tri">No</span>
@@ -225,6 +225,39 @@
           </div>
         </div>
 
+      </div>
+
+      @* SpankBank's own: what this archive knows about a post, not what the site says. *@
+      <div class="ssc-header">On this device</div>
+
+      <div class="ssc-entry">
+
+        <div class="ssc-label">
+          <label for="ssc-stray" title="Saved here, but no enabled watch matches it and it is not a favorite">Stray</label>
+        </div>
+
+        <div class="ssc-body">
+          <label class="sto-toggle sto-toggle--tri" id="ssc-stray" data-advanced-search="stray" data-label="Stray" data-state="unset">
+            <span class="sto-tri">Any</span>
+            <span class="sto-tri">Yes</span>
+            <span class="sto-tri">No</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="ssc-entry">
+
+        <div class="ssc-label">
+          <label for="ssc-expunged" title="The site has removed the post altogether; the archive keeps what it saw">Expunged</label>
+        </div>
+
+        <div class="ssc-body">
+          <label class="sto-toggle sto-toggle--tri" id="ssc-expunged" data-advanced-search="expunged" data-label="Expunged" data-state="unset">
+            <span class="sto-tri">Any</span>
+            <span class="sto-tri">Yes</span>
+            <span class="sto-tri">No</span>
+          </label>
+        </div>
       </div>
 
     </div>

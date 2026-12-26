@@ -8,7 +8,7 @@ export const ORDER_ASC = "asc";
 export const ORDER_CUSTOM = "__custom";
 
 /**
- * The orders the posts search can sort by (`DownloadedPostSearch.OrderColumns`, which also builds the `order-metatags` the
+ * The orders the posts search can sort by (`DownloadedPostSearch.OrderColumns`, which also builds the order values the
  * autocomplete offers), with the label and icon of the Order control. An order not listed here is shown as "Custom" and left alone.
  */
 export const ORDER_VALUES: Record<string, { label: string; icon: string; flat?: boolean }> = {
@@ -29,6 +29,9 @@ export const ORDER_VALUES: Record<string, { label: string; icon: string; flat?: 
 
 const SUPPORTED_ORDER_VALUES: string[] = Object.entries(ORDER_VALUES)
   .flatMap(([key, val]) => (val.flat ? [key] : [key, key + "_asc"]));
+
+/** The terms with a yes / no / either control in the Advanced Options (`data-advanced-search`), each `term:true|false`. */
+export const TOGGLE_TERMS = ["inpool", "ischild", "isparent", "stray", "expunged"];
 
 export const STATUSES = ["active", "deleted", "custom"];
 
@@ -209,9 +212,8 @@ interface RatingToken {
 interface ParsedState {
   order: string;
   direction: string;
-  inpool: string;
-  ischild: string;
-  isparent: string;
+  /** The value ("true" / "false", or "" when unset) of each term in `TOGGLE_TERMS`. */
+  toggles: Record<string, string>;
   statuses: string[];
   ratings: string;
   media: string;
@@ -222,8 +224,8 @@ interface ParsedState {
 
 /**
  * Immutable value object representing a post search query string.
- * Parses metatags relevant to the advanced search UI (order, inpool, rating) on demand.
- * Mutation methods (`withOrder`, `withInpool`, `withRatings`) return a new instance
+ * Parses metatags relevant to the advanced search UI (order, the yes/no terms, rating) on demand.
+ * Mutation methods (`withOrder`, `withToggle`, `withRatings`) return a new instance
  * with the corresponding metatag replaced in the raw string.
  */
 export default class SearchQuery {
@@ -237,9 +239,8 @@ export default class SearchQuery {
 
   get order (): string { return this._state.order; }
   get direction (): string { return this._state.direction; }
-  get inpool (): string { return this._state.inpool; }
-  get ischild (): string { return this._state.ischild; }
-  get isparent (): string { return this._state.isparent; }
+  /** "true", "false" or "" (not in the query) for one of `TOGGLE_TERMS`. */
+  toggle (term: string): string { return this._state.toggles[term] ?? ""; }
   /** The kinds of post shown, of "active", "deleted" and "custom" (all of them when the query has no status). */
   get statuses (): string[] { return this._state.statuses; }
   get ratings (): string { return this._state.ratings; }
@@ -252,16 +253,8 @@ export default class SearchQuery {
     return new SearchQuery(SearchQuery.replaceOrderMetatags(this._raw, value, direction));
   }
 
-  withInpool (value: string): SearchQuery {
-    return new SearchQuery(SearchQuery.replaceInpoolMetatags(this._raw, value));
-  }
-
-  withIschild (value: string): SearchQuery {
-    return new SearchQuery(SearchQuery.replaceIschildMetatags(this._raw, value));
-  }
-
-  withIsparent (value: string): SearchQuery {
-    return new SearchQuery(SearchQuery.replaceIsparentMetatags(this._raw, value));
+  withToggle (term: string, value: string): SearchQuery {
+    return new SearchQuery(SearchQuery.replaceToggleMetatags(this._raw, term, value));
   }
 
   withStatuses (values: string[]): SearchQuery {
@@ -288,9 +281,7 @@ export default class SearchQuery {
     const state: ParsedState = {
       order: "",
       direction: ORDER_DESC,
-      inpool: "",
-      ischild: "",
-      isparent: "",
+      toggles: {},
       statuses: [...STATUSES],
       ratings: RATING_ALL,
       media: MEDIA_ALL,
@@ -310,14 +301,8 @@ export default class SearchQuery {
         state.direction = order.direction;
       }
 
-      const inpool = SearchQuery.parseInpoolToken(token.text);
-      if (inpool !== null) state.inpool = inpool;
-
-      const ischild = SearchQuery.parseIschildToken(token.text);
-      if (ischild !== null) state.ischild = ischild;
-
-      const isparent = SearchQuery.parseIsparentToken(token.text);
-      if (isparent !== null) state.isparent = isparent;
+      const toggle = SearchQuery.parseToggleToken(token.text);
+      if (toggle) state.toggles[toggle.term] = toggle.value;
 
       const status = SearchQuery.parseStatusToken(token.text);
       if (status) {
@@ -417,10 +402,21 @@ export default class SearchQuery {
     return { value: root, direction };
   }
 
-  private static parseInpoolToken (text: string): string | null {
-    const match = text.match(/^inpool:(true|false)$/i);
+  /** `inpool:true`, `-`-less only (a negated term is left alone); the old names of two terms count as the term. */
+  private static parseToggleToken (text: string): { term: string; value: string } | null {
+    const match = text.match(/^(inpool|ischild|hasparent|isparent|haschild|haschildren|stray|expunged):(true|false)$/i);
     if (!match) return null;
-    return match[1].toLowerCase();
+    const name = match[1].toLowerCase();
+    const term = name === "hasparent" ? "ischild" : name.startsWith("haschild") ? "isparent" : name;
+    return { term, value: match[2].toLowerCase() };
+  }
+
+  private static replaceToggleMetatags (query: string, term: string, value: string): string {
+    return SearchQuery.replaceTopLevelMetatags(
+      query,
+      (token) => SearchQuery.parseToggleToken(token)?.term === term,
+      value ? `${term}:${value}` : "",
+    );
   }
 
   private static parseRatingToken (text: string): RatingToken | null {
@@ -440,18 +436,6 @@ export default class SearchQuery {
 
     const value = match[2].toLowerCase();
     return { negated: match[1] === "-", values: value === "any" ? [...STATUSES] : [value] };
-  }
-
-  private static parseIschildToken (text: string): string | null {
-    const match = text.match(/^(?:ischild|hasparent):(true|false)$/i);
-    if (!match) return null;
-    return match[1].toLowerCase();
-  }
-
-  private static parseIsparentToken (text: string): string | null {
-    const match = text.match(/^(?:isparent|haschild|haschildren):(true|false)$/i);
-    if (!match) return null;
-    return match[1].toLowerCase();
   }
 
   /**
@@ -479,15 +463,6 @@ export default class SearchQuery {
     );
   }
 
-  private static replaceInpoolMetatags (query: string, value: string): string {
-    const newToken = value ? "inpool:" + value : "";
-    return SearchQuery.replaceTopLevelMetatags(
-      query,
-      (token) => SearchQuery.parseInpoolToken(token) !== null,
-      newToken,
-    );
-  }
-
   private static replaceStatusMetatags (query: string, values: string[]): string {
     return SearchQuery.replaceTopLevelMetatags(
       query,
@@ -502,24 +477,6 @@ export default class SearchQuery {
     if (chosen.length === 0 || chosen.length === STATUSES.length) return "";
     if (chosen.length === 1) return "status:" + chosen[0];
     return "-status:" + STATUSES.find((value) => !chosen.includes(value));
-  }
-
-  private static replaceIschildMetatags (query: string, value: string): string {
-    const newToken = value ? "ischild:" + value : "";
-    return SearchQuery.replaceTopLevelMetatags(
-      query,
-      (token) => SearchQuery.parseIschildToken(token) !== null,
-      newToken,
-    );
-  }
-
-  private static replaceIsparentMetatags (query: string, value: string): string {
-    const newToken = value ? "isparent:" + value : "";
-    return SearchQuery.replaceTopLevelMetatags(
-      query,
-      (token) => SearchQuery.parseIsparentToken(token) !== null,
-      newToken,
-    );
   }
 
   private static replaceRatingMetatags (query: string, ratings: string[]): string {
