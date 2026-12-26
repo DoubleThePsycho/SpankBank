@@ -130,6 +130,29 @@ public class WatchAliasTests : IDisposable
         Assert.Equal([1L, 2L], matched); // both names; an alias that was removed does not count
     }
 
+    [Theory]
+    [InlineData("~aa ~bb", new long[] { 1, 2, 3 })]       // no status named: deleted posts count too
+    [InlineData("~aa ~bb status:active", new long[] { 1, 3 })]
+    [InlineData("aa status:deleted", new long[] { 2 })]
+    public void A_search_watch_takes_deleted_posts_unless_it_names_a_status(string search, long[] expected)
+    {
+        _db.Execute(_db.Paths.ServerDatabasePath, """
+            INSERT INTO Posts (Id, CreatedAt, UpdatedAt, TagString, Rating, IsDeleted) VALUES
+                (1, '2024-01-01', '2024-01-01', 'aa', 0, 0),
+                (2, '2024-01-01', '2024-01-01', 'aa', 0, 1),
+                (3, '2024-01-01', '2024-01-01', 'bb', 0, 0),
+                (4, '2024-01-01', '2024-01-01', 'cc', 0, 1);
+            """);
+        var watch = _watches.Add(WatchedItemType.Search, search, search)!.Value;
+
+        new WatchMatcher(_db.Paths).Run(all: true);
+
+        var matched = new List<long>();
+        for (long i = 1; i <= 4; i++)
+            if (_db.Scalar(_db.Paths.AppDatabasePath, $"SELECT COUNT(*) FROM WatchMatches WHERE WatchedItemId = {watch} AND PostId = {i};") > 0) matched.Add(i);
+        Assert.Equal(expected, matched);
+    }
+
     [Fact]
     public void Aliases_group_in_both_directions()
     {
