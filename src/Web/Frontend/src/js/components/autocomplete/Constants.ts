@@ -4,18 +4,8 @@ export default class Constants {
   // Passed on from the back-end via meta tags
   static readonly TAG_CATEGORIES: string[] = Constants.readMetadata("tag-categories");
   static readonly METATAGS: string[] = Constants.readMetadata("metatags");
-  static readonly ORDER_METATAGS: string[] = Constants.readMetadata("order-metatags");
-
-  static readonly STATIC_METATAGS = {
-    order: Constants.ORDER_METATAGS,
-    status: ["any", "deleted", "active", "custom", "pending", "flagged", "modqueue"],
-    rating: ["safe", "questionable", "explicit"],
-    locked: ["rating", "note", "status"],
-    child: ["any", "none"],
-    parent: ["any", "none"],
-    filetype: ["jpg", "png", "gif", "swf", "webm", "mp4", "webp"],
-    type: ["jpg", "png", "gif", "swf", "webm", "mp4", "webp"], // Consider passing these from the back-end as well
-  };
+  // The values to offer after "name:", per term (DownloadedPostSearch.MetatagValues)
+  static readonly STATIC_METATAGS: Record<string, string[]> = Constants.readValues("metatag-values");
 
   static readonly FILETYPE_ALIASES: Record<string, string> = {
     flash: "swf",
@@ -32,6 +22,16 @@ export default class Constants {
   static readonly METATAGS_REGEX = Constants.METATAGS.length > 0
     ? new RegExp("^(" + Constants.METATAGS.join("|") + "):(.*)", "i")
     : null;
+
+  private static readValues (key: string): Record<string, string[]> {
+    const element = document.querySelector(`meta[name="${key}"]`);
+    try {
+      return JSON.parse(element?.getAttribute("content") || "{}");
+    } catch {
+      console.warn(`Failed to parse metadata for key "${key}".`);
+      return {};
+    }
+  }
 
   /**
    * Reads metadata from a meta tag in the document head.

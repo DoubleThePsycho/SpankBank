@@ -42,12 +42,16 @@ public sealed class DownloadedPostSearch
         ["tagcount"] = TagCountExpr,
         ["comment_count"] = "COALESCE(s.CommentCount, 0)",
         ["change"] = "d.UpdatedAt",
+        ["duration"] = "d.Duration",
         ["favorited"] = "(SELECT f.CreatedAt FROM app.Favorites f WHERE f.PostId = d.Id)",
         ["downloaded"] = "d.SavedAt",
         ["saved"] = "d.SavedAt",
         ["landscape"] = "(d.ImageWidth * 1.0 / NULLIF(d.ImageHeight, 0))",
         ["portrait"] = "(d.ImageWidth * 1.0 / NULLIF(d.ImageHeight, 0))",
     };
+
+    // Orders where a post may have no value (a picture has no duration): those posts come last either way round.
+    private static readonly string[] NullsLastOrders = ["duration"];
 
     // Orders with no direction of their own: the name is the whole value ("saved" is another name for "downloaded").
     private static readonly string[] FlatOrders = ["landscape", "portrait"];
@@ -62,6 +66,33 @@ public sealed class DownloadedPostSearch
         [.. OrderColumns.Keys.Where(name => !OrderAliases.Contains(name))
             .SelectMany(name => FlatOrders.Contains(name) ? [name] : new[] { name, name + "_asc" }),
          "random"];
+
+    /// <summary>
+    /// The search terms (<c>name:value</c>) the posts search understands and the autocomplete offers, in the page's <c>metatags</c>.
+    /// Terms that are not here still work when typed, but are not offered (<c>fav:</c>, <c>folder:</c>, <c>blacklisted:</c>, <c>md5:</c> aside).
+    /// </summary>
+    public static IReadOnlyList<string> Metatags { get; } =
+    [
+        "order", "limit", "rating", "status", "filetype", "type", "md5", "id", "score", "favcount", "tagcount", "comment_count",
+        "width", "height", "filesize", "date", "parent", "pool", "inpool", "ischild", "isparent", "stray", "expunged",
+    ];
+
+    /// <summary>The values to offer after a term's colon (<c>metatag-values</c>); a term without an entry is free text or a number.</summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> MetatagValues { get; } = new Dictionary<string, IReadOnlyList<string>>
+    {
+        ["order"] = OrderNames,
+        ["status"] = ["any", "deleted", "active", "custom"],
+        ["rating"] = ["safe", "questionable", "explicit"],
+        ["filetype"] = ["jpg", "png", "gif", "swf", "webm", "mp4", "webp"],
+        ["type"] = ["jpg", "png", "gif", "swf", "webm", "mp4", "webp"],
+        ["parent"] = ["any", "none"],
+        ["pool"] = ["any", "none"],
+        ["inpool"] = ["true", "false"],
+        ["ischild"] = ["true", "false"],
+        ["isparent"] = ["true", "false"],
+        ["stray"] = ["true", "false"],
+        ["expunged"] = ["true", "false"],
+    };
 
     // What keeps a local post: an enabled watch that matches it, a favorite star, or being a custom post (negative id: the user added
     // it themselves and no watch could ever match it).
@@ -489,7 +520,8 @@ public sealed class DownloadedPostSearch
             return "d.Id";
         }
 
-        return $"{column} {(ascending ? "ASC" : "DESC")}{tieBreak}";
+        var nullsLast = NullsLastOrders.Contains(name) ? $"({column} IS NULL), " : "";
+        return $"{nullsLast}{column} {(ascending ? "ASC" : "DESC")}{tieBreak}";
     }
 
     // The device database with the catalog attached as "srv" and the app state as "app". Not pooled: a pooled connection would keep the attachment.
