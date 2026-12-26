@@ -1,35 +1,17 @@
 // Ported from e621ng post_search.js initialize_wiki_preview (BSD-2, see THIRD-PARTY-NOTICES.md): the collapsible block above the posts.
-
-const KEY = "sb-wiki-excerpt"; // "0" closed, "1" open, "2" dismissed
-
-function stored (): string | null {
-  try { return localStorage.getItem(KEY); } catch { return null; }
-}
-
-function store (value: string): void {
-  try { localStorage.setItem(KEY, value); } catch { /* not remembered */ }
-}
+// SpankBank: it always starts closed and remembers nothing (no dismiss button either), and the link in its header is the way to the artist page.
 
 $(() => {
+  // An earlier version stored "closed / open / dismissed" here, and a dismissed excerpt stayed hidden for every artist.
+  try { localStorage.removeItem("sb-wiki-excerpt"); } catch { /* nothing to clean up */ }
+
   document.querySelectorAll<HTMLElement>(".wiki-excerpt").forEach((excerpt) => {
-    let open = stored() === "1";
-    if (stored() === "2") return; // dismissed: stays hidden
-    excerpt.classList.toggle("open", open);
-    excerpt.classList.remove("hidden");
     window.setTimeout(() => excerpt.classList.remove("loading"), 250); // no rollout animation on first paint
 
     excerpt.querySelector(".wiki-excerpt-toggle")?.addEventListener("click", (event) => {
+      if ((event.target as Element).closest("a")) return; // the artist page link is a link, not the toggle
       event.preventDefault();
-      open = !open;
-      excerpt.classList.toggle("open", open);
-      store(open ? "1" : "0");
-    });
-
-    excerpt.querySelector(".wiki-excerpt-dismiss")?.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation(); // the button sits inside the toggle header
-      excerpt.classList.add("hidden");
-      store("2");
+      excerpt.classList.toggle("open");
     });
   });
 });

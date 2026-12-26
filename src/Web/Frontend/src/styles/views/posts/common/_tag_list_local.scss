@@ -1,4 +1,4 @@
-// SpankBank: a tag row is "? + – name  local  online" (muted online count, tooltips with the exact numbers) instead of
+// SpankBank: a tag row is "? + – name (artist)  local  online" (muted online count, tooltips with the exact numbers) instead of
 // "name 1.2k". Imported after the upstream tag list styles (and, on desktop, after their desktop overrides) so it wins.
 //
 // Each category list is a table in all but name: the list is a grid, every row is a subgrid of it, so the columns
@@ -8,7 +8,8 @@
 @use "colors/theme";
 ul.tag-list {
   display: grid;
-  grid-template-columns: auto auto auto minmax(0, 1fr) auto auto; // ? + – name local online
+  // ? + – name artist (filler) local online: the name column is as wide as the longest name, so the artist icon sits right after it
+  grid-template-columns: auto auto auto minmax(0, max-content) auto minmax(0, 1fr) auto auto;
 
   li {
     display: grid;
@@ -40,8 +41,19 @@ ul.tag-list {
     // The sides keep the padding of the upstream styles (0.5rem on a phone, 0.25rem beside the posts), so the last
     // count stays off the border.
   }
-  .tag-list-search .tag-list-count-local { grid-column: 5; }
-  .tag-list-search .tag-list-count-online { grid-column: 6; }
+  .tag-list-search .tag-list-count-local { grid-column: 7; }
+  .tag-list-search .tag-list-count-online { grid-column: 8; }
+
+  // An artist row has a link to the artist page right after the name (the column is empty, so zero wide, in the other lists).
+  .tag-list-artist {
+    grid-column: 5;
+    grid-row: 1; // it follows the counts in the markup, so say it is on the first line
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.25rem;
+    opacity: 0.7;
+    &:hover, &:focus-visible { opacity: 1; }
+  }
   .tag-list-search .tag-list-count-local.none { opacity: 0.45; }
 
   // The link has no box to draw a focus ring on, so its name does.

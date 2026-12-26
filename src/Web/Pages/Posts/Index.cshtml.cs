@@ -40,8 +40,11 @@ public class IndexModel : PageModel
     private readonly FavoriteFolders _folders;
     private readonly CatalogBrowser _catalog;
 
-    /// <summary>The artist when the search is just their tag.</summary>
+    /// <summary>The artist the search is about: the one artist among its plain tags (see <see cref="ArtistOfSearch"/>).</summary>
     public ArtistRow? Artist { get; private set; }
+
+    /// <summary>How many posts on this device carry the artist's tag.</summary>
+    public int ArtistLocalCount { get; private set; }
 
     /// <summary>What post links carry as ?q=, so a post page can build on this search. Nothing for the plain listing.</summary>
     public string? PostQuery => string.IsNullOrWhiteSpace(Tags) ? null : (IsFavorites ? "fav:true " : "") + Tags.Trim();
@@ -85,9 +88,8 @@ public class IndexModel : PageModel
 
         BuildSidebar();
 
-        var single = Tags?.Trim();
-        if (!string.IsNullOrEmpty(single) && single.IndexOfAny([' ', '-', '~', ':', '*']) < 0)
-            Artist = _catalog.GetArtist(single.ToLowerInvariant());
+        Artist = ArtistOfSearch.Find(Tags, _catalog.GetArtist);
+        if (Artist is not null) ArtistLocalCount = _localCounts.Get(Artist.Name);
     }
 
     // What is searched: on /posts/favorites the typed tags plus "fav:true", and "order:favorited" unless the user chose an order.

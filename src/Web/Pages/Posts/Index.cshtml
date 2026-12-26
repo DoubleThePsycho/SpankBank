@@ -79,18 +79,17 @@
     <div id="posts" class="post-index-gallery">
       @if (Model.Artist is { } artist)
       {
-        @* Like e621's wiki excerpt above the posts, with what the catalog knows about the artist. *@
-        <section class="wiki-excerpt loading hidden">
+        @* Like e621's wiki excerpt above the posts, with what the catalog knows about the artist; closed until opened. *@
+        <section class="wiki-excerpt loading">
           <h3 role="button" class="wiki-excerpt-toggle">
             <svg-icon name="chevron_right" />
             <span class="category-1">Artist: @artist.Name.Replace('_', ' ')</span>
-            <button type="button" class="st-button icon wiki-excerpt-dismiss"><svg-icon name="times" /></button>
+            <a href="/artist/@Uri.EscapeDataString(artist.Name)" class="wiki-excerpt-readmore" title="Open the artist page"><svg-icon name="user" width="16" height="16" /><span>Artist page</span></a>
           </h3>
           <div class="styled-dtext">
             @if (artist.OtherNames.Count > 0) { <p>Other names: @string.Join(", ", artist.OtherNames.Select(n => n.Replace('_', ' ')))</p> }
-            <p>@artist.PostCount.ToString("N0") posts online, @Model.Total.ToString("N0") @(Model.IsFavorites ? "favorited" : "local").</p>
+            <p>@artist.PostCount.ToString("N0") posts online, @Model.ArtistLocalCount.ToString("N0") on this device.</p>
           </div>
-          <a href="/artist/@Uri.EscapeDataString(artist.Name)" class="wiki-excerpt-readmore"><span>Artist page</span></a>
         </section>
       }
       <div id="delete-mode-banner" class="hidden" role="alert">Delete mode: clicking a post moves it to the <a href="/bin">rubbish bin</a>. Switch Mode back to View to browse.</div>

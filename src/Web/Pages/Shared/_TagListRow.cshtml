@@ -15,4 +15,8 @@
     <span class="tag-list-count tag-list-count-local@(Model.Local == 0 ? " none" : "")" title="@Model.Local.ToString("N0") local posts">@SpankBank.Web.Pages.Posts.ShowModel.CountLabel(Model.Local)</span>
     <span class="tag-list-count tag-list-count-online" title="@tag.PostCount.ToString("N0") posts online">@SpankBank.Web.Pages.Posts.ShowModel.CountLabel(tag.PostCount)</span>
   </a>
+  @if (Model.CssName == "artist" && !SpankBank.Core.Models.NonArtistTags.Contains(tag.Name))
+  {
+    <a rel="nofollow" class="tag-list-artist" href="/artist/@Uri.EscapeDataString(tag.Name)" title="Artist page" aria-label="Artist page of @tag.Name.Replace('_', ' ')"><svg-icon name="user" width="14" height="14" /></a>
+  }
 </li>
