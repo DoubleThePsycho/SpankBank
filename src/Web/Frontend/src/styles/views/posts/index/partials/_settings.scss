@@ -178,6 +178,40 @@ tab-entry[tab="blacklist"] textarea {
   resize: vertical;
 }
 
+// Phones (22rem to 50rem): Advanced Options keeps its two columns, which is what keeps the panel on one screen (it used to be one
+// column about 660px tall). The panel spans the screen (26rem at most); in each column an entry is its label with the control right
+// under it, since beside it there is no room for both. Narrower than 22rem it stays one column.
+@media (min-width: 22rem) and (max-width: 50rem) {
+  #advanced-search-container {
+    box-sizing: border-box;
+    width: calc(100vw - 0.5rem);
+    max-width: 26rem; // a tablet still gets a panel of phone size, at the right edge
+    min-width: 0;
+
+    .ssc-columns {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 0.5rem;
+      align-items: start;
+    }
+
+    .ssc-column {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0.5rem;
+      align-content: start;
+
+      .ssc-entry {
+        grid-template-columns: minmax(0, 1fr);
+        grid-column-gap: 0;
+        row-gap: 0.125rem;
+      }
+    }
+
+    .ssc-label label { padding: 0; }
+  }
+}
+
 // Desktop Only
 @include window-larger-than(50rem) {
   #advanced-search-container,
