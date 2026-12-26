@@ -214,7 +214,11 @@
       thead th { position: sticky; top: 0; background: theme.color("section"); z-index: 1; }
       tr[hidden] { display: none; }
       tr:not(.is-on) td:nth-child(2) a { opacity: 0.45; text-decoration: line-through; }
-      .character-actions a { margin-left: 0.75rem; &.is-busy { opacity: 0.5; pointer-events: none; } }
+      // Remove first, the switch last: the switches line up in one column whether or not a row has a Remove link.
+      .character-actions { white-space: nowrap; text-align: right; padding-right: 0.75rem; }
+      .character-actions a { margin-right: 0.75rem; }
+      .character-actions .switch { vertical-align: middle; }
+      @include window-smaller-than(50rem) { .col-id { display: none; } }
     }
   }
 
@@ -282,7 +286,7 @@ $count-orange: #e8924a;
   // (the pill has a fixed width). Left-aligned like the count headers; the header's sort caret has its own reserved space.
   .col-status { text-align: left; padding-left: 1rem; padding-right: 1rem; }
   th.col-status a { justify-content: flex-start; }
-  .col-auto { width: 1%; white-space: nowrap; text-align: right; }
+  .col-auto { width: 1%; white-space: nowrap; text-align: right; padding-right: 0.75rem; }
   td.nowrap { white-space: nowrap; }
   // Pools with pages this device lacks (the Local column): some missing, none here, or none here and nothing left to fetch.
   td.count-downloaded.is-partial { color: #f0a030; }
@@ -298,7 +302,6 @@ $count-orange: #e8924a;
     &.artists-table .col-num { display: none; } // the aliases column is the first to go on a phone
     .col-count { padding-left: 0.5rem; padding-right: 0.5rem; }
     .col-status { min-width: 0; padding-left: 0.5rem; padding-right: 0.5rem; }
-    .status-pill { min-width: 4.5rem; padding-left: 0.5rem; padding-right: 0.5rem; }
   }
 
   .count-db { color: theme.color("text"); }
@@ -332,6 +335,13 @@ $count-orange: #e8924a;
   // A label shaped like a pill, not a button (the online pools list marks the pools you watch).
   &.is-static { cursor: default; &:hover { filter: none; } }
 }
+
+// On/off switches (Services/SwitchModel.cs): the settings toggle, shown in a list cell, a table row or beside its text.
+.switch { display: inline-flex; vertical-align: middle; position: relative; }
+form.switch-form { margin: 0; display: flex; align-items: center; }
+.switch label.st-toggle { flex: none; }
+td.col-status .switch { display: flex; }
+td.col-status form { margin: 0; display: block; }
 
 .table-scroll { overflow-x: auto; max-width: 100%; }
 
@@ -627,7 +637,7 @@ button.index-sort-link { background: none; border: 0; font: inherit; color: them
       td[data-field="artist"] { grid-area: artist; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       td[data-field="type"] { grid-area: type; justify-self: end; color: theme.color("text-muted"); font-size: 0.85rem; }
       td.col-id { grid-area: id; }
-      td.col-auto { grid-area: edit; justify-self: end; }
+      td.col-auto { grid-area: edit; justify-self: end; padding-right: 0; }
       td.count-db { grid-area: exported; }
       td.count-downloaded { grid-area: local; }
     }
@@ -689,7 +699,7 @@ button.index-sort-link { background: none; border: 0; font: inherit; color: them
     &.suggested-pools-table.no-artist tr { grid-template-areas: "name actions" "id type" "share share"; }
     &.suggested-pools-table {
       td[data-field="name"] { grid-area: name; }
-      td.col-auto { grid-area: actions; align-self: start; display: flex; gap: 0.75rem; }
+      td.col-auto { grid-area: actions; align-self: start; display: flex; gap: 0.75rem; padding-right: 0; }
       td[data-field="artist"] { grid-area: artist; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       td[data-field="type"] { grid-area: type; justify-self: end; color: theme.color("text-muted"); font-size: 0.85rem; }
       td.col-id { grid-area: id; }

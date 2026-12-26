@@ -213,7 +213,20 @@ input[type="checkbox"][disabled].st-toggle + label.st-toggle {
   cursor: not-allowed;
   &::before { background: palette.color("background-grey"); }
 }
-input[type="checkbox"].st-toggle { display: none; }
+// Visually hidden, not display:none, so the switch can be reached with the keyboard; the label draws it and shows the focus.
+input[type="checkbox"].st-toggle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+input[type="checkbox"].st-toggle:focus-visible + label.st-toggle {
+  outline: 2px solid theme.color("link");
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
 input[type="checkbox"].st-toggle:checked + label.st-toggle {
   &::after {
     content: "";

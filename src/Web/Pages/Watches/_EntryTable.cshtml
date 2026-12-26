@@ -6,14 +6,19 @@
 else
 {
   <table class="striped watches-table">
-    <thead><tr><th>Entry</th><th>Posts</th><th>Status</th></tr></thead>
+    <thead><tr><th>Entry</th><th>Posts</th><th class="col-status">Status</th></tr></thead>
     <tbody>
       @foreach (var entry in Model)
       {
-        <tr data-open-modal="modal-@entry.Id" tabindex="0">
+        <tr class="@(entry.Enabled ? null : "is-off")" data-open-modal="modal-@entry.Id" tabindex="0">
           <td data-field="name">@entry.DisplayName</td>
           <td data-field="matches">@entry.MatchText</td>
-          <td data-field="status">@(entry.Enabled ? "enabled" : "disabled")</td>
+          <td class="col-status">
+            <form method="post" asp-page-handler="Toggle" data-pill-toggle>
+              <input type="hidden" name="id" value="@entry.Id"><input type="hidden" name="enabled" value="@((!entry.Enabled).ToString().ToLowerInvariant())">
+              <partial name="_Switch" model='new SpankBank.Web.Services.SwitchModel($"sw-search-{entry.Id}", entry.Enabled, $"{entry.DisplayName} enabled", "enabled", "Enabled: click to disable", "Disabled: click to enable", Row: true)' />
+            </form>
+          </td>
         </tr>
       }
     </tbody>

@@ -1,0 +1,9 @@
+@model SpankBank.Web.Services.SwitchModel
+@* An on/off switch: the settings page's toggle (styles/common/_standard_elements.scss), as a real checkbox that can be reached
+   with the keyboard. The page script saves it when it is flipped. *@
+<span class="switch@(Model.Row ? " row-switch" : "")">
+  <input type="checkbox" role="switch" class="st-toggle st-switch" id="@Model.Id" checked="@Model.On" aria-label="@Model.Label"
+         title="@(Model.On ? Model.TitleOn ?? Model.Label : Model.TitleOff ?? Model.Label)" data-title-on="@(Model.TitleOn ?? Model.Label)" data-title-off="@(Model.TitleOff ?? Model.Label)"
+         data-sets="@Model.Sets" data-tag-id="@Model.TagId">
+  <label class="st-toggle" for="@Model.Id" aria-hidden="true">&nbsp;</label>
+</span>

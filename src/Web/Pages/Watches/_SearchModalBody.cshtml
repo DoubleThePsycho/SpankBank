@@ -4,19 +4,12 @@
     <tbody>
       <tr><th>Posts</th><td>@Model.MatchText</td></tr>
       @if (Model.Error is not null) { <tr><th>Problem</th><td>@Model.Error</td></tr> }
-      <tr><th>Status</th><td>@(Model.Enabled ? "enabled" : "disabled")</td></tr>
+      <tr><th>Enabled</th><td><form method="post" asp-page-handler="Toggle" data-ajax class="switch-form"><input type="hidden" name="id" value="@Model.Id"><input type="hidden" name="enabled" value="@((!Model.Enabled).ToString().ToLowerInvariant())"><partial name="_Switch" model='new SpankBank.Web.Services.SwitchModel($"sw-modal-enabled-{Model.Id}", Model.Enabled, "Enabled", "enabled", "Enabled: click to disable", "Disabled: click to enable")' /></form></td></tr>
+      <tr><th>Ignore blacklist</th><td><form method="post" asp-page-handler="IgnoreBlacklist" data-ajax class="switch-form" title="Download this watch's posts even when the blacklist matches them"><input type="hidden" name="id" value="@Model.Id"><input type="hidden" name="ignore" value="@((!Model.IgnoreBlacklist).ToString().ToLowerInvariant())"><partial name="_Switch" model='new SpankBank.Web.Services.SwitchModel($"sw-modal-ignore-{Model.Id}", Model.IgnoreBlacklist, "Ignore blacklist", "ignore")' /></form></td></tr>
     </tbody>
   </table>
 
   <div class="watch-actions">
-    <form method="post" asp-page-handler="Toggle" data-ajax>
-      <input type="hidden" name="id" value="@Model.Id"><input type="hidden" name="enabled" value="@((!Model.Enabled).ToString().ToLowerInvariant())">
-      <button type="submit" class="st-button">@(Model.Enabled ? "Disable" : "Enable")</button>
-    </form>
-    <form method="post" asp-page-handler="IgnoreBlacklist" data-ajax title="Download this watch's posts even when the blacklist matches them">
-      <input type="hidden" name="id" value="@Model.Id"><input type="hidden" name="ignore" value="@((!Model.IgnoreBlacklist).ToString().ToLowerInvariant())">
-      <button type="submit" class="st-button">@(Model.IgnoreBlacklist ? "Use blacklist" : "Ignore blacklist")</button>
-    </form>
     <form method="post" asp-page-handler="Delete" data-ajax data-confirm="Remove this entry?">
       <input type="hidden" name="id" value="@Model.Id">
       <button type="submit" class="st-button">Remove</button>

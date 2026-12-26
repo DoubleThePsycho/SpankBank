@@ -125,7 +125,7 @@
               <td class="col-status sep watch-row-actions">
                 <form method="post" asp-page-handler="Toggle" data-pill-toggle>
                   <input type="hidden" name="id" value="@artist.Id"><input type="hidden" name="enabled" value="@((!artist.Enabled).ToString().ToLowerInvariant())"><input type="hidden" name="returnUrl" value="@view.Current">
-                  <button type="submit" class="status-pill @(artist.Enabled ? "is-enabled" : "is-disabled")" title="@(artist.Enabled ? "Click to disable" : "Click to enable")">@(artist.Enabled ? "Enabled" : "Disabled")</button>
+                  <partial name="_Switch" model='new SpankBank.Web.Services.SwitchModel($"sw-artist-{artist.Id}", artist.Enabled, $"{artist.SourceValue} enabled", "enabled", "Enabled: click to disable", "Disabled: click to enable", Row: true)' />
                 </form>
               </td>
             </tr>

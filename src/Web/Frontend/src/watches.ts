@@ -16,7 +16,7 @@ document.addEventListener("click", (event) => {
   const target = event.target as HTMLElement;
 
   const opener = target.closest<HTMLElement>("[data-open-modal]");
-  if (opener && !target.closest(".st-overlay")) {
+  if (opener && !target.closest(".st-overlay, .row-switch")) {
     event.preventDefault();
     openModal(opener.dataset.openModal!);
     return;
@@ -135,32 +135,42 @@ document.addEventListener("click", (event) => {
   link.closest("form")?.requestSubmit();
 });
 
-// An Enable/Disable pill in a list switches in place: post in the background, then flip the pill and the form's next value.
+// A switch (.st-switch, the settings toggle) saves when it is flipped: its new state goes into the form's hidden input
+// that data-sets names ("enabled", "ignore"), and the form is sent. A list's form (data-pill-toggle) is posted in the
+// background; a dialog's (data-ajax) gets its body re-rendered; the others are ordinary posts. A character's switch
+// (data-tag-id) has no form: see below.
+document.addEventListener("change", (event) => {
+  const input = event.target as HTMLInputElement;
+  if (!input.matches?.("input.st-switch")) return;
+  input.title = (input.checked ? input.dataset.titleOn : input.dataset.titleOff) ?? "";
+  const form = input.closest("form");
+  const field = input.dataset.sets;
+  if (input.dataset.tagId || !form || !field) return;
+  const hidden = form.elements.namedItem(field);
+  if (hidden instanceof HTMLInputElement) hidden.value = String(input.checked);
+  form.requestSubmit();
+});
+
+// A list's switch: post in the background; if that fails, put the switch back.
 document.addEventListener("submit", async (event) => {
   const form = event.target as HTMLFormElement;
   if (!form.hasAttribute("data-pill-toggle")) return;
   event.preventDefault();
 
-  const pill = form.querySelector<HTMLButtonElement>(".status-pill");
-  const next = form.querySelector<HTMLInputElement>("input[name=enabled]");
-  if (!pill || !next || pill.disabled) return;
+  const input = form.querySelector<HTMLInputElement>("input.st-switch");
+  if (!input || input.disabled) return;
+  const enabled = input.checked;
 
-  pill.disabled = true;
+  input.disabled = true;
   try {
     const response = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Fetch": "pill" } });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-    const nowEnabled = next.value === "true";
-    pill.classList.toggle("is-enabled", nowEnabled);
-    pill.classList.toggle("is-disabled", !nowEnabled);
-    pill.textContent = nowEnabled ? "Enabled" : "Disabled";
-    pill.title = nowEnabled ? "Click to disable" : "Click to enable";
-    next.value = String(!nowEnabled);
-    form.closest("tr")?.classList.toggle("is-off", !nowEnabled);
+    form.closest("tr")?.classList.toggle("is-off", !enabled);
   } catch {
-    pill.title = "Could not save; try again";
+    input.checked = !enabled;
+    input.title = "Could not save; try again";
   } finally {
-    pill.disabled = false;
+    input.disabled = false;
   }
 });
 
@@ -211,11 +221,23 @@ function rowFor (modalId: string | undefined): Element | null {
   return modalId ? document.querySelector(`tr[data-open-modal="${modalId}"], tr[data-modal="${modalId}"]`) : null;
 }
 
+// The list row's switch follows what the dialog saved.
+function setRowSwitch (row: Element, enabled: boolean) {
+  row.classList.toggle("is-off", !enabled);
+  const input = row.querySelector<HTMLInputElement>("input.st-switch");
+  if (!input) return;
+  input.checked = enabled;
+  input.title = (enabled ? input.dataset.titleOn : input.dataset.titleOff) ?? "";
+  const hidden = input.form?.elements.namedItem(input.dataset.sets ?? "");
+  if (hidden instanceof HTMLInputElement) hidden.value = String(enabled);
+}
+
 // Copies the values in the body's data-summary onto the matching cells of the list row.
 function updateRow (overlay: HTMLElement, slot: HTMLElement) {
   const summary = slot.querySelector<HTMLElement>("[data-summary]");
   const row = rowFor(overlay.id);
   if (!summary || !row) return;
+  if (summary.dataset.status) setRowSwitch(row, summary.dataset.status === "enabled");
   for (const [field, value] of Object.entries(summary.dataset))
     row.querySelector(`[data-field="${field}"]`)?.replaceChildren(value ?? "");
 }
@@ -371,24 +393,25 @@ async function sendCharacter (handler: string, tagId: string, enabled?: boolean)
   }
 }
 
+// A character's switch: post in the background; if that fails, put the switch back.
+document.addEventListener("change", async (event) => {
+  const input = event.target as HTMLInputElement;
+  if (!input.matches?.("input.st-switch[data-tag-id]") || !chipForm) return;
+  const row = input.closest<HTMLElement>(".character-row");
+  const enable = input.checked;
+  input.disabled = true;
+  if (await sendCharacter("ToggleTag", input.dataset.tagId!, enable)) {
+    row?.classList.toggle("is-on", enable);
+    updateCharacterCount();
+  } else {
+    input.checked = !enable;
+    input.title = "Could not save; try again";
+  }
+  input.disabled = false;
+});
+
 document.addEventListener("click", async (event) => {
   const target = event.target as HTMLElement;
-
-  const toggle = target.closest<HTMLElement>(".char-toggle[data-tag-id]");
-  if (toggle && chipForm) {
-    event.preventDefault();
-    if (toggle.classList.contains("is-busy")) return;
-    const row = toggle.closest<HTMLElement>(".character-row")!;
-    const enable = !row.classList.contains("is-on");
-    toggle.classList.add("is-busy");
-    if (await sendCharacter("ToggleTag", toggle.dataset.tagId!, enable)) {
-      row.classList.toggle("is-on", enable);
-      toggle.textContent = enable ? "Disable" : "Enable";
-      updateCharacterCount();
-    }
-    toggle.classList.remove("is-busy");
-    return;
-  }
 
   const remove = target.closest<HTMLElement>(".char-remove[data-tag-id]");
   if (remove) event.preventDefault();

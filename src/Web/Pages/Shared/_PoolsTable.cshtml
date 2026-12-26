@@ -70,10 +70,10 @@
           <td class="col-status sep watch-row-actions" data-sort="@(pool.Enabled ? "Enabled" : "Disabled")">
             <form method="post" action="@Model.ToggleAction" asp-antiforgery="true" data-pill-toggle>
               <input type="hidden" name="id" value="@pool.Id"><input type="hidden" name="enabled" value="@((!pool.Enabled).ToString().ToLowerInvariant())"><input type="hidden" name="returnUrl" value="@view?.Current">
-              <button type="submit" class="status-pill @(pool.Enabled ? "is-enabled" : "is-disabled")" title="@(pool.Enabled ? "Click to disable" : "Click to enable")">@(pool.Enabled ? "Enabled" : "Disabled")</button>
+              <partial name="_Switch" model='new SpankBank.Web.Services.SwitchModel($"sw-pool-{pool.Id}", pool.Enabled, $"{pool.DisplayName} enabled", "enabled", "Enabled: click to disable", "Disabled: click to enable", Row: true)' />
             </form>
           </td>
-          @if (Model.Editable) { <td class="col-auto watch-row-actions"><a href="#" data-open-modal="modal-@pool.Id">Edit</a></td> }
+          @if (Model.Editable) { <td class="col-auto watch-row-actions"><a href="#" data-open-modal="modal-@pool.Id" class="row-edit" title="Edit" aria-label="Edit @pool.DisplayName"><svg-icon name="square_pen" width="18" height="18" /></a></td> }
         </tr>
       }
     </tbody>

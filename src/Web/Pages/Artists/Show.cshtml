@@ -202,11 +202,12 @@
                           <td><a href="/posts?tags=@Uri.EscapeDataString(tag.Tag)" class="tag-type-4">@tag.Tag.Replace('_', ' ')</a>@if (tag.IsManual) { <span class="watch-manual"> (added by you)</span> }</td>
                           <td class="col-num">@(known ? info!.PostCount.ToString("N0") : "-")</td>
                           <td class="col-auto character-actions">
-                            <a href="#" class="char-toggle" data-tag-id="@tag.Id">@(tag.Enabled ? "Disable" : "Enable")</a>
                             @if (tag.IsManual)
                             {
                               <a href="#" class="char-remove" data-tag-id="@tag.Id" title="Remove this character you added">Remove</a>
                             }
+
+                            <partial name="_Switch" model='new SpankBank.Web.Services.SwitchModel($"sw-char-{tag.Id}", tag.Enabled, $"{tag.Tag} enabled", TitleOn: "Enabled: click to disable", TitleOff: "Disabled: click to enable", TagId: tag.Id.ToString())' />
                           </td>
                         </tr>
                       }
