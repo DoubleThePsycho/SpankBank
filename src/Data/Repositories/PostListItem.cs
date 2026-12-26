@@ -14,7 +14,9 @@ public sealed record PostListItem(
     double? Duration = null,
     string? TagString = null,
     /// <summary>Deleted on the site (the catalog says so); the file here is what is left of it. Shown as a trash icon on the thumbnail.</summary>
-    bool IsDeleted = false
+    bool IsDeleted = false,
+    /// <summary>The site no longer has the post at all (expunged by staff, see LocalCatalogSync). Shown as a ghost icon on the thumbnail.</summary>
+    bool IsExpunged = false
 )
 {
     private static readonly string[] VideoExtensions = ["webm", "mp4", "swf"];

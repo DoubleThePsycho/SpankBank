@@ -200,7 +200,7 @@ public sealed class DownloadedPostSearch
         cmd.CommandText = $"""
             -- A post whose main file is one of its extra files is drawn from that file (type and md5 for the preview).
             SELECT d.Id, d.Rating, d.CreatedAt, d.UpdatedAt, d.Score, COALESCE(f.Ext, d.FileExt), COALESCE(f.Md5, d.Md5), COALESCE(s.FavCount, 0),
-                       COALESCE(d.Duration, s.Duration), COALESCE(s.TagString, d.TagString), COALESCE(s.IsDeleted, 0)
+                       COALESCE(d.Duration, s.Duration), COALESCE(s.TagString, d.TagString), COALESCE(s.IsDeleted, 0), d.ExpungedAt IS NOT NULL
             FROM Posts d LEFT JOIN srv.Posts s ON s.Id = d.Id
             LEFT JOIN app.PostMainFile m ON m.PostId = d.Id
             LEFT JOIN app.PostExtraFiles pe ON pe.PostId = m.PostId AND pe.Md5 = m.Md5
@@ -224,7 +224,8 @@ public sealed class DownloadedPostSearch
                 FavCount: reader.GetInt32(7),
                 Duration: reader.IsDBNull(8) ? null : reader.GetDouble(8),
                 TagString: reader.IsDBNull(9) ? null : reader.GetString(9),
-                IsDeleted: reader.GetInt32(10) != 0));
+                IsDeleted: reader.GetInt32(10) != 0,
+                IsExpunged: reader.GetInt32(11) != 0));
         }
         return items;
     }

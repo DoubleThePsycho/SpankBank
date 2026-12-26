@@ -147,3 +147,24 @@ public class ExpungedPostTests : IDisposable
         Assert.Empty(Search("expunged:true"));
     }
 }
+
+public class ExpungedBadgeTests : IDisposable
+{
+    private readonly TempDatabases _db = new();
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public void The_listing_tells_which_posts_are_expunged()
+    {
+        _db.Execute(_db.Paths.ServerDatabasePath, "INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, TagString) VALUES (1, '2024-01-01', '2024-01-01', '00000000000000000000000000000001', 'png', 'fox');");
+        foreach (var id in new[] { 1, 2 })
+            _db.Execute(_db.Paths.DeviceDatabasePath, $"INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, TagString, SavedAt, Status) VALUES ({id}, '2024-01-01', '2024-01-01', '{id:D32}', 'png', 'fox', '2026-01-01T00:00:00+00:00', 1);");
+        new LocalCatalogSync(_db.Paths).Run();
+
+        var items = new DownloadedPostSearch(_db.Paths).Search("", 1, 10).Items.ToDictionary(i => i.Id);
+
+        Assert.False(items[1].IsExpunged);
+        Assert.True(items[2].IsExpunged);
+    }
+}

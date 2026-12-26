@@ -157,11 +157,16 @@ article.thumbnail .thm-desc {
 // a favorites folder. Only an indicator, not a button.
 // The red and the rating colour meet in the middle of the bar, under the stats chip (as the green and red of a folder
 // footer do), so the chip's rounded bottom corners show one colour on each side and neither bleeds into the other.
-article.thumbnail .thm-desc.thm-desc-deleted {
+// An expunged post (the site removed it completely) gets the same cell with a ghost, in a muted purple instead of the deleted red.
+$expunged-color: #6d5a96;
+article.thumbnail .thm-desc.thm-desc-deleted,
+article.thumbnail .thm-desc.thm-desc-expunged {
   grid-template-columns: 1.25rem auto 1.25rem;
   background-image: linear-gradient(to right, palette.color("background-red") 50%, var(--thm-rating-color) 50%);
-
-  .thm-deleted {
+}
+article.thumbnail .thm-desc.thm-desc-expunged { background-image: linear-gradient(to right, $expunged-color 50%, var(--thm-rating-color) 50%); }
+article.thumbnail .thm-desc.thm-desc-deleted, article.thumbnail .thm-desc.thm-desc-expunged {
+  .thm-deleted, .thm-expunged {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -455,7 +460,7 @@ body:not([data-st-size="l"]) article.thumbnail {
       .thm-comments { display: none; }
     }
     // keeps its trash cell, and both cells as wide as on a big screen (the rule above would squeeze three cells into two)
-    .thm-desc.thm-desc-deleted { grid-template-columns: 1.25rem auto 1.25rem; }
+    .thm-desc.thm-desc-deleted, .thm-desc.thm-desc-expunged { grid-template-columns: 1.25rem auto 1.25rem; }
   }
 }
 
