@@ -73,7 +73,9 @@ public sealed class CommandServer : BackgroundService
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Command request failed.");
-                Respond(context, 500, "error");
+                // The response may already be closed (or the client gone); a failure here must not stop the worker.
+                try { Respond(context, 500, "error"); }
+                catch (Exception) { }
             }
         }
     }

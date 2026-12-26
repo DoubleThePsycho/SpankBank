@@ -82,6 +82,7 @@ public sealed class DailyScheduler : BackgroundService
                 else if (TryBeginMatch())
                 {
                     await RunMatchAsync(stoppingToken);
+                    if (stoppingToken.IsCancellationRequested) return; // shut down mid-match: it stays "running" and is redone at the next start
                     _settings.Replace(WorkerSettingsKeys.MatchRequested, "running", "false");
                 }
                 else
