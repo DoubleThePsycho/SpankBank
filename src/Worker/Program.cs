@@ -11,6 +11,7 @@ var builder = Host.CreateApplicationBuilder(args);
 
 var paths = SpankBankPaths.Current.Databases();
 DatabaseInitializer.Initialize(paths);
+try { SpankBank.Data.WalCheckpoint.Truncate(paths.ServerDatabasePath, TimeSpan.FromSeconds(5)); } catch (Microsoft.Data.Sqlite.SqliteException) { } // a log left over from before the last stop
 SpankBank.Data.Import.PoolPostsIndex.EnsureFilled(paths.ServerDatabasePath);
 new LocalCatalogSync(paths).Run(); // local posts' tags, favorite counts and deleted flags follow the catalog's (a no-op when nothing differs)
 

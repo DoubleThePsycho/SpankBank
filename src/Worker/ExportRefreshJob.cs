@@ -155,6 +155,10 @@ public sealed class ExportRefreshJob
 
         var text = summary.Count == 0 ? "Nothing new to import." : "Imported " + string.Join(", ", summary) + ".";
 
+        // The import leaves a log of gigabytes behind (readers kept SQLite from resetting it). Emptying it now spares the web the
+        // scan of it on its next connection, which blocked the catalog for minutes ("database is locked").
+        if (summary.Count > 0) await Task.Run(() => TruncateCatalogLog(), cancellationToken);
+
         // The local posts' tags, favorite counts and deleted flags follow the catalog's (searching reads the local copy only).
         if (detected.PostsPath is not null)
         {
@@ -173,6 +177,21 @@ public sealed class ExportRefreshJob
     }
 
     private static RefreshOutcome Failed(string text) => new(false, text);
+
+    /// <summary>Empties the catalog's write-ahead log and says how big it was. Never fails the refresh.</summary>
+    internal void TruncateCatalogLog()
+    {
+        try
+        {
+            var result = WalCheckpoint.Truncate(_paths.ServerDatabasePath);
+            _logger.LogInformation("Catalog log: {Before:N0} MB before, {After:N0} MB after the checkpoint{Busy}.",
+                result.BytesBefore / 1048576, result.BytesAfter / 1048576, result.Busy ? " (readers kept part of it; tried again next time)" : "");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not empty the catalog's write-ahead log.");
+        }
+    }
 
     private void ReportDownload(ExportDownloadProgress progress)
     {
