@@ -294,7 +294,7 @@ $count-orange: #e8924a;
   // Anchor the screen-reader-only labels to their header cell, so they never widen the page.
   th a { position: relative; }
 
-  @media (max-width: 40rem) {
+  @media (max-width: 50rem) {
     &.artists-table .col-num { display: none; } // the aliases column is the first to go on a phone
     .col-count { padding-left: 0.5rem; padding-right: 0.5rem; }
     .col-status { min-width: 0; padding-left: 0.5rem; padding-right: 0.5rem; }
@@ -530,7 +530,7 @@ div#c-tags table.tags-table {
 }
 
 // A table drawn as cards on a phone: every row becomes a small card (name and status on top, the facts below), the column
-// headers go and the sorting moves to the sort bar above the table. From 40rem up it is the ordinary table. The cells are
+// headers go and the sorting moves to the sort bar above the table. From 50rem up (where the navigation stops being the menu) it is the ordinary table. The cells are
 // found by the classes and data-fields of the pools table.
 .table-sort-bar { display: none; }
 
@@ -571,7 +571,7 @@ button.index-sort-link { background: none; border: 0; font: inherit; color: them
 .cell-icon { display: none; }
 .card-text { display: none; }
 
-@media (max-width: 40rem) {
+@media (max-width: 50rem) {
   // One line: the links are spread across the full width (justified), with no "Sort by" caption.
   .table-sort-bar.index-list-header { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0 0.25rem; margin: 0 0 0.5rem; }
 
