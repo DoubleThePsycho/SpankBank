@@ -41,6 +41,32 @@ public class WalCheckpointTests : IDisposable
     }
 
     [Fact]
+    public async Task A_log_file_that_disappears_while_it_is_measured_counts_as_empty()
+    {
+        // SQLite removes the log when the last connection closes; the size must never throw because that happened a moment ago.
+        // (This was an intermittent failure of the next test: another test closing its pooled connection deleted the log between the
+        // existence check and the size.)
+        var folder = Path.Combine(Path.GetTempPath(), "spankbank-wal-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, "db.sqlite-wal");
+        Assert.Equal(0, WalCheckpoint.FileSize(path));
+        using var stop = new CancellationTokenSource();
+        var flipper = Task.Run(() => { while (!stop.IsCancellationRequested) { File.WriteAllBytes(path, [1, 2, 3]); File.Delete(path); } });
+        try
+        {
+            for (var i = 0; i < 50_000; i++)
+                Assert.Contains(WalCheckpoint.FileSize(path), new long[] { 0, 3 });
+        }
+        finally
+        {
+            stop.Cancel();
+            await flipper;
+            Directory.Delete(folder, recursive: true);
+        }
+        Assert.Equal(0, WalCheckpoint.FileSize(Path.Combine(folder, "gone", "db.sqlite-wal"))); // not even the folder
+    }
+
+    [Fact]
     public void Nothing_to_empty_is_not_an_error()
     {
         var result = WalCheckpoint.Truncate(_db.Paths.ServerDatabasePath, TimeSpan.FromSeconds(1));

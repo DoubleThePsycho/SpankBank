@@ -14,11 +14,21 @@ public static class WalCheckpoint
     /// <param name="BytesBefore">Size of the log file before, and after, the checkpoint.</param>
     public sealed record Result(bool Busy, long BytesBefore, long BytesAfter);
 
+    /// <summary>
+    /// The size of a file, 0 when there is none. SQLite deletes the log when the last connection to the database closes, which can happen
+    /// at any moment (another connection closing, the pool), so asking whether the file exists first and its size after would race.
+    /// </summary>
+    internal static long FileSize(string path)
+    {
+        try { return new FileInfo(path).Length; }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return 0; }
+    }
+
     /// <summary>Checkpoints and truncates the log; waits up to <paramref name="wait"/> for readers on an older view to finish.</summary>
     public static Result Truncate(string databasePath, TimeSpan? wait = null)
     {
         var walPath = databasePath + "-wal";
-        long Size() => File.Exists(walPath) ? new FileInfo(walPath).Length : 0;
+        long Size() => FileSize(walPath);
         var before = Size();
 
         using var connection = new SqliteConnection($"Data Source={databasePath};Pooling=False");
