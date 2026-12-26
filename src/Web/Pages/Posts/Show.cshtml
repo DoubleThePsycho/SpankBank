@@ -123,8 +123,11 @@
           <div class="post-sidebar-label">Posted:</div>
           <div class="post-sidebar-value">@post.CreatedAt.ToString("dd/MM/yyyy")</div>
 
-          <div class="post-sidebar-label">Saved:</div>
-          <div class="post-sidebar-value">@post.SavedAt.ToString("dd/MM/yyyy")</div>
+          @if (Model.Binned is null)
+          {
+            <div class="post-sidebar-label">Saved:</div>
+            <div class="post-sidebar-value">@post.SavedAt.ToString("dd/MM/yyyy")</div>
+          }
 
         </div>
 
@@ -144,6 +147,18 @@
     <div class="content">
       <div id="image-and-nav">
         <div id="nav-links-top" class="ui-corner-all nav-notice"><partial name="_SearchNav" model="Model" />@if (Model.PoolNav.Count > 0) { <partial name="_PoolNav" model="Model.PoolNav" /> }</div>
+
+        @if (Model.Binned is { } binned)
+        {
+          var days = Math.Max(0, (int)Math.Ceiling((binned.PurgeAt - DateTimeOffset.UtcNow).TotalDays));
+          <div class="deleted-notice bin-notice" role="note">
+            <span class="deleted-notice-text"><strong>In the rubbish bin.</strong> Deleted <stamp at="@binned.DeletedAt" />; the files are removed for good in @days day(s).</span>
+            <div class="bin-notice-buttons">
+              <form method="post" asp-page-handler="Restore" asp-route-id="@post.Id"><button type="submit" class="st-button" disabled="@(binned.State != SpankBank.Data.RubbishBin.BinState.Binned)">Restore</button></form>
+              <form method="post" asp-page-handler="DeleteForever" asp-route-id="@post.Id"><button type="submit" class="st-button" disabled="@(binned.State != SpankBank.Data.RubbishBin.BinState.Binned)" onclick="return confirm('Remove post #@post.Id for good? This cannot be undone.')">Delete for good</button></form>
+            </div>
+          </div>
+        }
 
         @if (Model.IsExpunged)
         {
@@ -191,11 +206,14 @@
       @* Toolbar ported from e621ng app/views/posts/partials/show/content/_toolbar.html.erb (BSD-2, see THIRD-PARTY-NOTICES.md); no votes, edit or notes here. *@
       <section id="ptbr-wrapper">
         <div class="ptbr-row">
+          @if (Model.Binned is null)
+          {
           <div class="ptbr-favorite">
             <button type="button" class="st-button kinetic ptbr-favorite-button anim" favorited="@(Model.IsFavorite ? "true" : "false")" processing="false" title="Favorite" data-hotkey="favorite">
               <svg-icon name="star" />
             </button>
           </div>
+          }
 
           @if (Model.MediaKind is "image" or "video")
           {
@@ -211,7 +229,7 @@
         </div>
 
         <div class="ptbr-row">
-          @if (Settings.Get(SpankBank.Data.WorkerSettingsKeys.DeleteModeEnabled) == "true")
+          @if (Model.Binned is null && Settings.Get(SpankBank.Data.WorkerSettingsKeys.DeleteModeEnabled) == "true")
           {
             <div class="ptbr-delete">
               <button type="button" class="st-button kinetic ptbr-delete-button" title="Move this post to the rubbish bin">Delete</button>

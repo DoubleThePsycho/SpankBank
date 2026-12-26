@@ -49,7 +49,7 @@
       {
         <tr><th>Not marked as expunged</th><td>@Model.ExpungedHeldBack.ToString("N0") <span class="hint">saved posts are missing from the export, but that many at once looks like an incomplete export, so they are not marked. A complete export clears this by itself; if the site really removed them, set <code>@ImportSettingsKeys.AcceptNextExpunged</code> to <code>true</code> in the settings table and the next update marks them.</span></td></tr>
       }
-      <tr><th>Stray posts</th><td>@if (Model.StrayCount == 0) { <text>none</text> } else { <a href="/posts?tags=stray%3Atrue">@Model.StrayCount.ToString("N0")</a> <span class="hint">downloaded, but no watch matches them and they are not favorites. <a href="/bin">Move them to the bin</a></span> }</td></tr>
+      <tr><th>Stray posts</th><td>@if (Model.StrayCount == 0) { <text>none</text> } else { <a href="/posts?tags=stray%3Atrue">@Model.StrayCount.ToString("N0")</a> <span class="hint">downloaded, but no watch matches them and they are not favorites. <a href="/posts/bin">Move them to the bin</a></span> }</td></tr>
     </tbody>
   </table>
 

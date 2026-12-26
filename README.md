@@ -289,7 +289,7 @@ on their page.
 Off by default (**Settings → Allow delete mode**). When on, the Mode menu and the post toolbar get a *Delete* action.
 The post is hidden at once; the worker moves its files into `media/.bin/` and, after 30 days (or *Empty bin*), deletes
 them for good. A deleted post is **never downloaded again**. **Posts → Bin** lists, restores and empties. The bin also
-has *Move all strays to the bin* for posts that no enabled watch matches any more (they are never moved automatically).
+has *Bin all strays* for posts that no enabled watch matches any more (they are never moved automatically).
 
 ### Getting deleted posts back
 

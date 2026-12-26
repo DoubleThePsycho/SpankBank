@@ -60,3 +60,11 @@ article.thumbnail .thm-restore {
 @include window-larger-than(50rem) {
   .post-index.bin-index > .bin-info { grid-area: 1 / 1 / span 2 / 1; }
 }
+
+// Show all strays + Move all strays to the bin, side by side.
+.bin-stray-buttons {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 0.5rem;
+  align-items: center;
+}

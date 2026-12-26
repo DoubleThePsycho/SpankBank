@@ -427,3 +427,16 @@ body[data-user-can-approve-posts="true"] .notice {
   line-height: 1.1rem;
   overflow-wrap: anywhere;
 }
+
+// A post in the rubbish bin: the notice also holds the Restore button.
+.deleted-notice.bin-notice {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+
+  form { margin: 0; }
+  .bin-notice-buttons { display: flex; flex-flow: row wrap; gap: 0.5rem; }
+  // e621ng's phone rules blow up form buttons (18pt / 160%).
+  body.resp & form button { font-size: 0.85rem; padding: 0.125rem 0.75rem; }
+}

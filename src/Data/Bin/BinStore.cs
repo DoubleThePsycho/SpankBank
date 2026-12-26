@@ -64,6 +64,9 @@ public sealed class BinStore
 
     public bool RequestRestore(long postId) => SetState(postId, BinState.RestoreRequested, from: [BinState.Binned, BinState.Requested]);
 
+    /// <summary>Removes one binned post for good (the worker deletes its files; a user delete keeps its tombstone).</summary>
+    public bool RequestPurge(long postId) => SetState(postId, BinState.PurgeRequested, from: [BinState.Binned]);
+
     /// <summary>Empty bin: everything binned (or waiting to be binned) is purged.</summary>
     public int RequestEmpty()
     {

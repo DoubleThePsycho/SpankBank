@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using SpankBank.Core.Models;
 using SpankBank.Data.Downloads;
 using SpankBank.Data.Repositories;
+using SpankBank.Data.RubbishBin;
 using SpankBank.Web.Services;
 
 namespace SpankBank.Web.Pages.Posts;
@@ -18,8 +19,10 @@ public class ShowModel : PageModel
     private readonly LocalTagCounts _localCounts;
     private IReadOnlyDictionary<string, int> _localCountsOfPost = new Dictionary<string, int>();
 
-    public ShowModel(DownloadedPostsRepository downloaded, PostsRepository catalog, TagsRepository tags, DownloadedPostSearch search, FavoritesRepository favorites, LocalTagCounts localCounts, DownloadStore downloads, ExtraFilesStore extras, WatchesRepository watches)
+    public ShowModel(DownloadedPostsRepository downloaded, PostsRepository catalog, TagsRepository tags, DownloadedPostSearch search, FavoritesRepository favorites, LocalTagCounts localCounts, DownloadStore downloads, ExtraFilesStore extras, WatchesRepository watches, BinStore bin, WorkerClient worker)
     {
+        _bin = bin;
+        _worker = worker;
         _extras = extras;
         _downloads = downloads;
         _localCounts = localCounts;
@@ -32,6 +35,35 @@ public class ShowModel : PageModel
     }
 
     private readonly DownloadStore _downloads;
+    private readonly BinStore _bin;
+    private readonly WorkerClient _worker;
+
+    /// <summary>Set when the post is in the rubbish bin: its page is shown read-only, with a Restore button.</summary>
+    public BinnedPost? Binned { get; private set; }
+
+    /// <summary>Removes a binned post's files for good, without waiting for the 30 days.</summary>
+    public async Task<IActionResult> OnPostDeleteForeverAsync(long id)
+    {
+        if (!_bin.RequestPurge(id)) TempData["Error"] = "That post is not in the bin.";
+        else
+        {
+            await _worker.NotifyAsync("bin");
+            TempData["Message"] = $"Removing post #{id} for good.";
+        }
+        return RedirectToPage("/Posts/Bin");
+    }
+
+    /// <summary>Puts a binned post back (the worker moves the files).</summary>
+    public async Task<IActionResult> OnPostRestoreAsync(long id)
+    {
+        if (!_bin.RequestRestore(id)) TempData["Error"] = "That post is not in the bin.";
+        else
+        {
+            await _worker.NotifyAsync("bin");
+            TempData["Message"] = $"Restoring post #{id}.";
+        }
+        return RedirectToPage("/Posts/Bin");
+    }
     private readonly ExtraFilesStore _extras;
 
     /// <summary>The post as it is on this device, whichever of its files is shown (<see cref="Post"/> carries the shown file's md5, type and size).</summary>
@@ -170,11 +202,17 @@ public class ShowModel : PageModel
     public IActionResult OnGet(long id)
     {
         var post = _downloaded.GetPost(id);
+        if (post is null && _bin.Get(id) is { State: not BinState.Requested } binned)
+        {
+            // In the bin: still worth a look (was it deleted by mistake, or as inferior?). The files are read from <media>/.bin.
+            post = _downloaded.GetPost(id, includeBinned: true);
+            Binned = binned;
+        }
         if (post is null) return NotFound();
 
         Post = PrimaryPost = post;
-        ExtraFiles = _extras.GetForPost(id);
-        MainMd5 = _extras.GetMain(id);
+        ExtraFiles = Binned is null ? _extras.GetForPost(id) : [];
+        MainMd5 = Binned is null ? _extras.GetMain(id) : null;
         // ?file=<md5> shows that file (the post's own one too); without it, the file chosen as the main one.
         var wanted = Request.Query["file"].ToString().ToLowerInvariant();
         ExtraFile? viewedFile;
@@ -233,20 +271,23 @@ public class ShowModel : PageModel
         var md5 = Post.Md5;
         if (md5.Length != 32) return;
 
-        var original = MediaPaths.Original(SpankBankPaths.Current.MediaDir, md5, Post.FileExt);
-        var sample = MediaPaths.Sample(SpankBankPaths.Current.MediaDir, md5);
+        var root = Binned is null ? SpankBankPaths.Current.MediaDir : Path.Combine(SpankBankPaths.Current.MediaDir, BinStore.BinFolder);
+        var original = MediaPaths.Original(root, md5, Post.FileExt);
+        var sample = MediaPaths.Sample(root, md5);
+        string OriginalUrl() => Binned is null ? MediaPaths.OriginalUrl(md5, Post.FileExt) : $"/posts/bin/file/{Post.Id}";
+        string SampleUrlOf() => Binned is null ? MediaPaths.SampleUrl(md5) : $"/posts/bin/file/{Post.Id}?sample=true";
         var isVideo = Post.FileExt is "webm" or "mp4";
         var isImage = Post.FileExt is "jpg" or "jpeg" or "png" or "gif" or "webp";
 
         if (System.IO.File.Exists(original))
         {
-            MediaUrl = MediaPaths.OriginalUrl(md5, Post.FileExt);
+            MediaUrl = OriginalUrl();
             MediaKind = isVideo ? "video" : isImage ? "image" : Post.FileExt == "swf" ? "flash" : "other";
-            if (isImage && System.IO.File.Exists(sample)) SampleUrl = MediaPaths.SampleUrl(md5);
+            if (isImage && System.IO.File.Exists(sample)) SampleUrl = SampleUrlOf();
         }
         else if (System.IO.File.Exists(sample))
         {
-            MediaUrl = MediaPaths.SampleUrl(md5);
+            MediaUrl = SampleUrlOf();
             MediaKind = "image";
             ShowingSample = true;
         }

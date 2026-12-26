@@ -80,7 +80,8 @@ public sealed class DownloadedPostsRepository
         return results;
     }
 
-    public DownloadedPostDetail? GetPost(long id)
+    /// <param name="includeBinned">Also a post that is in the rubbish bin (SavedAt cleared; its row is kept).</param>
+    public DownloadedPostDetail? GetPost(long id, bool includeBinned = false)
     {
         using var connection = new SqliteConnection(_connectionString);
         connection.Open();
@@ -88,9 +89,10 @@ public sealed class DownloadedPostsRepository
         cmd.CommandText = """
             SELECT Id, Md5, FileExt, Rating, Score, ImageWidth, ImageHeight, FileSize, TagString, Description,
                    ParentId, CreatedAt, SavedAt, Status, Duration, RestoredFrom, Source, ExpungedAt
-            FROM Posts WHERE Id = $id AND SavedAt IS NOT NULL;
+            FROM Posts WHERE Id = $id AND (SavedAt IS NOT NULL OR $binned = 1);
             """;
         cmd.Parameters.AddWithValue("$id", id);
+        cmd.Parameters.AddWithValue("$binned", includeBinned ? 1 : 0);
         using var reader = cmd.ExecuteReader();
         if (!reader.Read()) return null;
 
@@ -107,7 +109,7 @@ public sealed class DownloadedPostsRepository
             Description: reader.IsDBNull(9) ? null : reader.GetString(9),
             ParentId: reader.IsDBNull(10) ? null : reader.GetInt64(10),
             CreatedAt: DateTimeOffset.Parse(reader.GetString(11)),
-            SavedAt: DateTimeOffset.Parse(reader.GetString(12)),
+            SavedAt: reader.IsDBNull(12) ? DateTimeOffset.MinValue : DateTimeOffset.Parse(reader.GetString(12)),
             Status: (LocalPostStatus)reader.GetInt32(13),
             Duration: reader.IsDBNull(14) ? null : reader.GetDouble(14),
             RestoredFrom: reader.IsDBNull(15) ? null : reader.GetString(15),

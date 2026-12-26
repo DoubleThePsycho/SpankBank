@@ -93,6 +93,21 @@ public class BinTests : IDisposable
     }
 
     [Fact]
+    public void One_binned_post_can_be_removed_for_good_at_once_and_stays_remembered()
+    {
+        Assert.False(_bin.RequestPurge(1)); // not binned yet
+        _bin.RequestDelete(1);
+        _bin.Process(_media, DateTimeOffset.UtcNow);
+
+        Assert.True(_bin.RequestPurge(1));
+        _bin.Process(_media, DateTimeOffset.UtcNow);
+
+        Assert.All(BinFiles(), f => Assert.False(File.Exists(f)));
+        Assert.Equal(1, Count("SELECT COUNT(*) FROM DeletedPosts WHERE PostId = 1 AND State = 3;"));
+        Assert.Equal(0, _db.Scalar(_db.Paths.DeviceDatabasePath, "SELECT COUNT(*) FROM Posts WHERE Id = 1;"));
+    }
+
+    [Fact]
     public void Empty_bin_purges_everything_now_even_posts_not_moved_yet()
     {
         _bin.RequestDelete(1);

@@ -155,7 +155,7 @@ app.MapLocalImports();
 app.MapCustomUploads();
 
 // Thumbnails of binned posts, read from <media>/.bin (the media folder's static route never serves dot folders).
-app.MapGet("/bin/preview/{id:long}", (long id, SpankBank.Data.RubbishBin.BinStore bin) =>
+app.MapGet("/posts/bin/preview/{id:long}", (long id, SpankBank.Data.RubbishBin.BinStore bin) =>
 {
     var post = bin.Get(id);
     if (post is null || post.Md5.Length != 32) return Results.NotFound();
@@ -165,6 +165,24 @@ app.MapGet("/bin/preview/{id:long}", (long id, SpankBank.Data.RubbishBin.BinStor
         if (File.Exists(preview)) return Results.File(preview, "image/jpeg");
     }
     return Results.NotFound();
+});
+
+// The file of a binned post (original, or its sample with ?sample=true), read from <media>/.bin for the post page of a post in the bin.
+app.MapGet("/posts/bin/file/{id:long}", (long id, bool? sample, SpankBank.Data.RubbishBin.BinStore bin) =>
+{
+    var post = bin.Get(id);
+    if (post is null || post.Md5.Length != 32 || post.State == SpankBank.Data.RubbishBin.BinState.Requested) return Results.NotFound();
+    var root = Path.Combine(SpankBankPaths.Current.MediaDir, SpankBank.Data.RubbishBin.BinStore.BinFolder);
+    if (sample == true)
+    {
+        var path = MediaPaths.Sample(root, post.Md5);
+        return File.Exists(path) ? Results.File(path, "image/jpeg") : Results.NotFound();
+    }
+    var original = MediaPaths.Original(root, post.Md5, post.Ext);
+    if (!File.Exists(original)) return Results.NotFound();
+    var types = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+    types.Mappings[".swf"] = "application/x-shockwave-flash";
+    return Results.File(original, types.TryGetContentType(original, out var type) ? type : "application/octet-stream", enableRangeProcessing: true);
 });
 
 // Favorite folders. JSON in, JSON out; a broken rule answers 422 with a message for the user.
