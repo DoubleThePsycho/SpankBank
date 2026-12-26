@@ -296,4 +296,22 @@ public class WatchListTests : IDisposable
         Assert.Equal("charlie", byId[0].Name);
         Assert.Equal(2, catalog.GetArtist("alpha")!.Id);
     }
+
+    [Fact]
+    public void The_local_tag_list_can_be_built_again_when_the_counts_change()
+    {
+        // The counts are a new dictionary after every sync; the second build once met the temporary tables of the first on a pooled
+        // connection ("table LocalTagInfo already exists") and the Tags page answered 500 until the pool dropped that connection.
+        Server("INSERT INTO Tags (Id, Name, Category, PostCount) VALUES (1, 'fox', 0, 50), (2, 'wolf', 0, 90), (3, 'otter', 0, 10);");
+        var catalog = new CatalogBrowser(_db.Paths.ServerDatabasePath);
+
+        var first = catalog.SearchTagsByLocalCount(null, null, descending: true, hideEmpty: false, 1, 10, new Dictionary<string, int> { ["fox"] = 3, ["wolf"] = 1 });
+        Assert.Equal(["fox", "wolf"], first.Rows.Select(r => r.Name));
+
+        for (var round = 0; round < 3; round++)
+        {
+            var next = catalog.SearchTagsByLocalCount(null, null, descending: true, hideEmpty: false, 1, 10, new Dictionary<string, int> { ["otter"] = 5 + round, ["wolf"] = 1 });
+            Assert.Equal(["otter", "wolf"], next.Rows.Select(r => r.Name));
+        }
+    }
 }

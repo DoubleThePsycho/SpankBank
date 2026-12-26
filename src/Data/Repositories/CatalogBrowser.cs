@@ -61,7 +61,10 @@ public sealed class CatalogBrowser
                     _localConnection?.Dispose();
                     _localConnection = null;
                     _localBuiltFrom = null;
-                    var connection = Open();
+                    // Not pooled: a pooled connection comes back with the temporary tables of its last user, and the next build
+                    // (the counts changed) would fail with "table LocalTags already exists" until the pool let go of it.
+                    var connection = new SqliteConnection($"{_connectionString};Pooling=False");
+                    connection.Open();
                     _localConnection = connection;
                     using (var transaction = connection.BeginTransaction())
                     {
