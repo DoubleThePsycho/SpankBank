@@ -49,6 +49,20 @@ public sealed class DownloadedPostSearch
         ["portrait"] = "(d.ImageWidth * 1.0 / NULLIF(d.ImageHeight, 0))",
     };
 
+    // Orders with no direction of their own: the name is the whole value ("saved" is another name for "downloaded").
+    private static readonly string[] FlatOrders = ["landscape", "portrait"];
+    private static readonly string[] OrderAliases = ["saved"];
+
+    /// <summary>
+    /// Every <c>order:</c> value the search accepts, as the autocomplete offers them (the page's <c>order-metatags</c>): the name is
+    /// newest/biggest first, <c>_asc</c> the other way round; landscape and portrait have no direction and random none either.
+    /// Built from the same table the search sorts with, so an offered value can never come back as "Unsupported order".
+    /// </summary>
+    public static IReadOnlyList<string> OrderNames { get; } =
+        [.. OrderColumns.Keys.Where(name => !OrderAliases.Contains(name))
+            .SelectMany(name => FlatOrders.Contains(name) ? [name] : new[] { name, name + "_asc" }),
+         "random"];
+
     // What keeps a local post: an enabled watch that matches it, a favorite star, or being a custom post (negative id: the user added
     // it themselves and no watch could ever match it).
     internal const string StrayKeepers =

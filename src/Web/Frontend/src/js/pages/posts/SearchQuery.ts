@@ -7,33 +7,21 @@ export const ORDER_ASC = "asc";
  */
 export const ORDER_CUSTOM = "__custom";
 
+/**
+ * The orders the posts search can sort by (`DownloadedPostSearch.OrderColumns`, which also builds the `order-metatags` the
+ * autocomplete offers), with the label and icon of the Order control. An order not listed here is shown as "Custom" and left alone.
+ */
 export const ORDER_VALUES: Record<string, { label: string; icon: string; flat?: boolean }> = {
   id: { label: "ID", icon: "hash" },
   score: { label: "Score", icon: "trending_up" },
   downloaded: { label: "Downloaded", icon: "download" },
   favcount: { label: "Favorites", icon: "star" },
-
-  created: { label: "Date", icon: "clock_fading" },
-  updated: { label: "Updated", icon: "clock_fading" },
+  favorited: { label: "Favorited", icon: "star" },
   change: { label: "Change", icon: "reset" },
-  comment: { label: "Comment", icon: "message_square" },
   comment_count: { label: "Comment", icon: "message_square" },
-  comment_bumped: { label: "Comment", icon: "message_square" },
   mpixels: { label: "Resolution", icon: "fullscreen" },
   filesize: { label: "Filesize", icon: "file" },
-  duration: { label: "Duration", icon: "clock_fading" },
   tagcount: { label: "Tags", icon: "tags" },
-  general_tags: { label: "Tags", icon: "tags" },
-  artist_tags: { label: "Tags", icon: "tags" },
-  contributor_tags: { label: "Tags", icon: "tags" },
-  copyright_tags: { label: "Tags", icon: "tags" },
-  character_tags: { label: "Tags", icon: "tags" },
-  species_tags: { label: "Tags", icon: "tags" },
-  invalid_tags: { label: "Tags", icon: "tags" },
-  meta_tags: { label: "Tags", icon: "tags" },
-  lore_tags: { label: "Tags", icon: "tags" },
-  md5: { label: "MD5", icon: "hash" },
-  note: { label: "Notes", icon: "notepad" },
   random: { label: "Random", icon: "shuffle", flat: true },
   landscape: { label: "Landscape", icon: "images", flat: true },
   portrait: { label: "Portrait", icon: "images", flat: true },
