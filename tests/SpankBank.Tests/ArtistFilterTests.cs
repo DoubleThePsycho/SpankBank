@@ -97,3 +97,44 @@ public class ArtistFilterTests : IDisposable
         Assert.Equal(0, new WatchMatcher(_db.Paths).CountChanged() - 1 + 0 * gamma); // only alpha is waiting
     }
 }
+
+public class WatchAliasTests : IDisposable
+{
+    private readonly TempDatabases _db = new();
+    private readonly WatchesRepository _watches;
+
+    public WatchAliasTests() => _watches = new WatchesRepository(_db.Paths.AppDatabasePath, _db.Paths.ServerDatabasePath);
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public void A_watch_keeps_matching_after_the_site_renames_the_tag()
+    {
+        // "olduser" was aliased to "newname": the posts carry the new name, and the old tag is gone from the tags list.
+        _db.Execute(_db.Paths.ServerDatabasePath, """
+            INSERT INTO Tags (Id, Name, Category, PostCount) VALUES (1, 'newname', 1, 2);
+            INSERT INTO TagAliases (Id, AntecedentName, ConsequentName, CreatedAt, Status) VALUES (1, 'olduser', 'newname', '2026-11-15', 'active'), (2, 'gone', 'newname', '2026-11-15', 'deleted');
+            INSERT INTO Posts (Id, CreatedAt, UpdatedAt, TagString, Rating) VALUES
+                (1, '2024-01-01', '2024-01-01', 'newname canine', 0),
+                (2, '2024-01-01', '2024-01-01', 'olduser canine', 0),
+                (3, '2024-01-01', '2024-01-01', 'gone', 0),
+                (4, '2024-01-01', '2024-01-01', 'other', 0);
+            """);
+        var watch = _watches.Add(WatchedItemType.Artist, "olduser", "olduser")!.Value;
+
+        new WatchMatcher(_db.Paths).Run(all: true);
+
+        var matched = new List<long>();
+        for (long i = 1; i <= 4; i++)
+            if (_db.Scalar(_db.Paths.AppDatabasePath, $"SELECT COUNT(*) FROM WatchMatches WHERE WatchedItemId = {watch} AND PostId = {i};") > 0) matched.Add(i);
+        Assert.Equal([1L, 2L], matched); // both names; an alias that was removed does not count
+    }
+
+    [Fact]
+    public void Aliases_group_in_both_directions()
+    {
+        var groups = WatchMatcher.GroupAliases([("a", "b"), ("c", "b")]);
+        Assert.Equal(["b"], groups["a"]);
+        Assert.Equal(["a", "c"], groups["b"].Order());
+    }
+}

@@ -163,9 +163,16 @@ public sealed class WatchMatcher
         }
 
         List<string>? allTagNames = null;
+        Dictionary<string, List<string>>? aliasGroups = null;
         int[] Expand(string term)
         {
-            if (!term.Contains('*')) return [Index(term)];
+            if (!term.Contains('*'))
+            {
+                // A name the site has aliased to another is the same tag: posts carry the new name once the site applies the alias. Without
+                // this an artist's watch stops matching the day the artist is renamed, and their posts become strays.
+                aliasGroups ??= GroupAliases(LoadActiveAliases());
+                return aliasGroups.TryGetValue(term, out var same) ? [Index(term), .. same.Select(Index)] : [Index(term)];
+            }
             allTagNames ??= LoadAllTagNames();
             var regex = new Regex("^" + Regex.Escape(term).Replace("\\*", ".*") + "$", RegexOptions.CultureInvariant);
             return allTagNames.Where(name => regex.IsMatch(name)).Select(Index).ToArray();
@@ -220,6 +227,32 @@ public sealed class WatchMatcher
     }
 
     private Dictionary<string, int> _tagIndex = new();
+
+    /// <summary>For each tag name that is part of an active alias, the names of all tags it is an alias of or has aliases from.</summary>
+    internal static Dictionary<string, List<string>> GroupAliases(IEnumerable<(string Antecedent, string Consequent)> aliases)
+    {
+        var groups = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var (from, to) in aliases)
+        {
+            if (!groups.TryGetValue(from, out var a)) groups[from] = a = [];
+            if (!groups.TryGetValue(to, out var b)) groups[to] = b = [];
+            if (!a.Contains(to)) a.Add(to);
+            if (!b.Contains(from)) b.Add(from);
+        }
+        return groups;
+    }
+
+    private List<(string, string)> LoadActiveAliases()
+    {
+        using var connection = new SqliteConnection(_serverConnectionString);
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT AntecedentName, ConsequentName FROM TagAliases WHERE Status = 'active';";
+        using var reader = cmd.ExecuteReader();
+        var aliases = new List<(string, string)>();
+        while (reader.Read()) aliases.Add((reader.GetString(0), reader.GetString(1)));
+        return aliases;
+    }
 
     private List<string> LoadAllTagNames()
     {
