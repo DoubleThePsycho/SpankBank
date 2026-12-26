@@ -314,4 +314,24 @@ public class WatchListTests : IDisposable
             Assert.Equal(["otter", "wolf"], next.Rows.Select(r => r.Name));
         }
     }
+
+    [Fact]
+    public void A_disabled_artist_keeps_showing_the_count_of_its_last_match()
+    {
+        // Disabling clears LastCheckedAt like any edit and a disabled watch is never matched again, so its count used to show as a dash
+        // ("pending") although its matches and downloads were all there.
+        var kept = Artist("alpha", matchCount: 315);
+        var never = _watches.Add(WatchedItemType.Artist, "bravo", "bravo", enabled: false)!.Value;
+        var edited = Artist("charlie", matchCount: 40);
+
+        _watches.SetEnabled(kept, false);
+        _watches.SetEnabled(edited, true);                         // enabled and changed: waiting for the worker's next match
+
+        var artists = _watches.GetArtistPage("name", false, 1, 10).Items.ToDictionary(i => i.Entry.SourceValue, i => i.Entry);
+        Assert.Equal((true, 315, "315"), (artists["alpha"].Matched, artists["alpha"].MatchCount, artists["alpha"].MatchText));
+        Assert.False(artists["bravo"].Matched);                    // never matched: still a dash
+        Assert.False(artists["charlie"].Matched);                  // enabled again: pending until matched
+        Assert.True(_watches.GetAll(WatchedItemType.Artist).Single(e => e.Id == kept).Matched);
+        Assert.False(_watches.GetAll(WatchedItemType.Artist).Single(e => e.Id == never).Matched);
+    }
 }

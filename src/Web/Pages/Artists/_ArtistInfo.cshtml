@@ -30,7 +30,7 @@
           <td>
             @if (Model.Watch is { } watch)
             {
-              <text>@(watch.Enabled ? "Enabled" : "Not enabled"): @(watch.Matched ? $"{watch.MatchText} posts matched" : "waiting to be matched"). <a href="/artist/@Uri.EscapeDataString(artist.Name)?tab=watch">Settings</a></text>
+              <text>@(watch.Enabled ? "Enabled" : "Not enabled"): @(watch.Matched ? $"{watch.MatchText} posts matched" : watch.Enabled ? "waiting to be matched" : "not matched until it is enabled"). <a href="/artist/@Uri.EscapeDataString(artist.Name)?tab=watch">Settings</a></text>
             }
             else
             {

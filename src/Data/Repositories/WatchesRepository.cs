@@ -44,6 +44,14 @@ public sealed record WatchEntry(
 /// <summary>Watched artists, pools and searches (SpankBank.sqlite). Artist alias/character discovery reads the catalog.</summary>
 public sealed partial class WatchesRepository
 {
+    /// <summary>
+    /// SQL for "this watch has a match result to show". An enabled watch has one once the worker has matched it (LastCheckedAt is set; an edit
+    /// clears it until the worker has matched again). A disabled watch is never matched, and disabling it clears LastCheckedAt like any
+    /// edit, so it keeps showing the result of its last match (MatchCount, with the rows in WatchMatches) instead of a dash. One that was never
+    /// matched has a count of 0 and still shows nothing.
+    /// </summary>
+    internal static string MatchedSql(string alias) => $"({alias}LastCheckedAt IS NOT NULL OR ({alias}Enabled = 0 AND {alias}MatchCount > 0))";
+
     private readonly string _appConnectionString;
     private readonly string _serverConnectionString;
     private readonly string _serverPath;
@@ -66,7 +74,7 @@ public sealed partial class WatchesRepository
         var entries = new List<(long Id, string Source, string Display, bool Enabled, string? LocalName, int Count, bool Matched, string? Error, string? Origin, bool IgnoreBlacklist, string Whitelist, string Blacklist)>();
         using (var cmd = connection.CreateCommand())
         {
-            cmd.CommandText = "SELECT Id, SourceValue, DisplayName, Enabled, LocalName, MatchCount, LastCheckedAt IS NOT NULL, ErrorMessage, Origin, IgnoreBlacklist, Whitelist, Blacklist FROM WatchedItems WHERE ItemType = $type ORDER BY SourceValue COLLATE NOCASE;";
+            cmd.CommandText = $"SELECT Id, SourceValue, DisplayName, Enabled, LocalName, MatchCount, {MatchedSql("")}, ErrorMessage, Origin, IgnoreBlacklist, Whitelist, Blacklist FROM WatchedItems WHERE ItemType = $type ORDER BY SourceValue COLLATE NOCASE;";
             cmd.Parameters.AddWithValue("$type", (int)type);
             using var reader = cmd.ExecuteReader();
             while (reader.Read())

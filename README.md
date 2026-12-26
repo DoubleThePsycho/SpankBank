@@ -240,12 +240,14 @@ click on a post does something else. On a post page the sidebar shows the tags i
 and parent/child relations.
 
 The **tag sidebar** and the autocomplete show two counts per tag: **local** (posts on this device) and **online**
-(posts on the site, as of the last export). Hover a count for the exact number.
+(posts on the site, as of the last export). Hover a count for the exact number. The search box on the posts pages
+suggests only tags that posts on this device carry, the one with most local posts first; the boxes for things you
+do not have yet (blacklist, watched searches, artist filters, uploads) suggest every tag the site has.
 
 ### Artists
 
-**Artists → Local** lists your watched artists with the number of posts in the exports, downloaded, restored,
-lost and pending, and the characters found for them; sort by clicking a header, filter with the *Search* button.
+**Artists → Local** lists your watched artists with the number of posts in the exports (for a disabled artist, as of
+the last time it was enabled), downloaded, restored, lost and pending, and the characters found for them; sort by clicking a header, filter with the *Search* button.
 An artist's own page (`/artist/<name>`) is where everything about them is managed:
 
 - *Enable/Disable*, *Rescan*, *ignore the global blacklist*, *Remove* (it asks what to do with the posts you already

@@ -200,7 +200,7 @@ public sealed partial class WatchesRepository
         using (var cmd = connection.CreateCommand())
         {
             cmd.CommandText = $"""
-                SELECT w.Id, w.SourceValue, w.DisplayName, w.Enabled, w.LocalName, w.MatchCount, w.LastCheckedAt IS NOT NULL,
+                SELECT w.Id, w.SourceValue, w.DisplayName, w.Enabled, w.LocalName, w.MatchCount, {MatchedSql("w.")},
                        w.ErrorMessage, w.Origin, w.IgnoreBlacklist, p.Name, p.Category, p.PostCount
                 FROM WatchedItems w LEFT JOIN srv.Pools p ON p.Id = CAST(w.SourceValue AS INTEGER)
                 WHERE {where}
