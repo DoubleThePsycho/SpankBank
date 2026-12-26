@@ -150,58 +150,7 @@ app.MapPost("/status/downloads/check", async (ImportCheckRequest body, ImportChe
     return Results.Ok(new { results = results.Values.Select(r => new { id = r.PostId, verdict = r.Verdict.ToString(), message = r.Message }) });
 });
 
-// One uploaded file (the raw request body) for a post the check called wanted. The body is staged under <data>/uploads with its
-// MD5 worked out on the way; the worker files it under the media root (the web app never writes there).
-app.MapPost("/status/downloads/import/{id:long}", async (long id, HttpRequest request, ImportChecker checker, SettingsRepository settings, LocalImportStore imports, WorkerClient worker, CancellationToken cancel) =>
-{
-    var fileName = Uri.UnescapeDataString(request.Headers["X-File-Name"].ToString());
-    var ext = LocalImportStore.NormalizeExtension(fileName);
-    if (ext is null) return Results.Json(new { error = "Not a file type " + SiteConfig.Name + " hosts (jpg, png, gif, webp, webm, mp4, swf)." }, statusCode: 400);
-
-    var check = checker.Check([id], settings.Get(WorkerSettingsKeys.DownloadSkipInferiorDeleted) == "true")[id];
-    if (check.Verdict != ImportVerdict.Wanted)
-        return Results.Json(new { verdict = check.Verdict.ToString(), error = check.Message }, statusCode: 409);
-    var catalogMd5 = check.Md5;
-
-    if (request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
-        limit.MaxRequestBodySize = null; // videos are big
-
-    var folder = SpankBankPaths.Current.UploadsDir;
-    Directory.CreateDirectory(folder);
-    var staged = Path.Combine(folder, $"{id}-{Guid.NewGuid():N}.{ext}");
-    var part = staged + ".part";
-    string md5;
-    long size = 0;
-    try
-    {
-        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.MD5);
-        await using (var file = File.Create(part))
-        {
-            var buffer = new byte[81920];
-            int read;
-            while ((read = await request.Body.ReadAsync(buffer, cancel)) > 0)
-            {
-                hash.AppendData(buffer, 0, read);
-                await file.WriteAsync(buffer.AsMemory(0, read), cancel);
-                size += read;
-            }
-        }
-        if (size == 0) { File.Delete(part); return Results.Json(new { error = "The file is empty." }, statusCode: 400); }
-        md5 = Convert.ToHexStringLower(hash.GetHashAndReset());
-        File.Move(part, staged);
-    }
-    catch
-    {
-        try { File.Delete(part); } catch (IOException) { }
-        throw;
-    }
-
-    var earlier = imports.GetAll().FirstOrDefault(i => i.PostId == id);
-    imports.Queue(id, staged, md5, ext, size, Path.GetFileName(fileName));
-    if (earlier is not null && earlier.StagedPath != staged) { try { File.Delete(earlier.StagedPath); } catch (IOException) { } }
-    await worker.NotifyAsync("import");
-    return Results.Ok(new { id, original = LocalImportStore.IsOriginal(md5, catalogMd5), md5 });
-});
+app.MapLocalImports();
 
 app.MapCustomUploads();
 

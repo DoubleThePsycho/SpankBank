@@ -432,27 +432,57 @@ div#c-tags table.tags-table {
   }
 }
 .missing-table {
-  td:nth-child(-n + 4) { white-space: nowrap; }
-  .missing-tags { max-width: 28rem; overflow: hidden; text-overflow: ellipsis; color: theme.color("text-muted"); font-size: 0.8125rem; }
+  td:nth-child(-n + 3) { white-space: nowrap; }
+  .missing-state, .missing-reason { white-space: nowrap; } // the short status text stays on one line; upload errors may wrap
+  .missing-actions-head, .missing-actions { width: 1%; white-space: nowrap; text-align: right; }
+  .missing-actions-box { display: flex; justify-content: flex-end; gap: 0.25rem; }
   .missing-deleted { margin-left: 0.25rem; color: $count-red; svg { vertical-align: middle; } }
   .missing-error { color: $count-red; }
-  .rating-label { display: none; }
+  td[data-field="post"] > [class^="rating-"] { margin-left: 0.35rem; font-weight: bold; }
   .rating-s { color: var(--color-rating-safe); }
   .rating-q { color: var(--color-rating-questionable); }
   .rating-e { color: var(--color-rating-explicit); }
   .missing-queued { color: $count-orange; }
   .muted { color: theme.color("text-muted"); }
 }
+// The icon buttons of a missing-post row.
+.missing-action {
+  display: inline-flex;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: none;
+  color: theme.color("link");
+  cursor: pointer;
+  &:hover, &:focus-visible { color: theme.color("link-hover"); background: theme.color("section-lighten-5"); }
+  &[aria-busy="true"] { opacity: 0.5; cursor: progress; }
+}
+// The dialog of those buttons (drawn by missing.ts): the tags of a post, or the file / link box.
+.missing-dialog {
+  &.st-overlay-wrapper { grid-template-columns: minmax(0, min(30rem, 90vw)); }
+  .simple_form { max-height: 80vh; overflow-y: auto; text-align: left; }
+  h1 { text-align: center; }
+  h3 { margin: 0.75rem 0 0.25rem; }
+  .hint { margin: 0; font-style: normal; color: theme.color("text"); }
+  .missing-info { display: inline-flex; vertical-align: middle; color: theme.color("text-muted"); cursor: help; }
+  .missing-dialog-body { display: flex; flex-flow: column; gap: 0.5rem; }
+  .file-import-drop { border: 2px dashed theme.color("section-lighten-5"); border-radius: 0.5rem; padding: 1rem; text-align: center; &.dragging { border-color: palette.color("text-link"); } p { margin: 0 0 0.5rem; } }
+  .watch-rename-row { display: flex; gap: 0.5rem; input { flex: 1; min-width: 0; } }
+  .missing-dialog-message { min-height: 1.25rem; overflow-wrap: anywhere; }
+  .missing-error { color: $count-red; }
+  .count-green { color: $count-green; }
+  .missing-tag-list { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.15rem 0.75rem; }
+}
 @include window-smaller-than(40rem) {
-  // Each row is a card: post and rating, file and date, then the status with its reason. The tags stay off a phone.
+  // Each row is a card: post (with its rating), file and date, then the status with its reason. The buttons sit beside the post.
   .table-wrap:has(> .missing-table) { overflow: visible; }
   table.striped.missing-table {
     &, tbody { display: block; }
-    thead, .missing-tags, .missing-reason { display: none; }
+    thead, .missing-reason { display: none; }
     tr {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto auto;
-      grid-template-areas: "post status rating" "file posted posted";
+      grid-template-areas: "post actions status" "file posted posted";
       align-items: center;
       gap: 0.3rem 1rem;
       margin: 0 0 0.5rem;
@@ -460,20 +490,21 @@ div#c-tags table.tags-table {
       border-radius: 0.25rem;
     }
     td { display: block; min-width: 0; width: auto; padding: 0; border: 0; text-align: left; white-space: normal; }
-    td:nth-child(-n + 4) { white-space: normal; }
+    td:nth-child(-n + 3) { white-space: normal; }
     td[data-field="post"] { grid-area: post; font-weight: bold; }
-    td[data-field="rating"] { grid-area: rating; justify-self: end; font-weight: bold; .rating-label { display: inline; font-weight: normal; color: theme.color("text-muted"); } }
+    td[data-field="actions"] { grid-area: actions; width: auto; }
     td[data-field="file"] { grid-area: file; font-size: 0.85rem; }
     td[data-field="posted"] { grid-area: posted; justify-self: end; color: theme.color("text-muted"); font-size: 0.85rem; }
     // The status cell dissolves into the grid: its label sits top right, an upload message gets a line of its own.
     td[data-field="status"] { display: contents; }
     .missing-state { grid-area: status; }
     .missing-error, .missing-queued { grid-area: note; overflow-wrap: anywhere; font-size: 0.85rem; }
-    tr.has-note { grid-template-areas: "post status rating" "file posted posted" "note note note"; }
+    tr.has-note { grid-template-areas: "post actions status" "file posted posted" "note note note"; }
   }
 }
 
 #a-missing {
+  .missing-add-hint { color: theme.color("text"); font-style: normal; }
   .count-lost { color: $count-red; }
   .count-pending { color: $count-orange; }
   .count-unwanted { color: theme.color("text-muted"); }

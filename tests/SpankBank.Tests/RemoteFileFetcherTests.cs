@@ -46,6 +46,10 @@ public class RemoteFileFetcherTests : IDisposable
                 response.ContentType = "application/octet-stream"; // the type the server claims does not matter
                 response.OutputStream.Write(Png);
                 break;
+            case "/mislabelled.png":
+                response.ContentType = "text/html"; // a real file that its host labels as a page
+                response.OutputStream.Write(Png);
+                break;
             case "/hop":
                 response.StatusCode = 302;
                 response.RedirectLocation = "/pics/cat.png";
@@ -85,6 +89,13 @@ public class RemoteFileFetcherTests : IDisposable
         Assert.True(CustomPostStore.IsToken(file.Token));
         Assert.Equal(Png, File.ReadAllBytes(Path.Combine(_folder, file.Token)));
         Assert.Empty(Directory.GetFiles(_folder, "*.part"));
+    }
+
+    [Fact]
+    public async Task A_file_labelled_as_html_is_still_a_file()
+    {
+        using var fetcher = AllowingEverything();
+        Assert.Equal("png", (await fetcher.FetchAsync(_base + "mislabelled.png", _folder, CancellationToken.None)).Ext);
     }
 
     [Fact]

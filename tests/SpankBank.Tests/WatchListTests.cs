@@ -37,6 +37,14 @@ public class WatchListTests : IDisposable
     }
 
     [Fact]
+    public void The_tags_of_a_missing_post_come_from_the_catalog()
+    {
+        Server("INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, IsDeleted, TagString) VALUES (7, '2024-01-01', '2024-01-01', 'd7', 'png', 1, 'canine solo');");
+        Assert.Equal("canine solo", _watches.GetCatalogTagString(7));
+        Assert.Null(_watches.GetCatalogTagString(8));
+    }
+
+    [Fact]
     public void Posts_deleted_as_inferior_or_low_effort_are_unwanted_not_lost_or_pending()
     {
         var a = Artist("alpha");

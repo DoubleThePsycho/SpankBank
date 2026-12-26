@@ -65,6 +65,9 @@ public sealed class RemoteFileFetcher : IDisposable
     }
 
     /// <summary>The file type of a file that starts with these bytes, or null when it is none that the site hosts.</summary>
+    private static bool LooksLikeHtml(HttpResponseMessage response, ReadOnlySpan<byte> head)
+        => response.Content.Headers.ContentType?.MediaType is "text/html" or "application/xhtml+xml" || head.TrimStart((byte)' ').TrimStart((byte)'\n').TrimStart((byte)'\r').StartsWith("<"u8);
+
     public static string? SniffExtension(ReadOnlySpan<byte> head)
     {
         if (head.Length >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF) return "jpg";
@@ -91,6 +94,8 @@ public sealed class RemoteFileFetcher : IDisposable
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
                 request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (X11; Linux x86_64) SpankBank/1.0");
                 request.Headers.Accept.ParseAdd("image/*,video/*,*/*;q=0.5");
+                // Image hosts often refuse a request that does not come from one of their own pages (hotlink protection).
+                request.Headers.Referrer = new Uri(url.GetLeftPart(UriPartial.Authority) + "/");
 
                 using var response = await SendAsync(request, cancellationToken);
                 if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
@@ -103,8 +108,6 @@ public sealed class RemoteFileFetcher : IDisposable
                 if (!response.IsSuccessStatusCode)
                     throw new RemoteFetchException($"The server answered {(int)response.StatusCode} {response.ReasonPhrase}. The link may need a login or may have expired.");
 
-                if (response.Content.Headers.ContentType?.MediaType is "text/html" or "application/xhtml+xml")
-                    throw new RemoteFetchException("That link is a web page, not a file. Copy the address of the image or video itself.");
                 if (response.Content.Headers.ContentLength > MaxBytes)
                     throw new RemoteFetchException("That file is too large.");
 
@@ -139,6 +142,11 @@ public sealed class RemoteFileFetcher : IDisposable
         }
     }
 
+    private const string NotAFileType = "That is not a file type the site hosts (jpg, png, gif, webp, webm, mp4, swf).";
+    private const string WebPage = "That link is a web page, not a file. Copy the address of the image or video itself.";
+
+    // The file's own first bytes decide what it is, not the Content-Type header: some hosts label real files text/html. A page is
+    // recognised by its bytes (or, failing that, by a html header) only once they are known not to be a file.
     private static async Task<(string Md5, long Size, string Ext)> SaveAsync(HttpResponseMessage response, string part, CancellationToken cancellationToken)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
@@ -167,8 +175,7 @@ public sealed class RemoteFileFetcher : IDisposable
             }
             if (ext is null && (headLength >= head.Length || size + read >= head.Length))
             {
-                ext = SniffExtension(head.AsSpan(0, headLength))
-                    ?? throw new RemoteFetchException("That is not a file type the site hosts (jpg, png, gif, webp, webm, mp4, swf).");
+                ext = SniffExtension(head.AsSpan(0, headLength)) ?? throw new RemoteFetchException(LooksLikeHtml(response, head.AsSpan(0, headLength)) ? WebPage : NotAFileType);
             }
 
             size += read;
@@ -178,7 +185,7 @@ public sealed class RemoteFileFetcher : IDisposable
         }
 
         if (size == 0) throw new RemoteFetchException("The file is empty.");
-        ext ??= SniffExtension(head.AsSpan(0, headLength)) ?? throw new RemoteFetchException("That is not a file type the site hosts (jpg, png, gif, webp, webm, mp4, swf).");
+        ext ??= SniffExtension(head.AsSpan(0, headLength)) ?? throw new RemoteFetchException(LooksLikeHtml(response, head.AsSpan(0, headLength)) ? WebPage : NotAFileType);
         return (Convert.ToHexStringLower(hash.GetHashAndReset()), size, ext);
     }
 

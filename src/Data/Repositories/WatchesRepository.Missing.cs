@@ -61,4 +61,14 @@ public sealed partial class WatchesRepository
                 reader.GetString(11), reader.IsDBNull(12) ? null : reader.GetString(12), reader.GetInt32(13) != 0, reader.IsDBNull(14) ? null : reader.GetString(14), reader.IsDBNull(15) ? null : reader.GetString(15)));
         return new WatchPage<MissingPost>(items, total, page, pageSize);
     }
+
+    /// <summary>The catalog's tag string of a post (space separated), or null when the post is not in the catalog.</summary>
+    public string? GetCatalogTagString(long postId)
+    {
+        using var connection = OpenWithDevice(attachServer: true);
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT COALESCE(TagString, '') FROM srv.Posts WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$id", postId);
+        return cmd.ExecuteScalar() as string;
+    }
 }

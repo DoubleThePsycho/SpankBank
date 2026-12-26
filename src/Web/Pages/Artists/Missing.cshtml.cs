@@ -12,11 +12,13 @@ public class MissingModel : PageModel
 {
     private readonly WatchesRepository _watches;
     private readonly SettingsRepository _settings;
+    private readonly TagsRepository _tags;
 
-    public MissingModel(WatchesRepository watches, SettingsRepository settings)
+    public MissingModel(WatchesRepository watches, SettingsRepository settings, TagsRepository tags)
     {
         _watches = watches;
         _settings = settings;
+        _tags = tags;
     }
 
     public string Name { get; private set; } = "";
@@ -40,6 +42,34 @@ public class MissingModel : PageModel
         Posts = _watches.GetMissingPosts(watch.Id, PageNumber, ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize)), ShowUnwanted);
         return Page();
     }
+
+    /// <summary>
+    /// The tags of one post for the dialog of the Tags button, grouped like the post page sidebar. Fetched on click so the page
+    /// carries no tags of its own.
+    /// </summary>
+    public IActionResult OnGetTags(string name, long id)
+    {
+        if (FindWatch(_watches, name) is null) return NotFound();
+        if (_watches.GetCatalogTagString(id) is not { } tagString) return NotFound();
+
+        var names = tagString.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var category = _tags.GetTagInfo(names).ToDictionary(t => t.Name, t => t.Category);
+        var groups = TagCategories.SidebarOrder
+            .Select(c => new
+            {
+                category = c.Category,
+                header = c.Header,
+                tags = names.Where(n => category.GetValueOrDefault(n, 0) == c.Category).Order(StringComparer.Ordinal).ToArray(),
+            })
+            .Where(g => g.tags.Length > 0);
+        return new JsonResult(new { id, groups });
+    }
+
+    /// <summary>Why the post is not here, short: the downloader's stored text ("Deleted on e621 and not found at its sources...") is the key lost posts are counted by, so it stays as it is and only the display is shortened.</summary>
+    public static string ReasonText(string? lastError)
+        => lastError is not null && lastError.StartsWith("Deleted on ", StringComparison.Ordinal) && lastError.Contains(" and not found", StringComparison.Ordinal)
+            ? "Deleted and unrecoverable."
+            : lastError ?? "";
 
     public static WatchEntry? FindWatch(WatchesRepository watches, string name)
         => watches.GetAll(WatchedItemType.Artist).FirstOrDefault(w => string.Equals(w.SourceValue, name, StringComparison.OrdinalIgnoreCase));

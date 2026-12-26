@@ -10,7 +10,7 @@
   <partial name="_AreaNav" model='"artists"' />
 }
 <div id="c-artists" class="container-fluid">
-  <div id="a-missing">
+  <div id="a-missing" data-tags-url="@missingUrl?handler=Tags">
     <h1 class="category-1"><a href="@artistUrl">@Model.Name.Replace('_', ' ')</a></h1>
 
     <p class="hint">
@@ -20,7 +20,7 @@
       {
         <span class="count-unwanted"><svg-icon name="copy_x" width="16" height="16" /> @Model.Stats.Unwanted.ToString("N0") <strong>Unwanted</strong></span><text>: inferior, duplicate or low-effort edit.</text><br>
       }
-      Import custom files <a href="/status/downloads">here</a>.
+      <span class="missing-add-hint">Add a file to a deleted post with its <svg-icon name="upload_tray" width="14" height="14" /> button (any file name, or a link), or many at once <a href="/status/downloads">here</a> (named by post id).</span>
     </p>
     @if (Model.Stats.Unwanted > 0 || Model.ShowUnwanted)
     {
@@ -39,15 +39,14 @@
       <div class="table-wrap">
         <table class="striped missing-table">
           <thead>
-            <tr><th>Post</th><th>Rating</th><th>Posted</th><th>File</th><th>Status</th><th>Tags</th></tr>
+            <tr><th>Post</th><th>Posted</th><th>File</th><th>Status</th><th class="missing-actions-head">Actions</th></tr>
           </thead>
           <tbody>
             @foreach (var post in Model.Posts.Items)
             {
               var rating = (PostRating)post.Rating switch { PostRating.Safe => "s", PostRating.Questionable => "q", _ => "e" };
               <tr data-id="@post.Id" class="@(post.ImportError is not null || post.QueuedImport ? "has-note" : null)">
-                <td data-field="post"><a href="@SiteConfig.Url("posts/" + post.Id)" rel="nofollow noopener">#@post.Id</a>@if (post.IsDeleted) { <span class="missing-deleted" title="Deleted on @SiteConfig.Name"><svg-icon name="trash" width="14" height="14" /></span> }</td>
-                <td data-field="rating"><span class="rating-label">Rating: </span><span class="rating-@(rating)">@rating.ToUpperInvariant()</span></td>
+                <td data-field="post"><a href="@SiteConfig.Url("posts/" + post.Id)" rel="nofollow noopener">#@post.Id</a> <span class="rating-@(rating)" title="Rating: @(rating switch { "s" => "Safe", "q" => "Questionable", _ => "Explicit" })">@rating.ToUpperInvariant()</span>@if (post.IsDeleted) { <span class="missing-deleted" title="Deleted on @SiteConfig.Name"><svg-icon name="trash" width="14" height="14" /></span> }</td>
                 <td data-field="posted">@SpankBank.Web.Services.TimeText.Day(post.CreatedAt)</td>
                 <td data-field="file">@post.Ext.ToUpperInvariant() @(post.Width is { } w && post.Height is { } h ? $"{w}x{h}" : "") <span class="muted">@MissingModel.Size(post.FileSize)</span></td>
                 <td data-field="status">
@@ -57,15 +56,21 @@
                   }
                   else
                   {
-                    <span class="@(post.IsLost ? "count-lost" : "count-pending") missing-state"><svg-icon name="@(post.IsLost ? "skull" : "hourglass")" width="14" height="14" /> @(post.IsLost ? "Lost" : "Pending")</span>
+                    <span class="@(post.IsLost ? "count-lost" : "count-pending") missing-state" title="@(post.IsLost ? MissingModel.ReasonText(post.LastError) : null)"><svg-icon name="@(post.IsLost ? "skull" : "hourglass")" width="14" height="14" /> @(post.IsLost ? "Lost" : "Pending")</span>
                   }
                   @if (post.ImportError is { } importError) { <span class="missing-error">Upload failed: @importError</span> }
                   else if (post.QueuedImport) { <span class="missing-queued">Your file is waiting to be filed</span> }
                   else if (Model.ShowUnwanted) { if (post.DeletionReason is { Length: > 0 } reason) { <span class="muted missing-reason">@SpankBank.Data.Downloads.DeletionReasons.PlainText(reason)</span> } }
-                  else if (post.IsLost) { <span class="muted missing-reason">@post.LastError</span> }
                   else if (post.LastError is null) { <span class="muted missing-reason">Not tried yet</span> }
                 </td>
-                <td class="missing-tags">@(post.TagString.Length > 120 ? post.TagString[..120] + "..." : post.TagString)</td>
+                <td data-field="actions" class="missing-actions"><div class="missing-actions-box">
+                  @if (post.IsDeleted)
+                  {
+                    <button type="button" class="missing-action" data-missing-upload="@post.Id" title="Add a file for this post" aria-label="Add a file for post #@post.Id"><svg-icon name="upload_tray" width="18" height="18" /></button>
+                  }
+                  <button type="button" class="missing-action" data-missing-tags="@post.Id" title="Show tags" aria-label="Show tags of post #@post.Id"><svg-icon name="tags" width="18" height="18" /></button>
+                </div>
+                </td>
               </tr>
             }
           </tbody>
@@ -80,3 +85,6 @@
     }
   </div>
 </div>
+@section Scripts {
+  <script type="module" src="~/dist/missing.js" asp-append-version="true"></script>
+}

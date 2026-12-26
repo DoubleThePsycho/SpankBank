@@ -57,6 +57,7 @@ export default defineConfig({
         settings: `${root}src/settings.ts`,
         flash: `${root}src/flash.ts`,
         importer: `${root}src/importer.ts`,
+        missing: `${root}src/missing.ts`,
         upload: `${root}src/upload.ts`,
       },
       output: {
