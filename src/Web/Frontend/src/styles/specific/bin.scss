@@ -53,7 +53,8 @@ article.thumbnail .thm-restore {
 
   svg { flex: none; }
   &:hover:not(:disabled) { color: palette.color("text-white"); background: theme.color("section-lighten-10"); }
-  &:disabled { cursor: default; opacity: 0.6; }
+  // Dimmed by its colour, not by opacity: the bar behind is the rating colour, which would show through the button.
+  &:disabled { cursor: default; color: theme.color("text-muted"); }
 }
 
 // The bin has no sidebar below its text, so the text column takes both grid rows and the separator runs the full height.
