@@ -171,6 +171,7 @@ public sealed class DownloadService : BackgroundService
             if (found is null) break;
             recognised += _store.SaveDeletionReasons(found);
             looked += found.Count;
+            if (recognised > 0) _signals.Bin.Notify(); // the bin removes inferior deletions on its own when that setting is on
         }
         if (looked > 0)
             _logger.LogInformation("Looked up why {Count:N0} deleted post(s) were deleted ({Recognised:N0} as an inferior version or a low-effort edit).", looked, recognised);

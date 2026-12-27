@@ -108,6 +108,30 @@ public class BinTests : IDisposable
     }
 
     [Fact]
+    public void Posts_the_site_deleted_as_inferior_are_found_and_removed_for_good_without_the_bin()
+    {
+        var store = new DownloadStore(_db.Paths);
+        Assert.Empty(store.LocalInferiorDeletedPosts()); // not deleted on the site
+
+        _db.Execute(_db.Paths.ServerDatabasePath, $"INSERT INTO Posts (Id, CreatedAt, UpdatedAt, Md5, FileExt, IsDeleted) VALUES (1, '2024-01-01', '2024-01-01', '{Md5}', 'png', 1);");
+        store.SaveDeletionReasons(new Dictionary<long, string?> { [1] = "Duplicate or inferior version of post #5" });
+        Assert.Equal([1L], store.LocalInferiorDeletedPosts());
+
+        // A favorite is kept.
+        _db.Execute(_db.Paths.AppDatabasePath, "INSERT INTO Favorites (PostId, CreatedAt) VALUES (1, '2026-01-01');");
+        Assert.Empty(store.LocalInferiorDeletedPosts());
+        _db.Execute(_db.Paths.AppDatabasePath, "DELETE FROM Favorites;");
+
+        Assert.Equal(1, _bin.RequestPurgeNow(store.LocalInferiorDeletedPosts(), BinStore.InferiorReason));
+        _bin.Process(_media, DateTimeOffset.UtcNow);
+
+        Assert.All(Files(), f => Assert.False(File.Exists(f)));
+        Assert.Equal(1, Count("SELECT COUNT(*) FROM DeletedPosts WHERE PostId = 1 AND State = 3;")); // remembered: never downloaded again
+        Assert.Equal(0, _db.Scalar(_db.Paths.DeviceDatabasePath, "SELECT COUNT(*) FROM Posts WHERE Id = 1;"));
+        Assert.Empty(store.LocalInferiorDeletedPosts());
+    }
+
+    [Fact]
     public void Empty_bin_purges_everything_now_even_posts_not_moved_yet()
     {
         _bin.RequestDelete(1);

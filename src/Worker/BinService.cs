@@ -1,4 +1,6 @@
 using SpankBank.Data;
+using SpankBank.Data.Downloads;
+using SpankBank.Data.Repositories;
 using SpankBank.Data.RubbishBin;
 using SpankBank.Worker.Progress;
 
@@ -17,12 +19,25 @@ public sealed class BinService : BackgroundService
     private readonly ProgressTracker _progress;
     private readonly ILogger<BinService> _logger;
 
-    public BinService(BinStore bin, WorkerSignals signals, ProgressTracker progress, ILogger<BinService> logger)
+    private readonly DownloadStore _downloads;
+    private readonly SettingsRepository _settings;
+
+    public BinService(BinStore bin, DownloadStore downloads, SettingsRepository settings, WorkerSignals signals, ProgressTracker progress, ILogger<BinService> logger)
     {
+        _downloads = downloads;
+        _settings = settings;
         _bin = bin;
         _signals = signals;
         _progress = progress;
         _logger = logger;
+    }
+
+    /// <summary>The "delete inferior deletions" setting: posts the site deleted as inferior versions go straight to the purge.</summary>
+    private void RemoveInferiorDeletions()
+    {
+        if (_settings.Get(WorkerSettingsKeys.BinAutoDeleteInferior) != "true") return;
+        var count = _bin.RequestPurgeNow(_downloads.LocalInferiorDeletedPosts(), BinStore.InferiorReason);
+        if (count > 0) _logger.LogInformation("Removing {Count:N0} post(s) the site deleted as inferior versions.", count);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -31,6 +46,7 @@ public sealed class BinService : BackgroundService
         {
             try
             {
+                RemoveInferiorDeletions();
                 var changed = _bin.Process(SpankBankPaths.Current.MediaDir, DateTimeOffset.UtcNow);
                 if (changed > 0)
                 {

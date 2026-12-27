@@ -59,6 +59,7 @@ public class SettingsModel : PageModel
     public bool PoolsAutoAdd { get; private set; } = true;
     public int PoolsPercent { get; private set; } = PoolSuggester.DefaultAutoAddPercent;
     public bool DeleteMode { get; private set; }
+    public bool AutoDeleteInferior { get; private set; }
 
     // Blacklist
     public string Entries { get; private set; } = "";
@@ -78,7 +79,7 @@ public class SettingsModel : PageModel
     }
 
     public async Task<IActionResult> OnPostAsync(string? tab, string? dailyRunTime, bool downloadsEnabled, int dailyLimit, int parallelism,
-        bool skipInferiorDeleted, int listPageSize, bool poolsAutoAdd, int poolsPercent, bool deleteMode, string? entries, string? theme, string? extra)
+        bool skipInferiorDeleted, int listPageSize, bool poolsAutoAdd, int poolsPercent, bool deleteMode, bool autoDeleteInferior, string? entries, string? theme, string? extra)
     {
         Tab = NormalizeTab(tab);
         var lines = (entries ?? "").Split('\n', StringSplitOptions.TrimEntries);
@@ -112,6 +113,7 @@ public class SettingsModel : PageModel
             PoolsAutoAdd = poolsAutoAdd;
             PoolsPercent = poolsPercent;
             DeleteMode = deleteMode;
+            AutoDeleteInferior = autoDeleteInferior;
             Entries = entries ?? "";
             Theme = theme ?? ThemeSettings.DefaultTheme;
             Extra = extra ?? ThemeSettings.DefaultExtra;
@@ -132,6 +134,8 @@ public class SettingsModel : PageModel
         _settings.Set(WorkerSettingsKeys.DownloadSkipInferiorDeleted, skipInferiorDeleted ? "true" : "false");
         _settings.Set(WorkerSettingsKeys.ListPageSize, listPageSize.ToString(CultureInfo.InvariantCulture));
         _settings.Set(WorkerSettingsKeys.DeleteModeEnabled, deleteMode ? "true" : "false");
+        var autoDeleteChanged = autoDeleteInferior && _settings.Get(WorkerSettingsKeys.BinAutoDeleteInferior) != "true";
+        _settings.Set(WorkerSettingsKeys.BinAutoDeleteInferior, autoDeleteInferior ? "true" : "false");
         _settings.Set(WorkerSettingsKeys.PoolsAutoAddEnabled, poolsAutoAdd ? "true" : "false");
         _settings.Set(WorkerSettingsKeys.PoolsAutoAddPercent, poolsPercent.ToString(CultureInfo.InvariantCulture));
         _theme.Save(theme!, extra!);
@@ -141,6 +145,7 @@ public class SettingsModel : PageModel
         if (poolsChanged) _watches.RecomputeArtistPools();
 
         await _worker.NotifyAsync("settings");
+        if (autoDeleteChanged) await _worker.NotifyAsync("bin");
         if (blacklistChanged) await _worker.NotifyAsync("downloads"); // wakes the downloader, which re-applies the blacklist first
         Message = poolsChanged ? "Saved. Your artists' pools are being checked again." : "Saved.";
         return RedirectToPage(new { tab = Tab == Sections[0].Key ? null : Tab });
@@ -155,6 +160,7 @@ public class SettingsModel : PageModel
         SkipInferiorDeleted = _settings.Get(WorkerSettingsKeys.DownloadSkipInferiorDeleted) == "true";
 
         DeleteMode = _settings.Get(WorkerSettingsKeys.DeleteModeEnabled) == "true";
+        AutoDeleteInferior = _settings.Get(WorkerSettingsKeys.BinAutoDeleteInferior) == "true";
         ListPageSize = ListView.PageSize(_settings.Get(WorkerSettingsKeys.ListPageSize));
         PoolsAutoAdd = _settings.Get(WorkerSettingsKeys.PoolsAutoAddEnabled) != "false";
         PoolsPercent = int.TryParse(_settings.Get(WorkerSettingsKeys.PoolsAutoAddPercent), out var percent) ? percent : PoolSuggester.DefaultAutoAddPercent;

@@ -197,6 +197,7 @@ set on the **Settings** pages of the site and stored in the database. The defaul
 | Skip posts deleted as an inferior version or a low-effort edit | off |
 | Rows per page in the artist and pool lists | 100 |
 | Allow delete mode | off |
+| Delete inferior deletions automatically | off |
 | Add an artist's pools automatically when at least this share of their posts is the artist's | on, 90 % |
 | Theme | Hexagon |
 | Embellishments | Hexagon |
@@ -289,7 +290,12 @@ on their page.
 Off by default (**Settings → Allow delete mode**). When on, the Mode menu and the post toolbar get a *Delete* action.
 The post is hidden at once; the worker moves its files into `media/.bin/` and, after 30 days (or *Empty bin*), deletes
 them for good. A deleted post is **never downloaded again**. **Posts → Bin** lists, restores and empties. The bin also
-has *Bin all strays* for posts that no enabled watch matches any more (they are never moved automatically).
+has *Bin all strays* for posts that no enabled watch matches any more (they are never moved automatically). A binned
+post opens from its thumbnail (read-only) with *Restore* and *Delete for good*, which removes that one post's files at
+once. **Settings → Delete inferior deletions automatically** (off by default): posts on this device that the site
+deleted as a duplicate or inferior version of another post (the reason the worker looks up for the post page) are
+removed for good by the worker, skipping the bin, and are never downloaded again. Favorites, recovered copies and
+your own uploads are kept.
 
 ### Getting deleted posts back
 

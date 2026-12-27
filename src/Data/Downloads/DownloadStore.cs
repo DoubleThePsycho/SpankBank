@@ -172,6 +172,30 @@ public sealed class DownloadStore
     }
 
     /// <summary>
+    /// Posts on this device that the site deleted as a duplicate or inferior version of another post (their looked-up reason says so):
+    /// the original file as downloaded, not a recovered copy, not a favorite and not already in the bin.
+    /// </summary>
+    public IReadOnlyList<long> LocalInferiorDeletedPosts()
+    {
+        using var connection = OpenAttached();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT d.Id
+            FROM dev.Posts d
+            JOIN srv.Posts p ON p.Id = d.Id AND p.IsDeleted = 1
+            JOIN DeletionReasons r ON r.PostId = d.Id AND r.Kind = 'inferior'
+            WHERE d.SavedAt IS NOT NULL AND d.Id > 0 AND d.Status IN (0, 1)
+              AND NOT EXISTS (SELECT 1 FROM srv.PostsNotInExport k WHERE k.Id = d.Id)
+              AND NOT EXISTS (SELECT 1 FROM Favorites f WHERE f.PostId = d.Id)
+              AND NOT EXISTS (SELECT 1 FROM DeletedPosts x WHERE x.PostId = d.Id);
+            """;
+        using var reader = cmd.ExecuteReader();
+        var ids = new List<long>();
+        while (reader.Read()) ids.Add(reader.GetInt64(0));
+        return ids;
+    }
+
+    /// <summary>
     /// Forgets the deletion "reasons" that were found to be none, so the posts are looked up again (a lookup that asked the wrong
     /// place answered "no reason" for them). Posts with a reason keep it.
     /// </summary>

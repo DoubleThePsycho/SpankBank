@@ -118,6 +118,17 @@
           </settings-body>
           <settings-hint>Adds Delete to the Mode menu and post pages. Deleted posts go to the <a href="/posts/bin">rubbish bin</a> and are removed for good after 30 days (or when you empty it); they are never downloaded again.</settings-hint>
         </settings-entry>
+
+        <settings-entry group="deleting" class="inline long-hint" search="delete remove inferior duplicate deleted site automatically bin rubbish posts">
+          <settings-head><label for="autoDeleteInferior">Delete inferior deletions automatically</label></settings-head>
+          <settings-body>
+            <input type="checkbox" class="st-toggle" id="autoDeleteInferior" name="autoDeleteInferior" value="true" @(Model.AutoDeleteInferior ? "checked" : null)>
+        <label class="st-toggle" for="autoDeleteInferior" role="switch">!</label>
+        <input type="hidden" name="autoDeleteInferior" value="false">
+          </settings-body>
+          <settings-hint>Posts on this device that @SiteConfig.Name deleted as a duplicate or inferior version of another post are removed for good at once, skipping the rubbish bin, and are never downloaded again.
+            Favorites, recovered copies and your own uploads are kept. This cannot be undone.</settings-hint>
+        </settings-entry>
       </section>
 
       <section class="settings-section" id="settings-blacklist" data-section="blacklist" @Hidden("blacklist")>

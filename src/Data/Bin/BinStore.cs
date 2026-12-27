@@ -67,6 +67,27 @@ public sealed class BinStore
     /// <summary>Removes one binned post for good (the worker deletes its files; a user delete keeps its tombstone).</summary>
     public bool RequestPurge(long postId) => SetState(postId, BinState.PurgeRequested, from: [BinState.Binned]);
 
+    /// <summary>Reason of posts the worker removed on its own because the site deleted them as inferior; like a user delete, they are never downloaded again.</summary>
+    public const string InferiorReason = "inferior";
+
+    /// <summary>Removes local posts for good without a stay in the bin (the worker deletes their files). Posts already in the bin or not on this device are skipped.</summary>
+    /// <returns>How many were requested.</returns>
+    public int RequestPurgeNow(IEnumerable<long> postIds, string reason)
+    {
+        var count = 0;
+        using var app = OpenApp();
+        foreach (var id in postIds)
+        {
+            using var cmd = app.CreateCommand();
+            cmd.CommandText = "INSERT OR IGNORE INTO DeletedPosts (PostId, DeletedAt, State, Reason) VALUES ($id, $now, 4, $reason);";
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.Parameters.AddWithValue("$reason", reason);
+            cmd.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("o"));
+            count += cmd.ExecuteNonQuery();
+        }
+        return count;
+    }
+
     /// <summary>Empty bin: everything binned (or waiting to be binned) is purged.</summary>
     public int RequestEmpty()
     {
@@ -125,7 +146,7 @@ public sealed class BinStore
                 case BinState.PurgeRequested:
                     PurgeFiles(mediaRoot, row.PostId);
                     DropDeviceRow(row.PostId);
-                    if (row.Reason == "user") SetState(row.PostId, BinState.Purged, from: [BinState.PurgeRequested, BinState.Binned]);
+                    if (row.Reason is "user" or InferiorReason) SetState(row.PostId, BinState.Purged, from: [BinState.PurgeRequested, BinState.Binned]);
                     else Forget(row.PostId); // removed with their artist: no tombstone, the artist can be added again
                     changed++;
                     break;
